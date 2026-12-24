@@ -4,6 +4,7 @@ import { HOUR, PARAMS } from '../core/params.ts';
 import { carPos, CROWD, type Car } from '../core/live.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { EventIcon, STAR } from './icons.tsx';
+import { LINKS } from '../data/stations.ts';
 import { EXTRA_COLOR, places } from '../core/surge.ts';
 import { linePoses, TRACK, trackPoses, type Pose } from '../core/pose.ts';
 import type { Tool } from '../core/unlock.ts';
@@ -23,6 +24,8 @@ interface Props {
   surge?: SurgeEvent;
   /** 臨時班表：起訖站固定，只能點中間的站 */
   inner?: boolean;
+  /** 沉浸畫面：站名旁列出可轉乘的路線，不顯示說明文字 */
+  airy?: boolean;
   /** 可以接的疏運標記 */
   marks?: { i: number; text: string; /** 任務的圖示 */ icon?: string; /** 緊急事件 */ alarm?: boolean; /** 已完成時的星數 */ stars?: number; /** 待避線的候選站 */ site?: boolean; onOpen: (el: Element) => void }[];
   onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; strip: Strip; onStrip: (s: Strip) => void; onFillDwell: () => void;
@@ -153,11 +156,12 @@ function LiveLayer({ W, H, dir, x, y, top, step, track, surge, n, long, z, high,
 }
 
 export const LineView = memo(function LineView(props: Props) {
-  const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner } = props;
+  const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy } = props;
   const route = mode === 'route', marks = props.marks?.filter((m) => mode !== 'system' || m.site);
   const n = line.stations.length, bands = bandOrder(plan), dots = dotOrder(plan), BH = 17, GAP = 2, RH = route ? 12 : 22;
-  // 站名斜排 45 度，色點越多越高
-  const lineTop = Math.round(19 + Math.SQRT1_2 * (92 + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) : mode === 'hard' ? 80 : 78;
+  const links = (s: string) => (airy && route ? LINKS[s] ?? [] : []);
+  // 站名斜排 45 度，色點與轉乘標示越多越高
+  const lineTop = Math.round(19 + Math.SQRT1_2 * ((airy && route ? 106 : 92) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) : mode === 'hard' ? 80 : 78;
   const mid = mode === 'hard' ? lineTop + 29 : route ? lineTop + 22 : lineTop + bodyH / 2, platY = lineTop + bodyH + 9;
   const rows = showCrowd ? (mode === 'system' || strip === 'dwell' ? bands.length : 1) : 0, countH = flow ? (line.stations.some((s) => s.transfer !== null) ? 44 : 30) : 0, markH = marks?.length ? 38 : 0;
   const rest = platY + countH + markH + rows * (RH + 2) + (surge ? 20 : 10), bar = showCrowd ? 34 : 0;
@@ -175,7 +179,8 @@ export const LineView = memo(function LineView(props: Props) {
       <g key={i} transform={`translate(${X(i) - 1},${lineTop - 13}) rotate(${theme.labelAngle})`}>
         {!route && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text fontSize={14} fontWeight={600}>{s.name}</text>
-        {dots.filter(({ s: v }) => stopsAt(v, i)).map(({ s: v }, k) => <circle key={v.id} cx={len + 10 + k * 13} cy={-5} r={5} fill={v.color} />)}
+        {links(s.name).map((l, k) => <g key={l.name}><rect x={len + 4 + k * 25} y={-13} width={22} height={16} rx={2} fill={l.color} /><text x={len + 15 + k * 25} y={-0.5} textAnchor="middle" fontSize={12} fontWeight={700} fill={l.ink}>{l.code}</text></g>)}
+        {dots.filter(({ s: v }) => stopsAt(v, i)).map(({ s: v }, k) => <circle key={v.id} cx={len + 10 + links(s.name).length * 25 + k * 13} cy={-5} r={5} fill={v.color} />)}
       </g>
     );
   });

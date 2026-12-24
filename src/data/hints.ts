@@ -23,7 +23,7 @@ export interface Hint {
   more: string; // 小字：做了會怎樣
   ready: (n: Now) => boolean;
   done?: (n: Now) => boolean;
-  /** 出現前先切到哪個檢視 */
+  /** 出現前先切到哪個檢視；「路線」檢視不顯示目標與額度 */
   mode?: Mode;
   /** 停手幾秒後才出現，讓玩家先自己試 */
   idle?: number;
@@ -33,17 +33,17 @@ export const HINTS: Hint[] = [
   { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向', ready: (n) => calm(n) && n.best >= 1 },
   { id: 'headway', target: 'more-short', title: '按 ＋，車來得更密', more: '先看哪一段最擠，再決定加哪種車', mode: 'system', idle: 20, ready: (n) => calm(n) && n.best === 1 && n.short > 0, done: (n) => n.short > 4 },
   { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', ready: (n) => calm(n) && n.sites > 1 },
-  { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', ready: (n) => calm(n) && n.spent > 0 },
+  { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'route' },
   { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「硬體」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
   { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
   { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && n.best >= 4 },
   { id: 'lane', target: 'lane', title: '點這條軸，排一班車', more: '人多的時候到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },
   { id: 'begin', target: 'begin', title: '排好就開始', more: '進行中隨時能暫停、加派或調整', ready: (n) => n.surge === 'plan' && n.placed > 0, done: (n) => n.surge === 'run' },
-  { id: 'goals', target: 'goals', title: '新要求，順序不限', more: '點開看是誰提的、還差多少', ready: (n) => calm(n) && n.best >= 5 },
+  { id: 'goals', target: 'goals', title: '新要求，順序不限', more: '點開看是誰提的、還差多少', ready: (n) => calm(n) && n.best >= 5 && n.mode !== 'route' },
   { id: 'works', target: 'section', title: '點兩站之間，增建軌道', more: '快車走外側，慢車不必停下來等', mode: 'hard', idle: 2, ready: (n) => calm(n) && n.tools.has('works') },
   { id: 'gear', target: 'section', title: '點兩站之間，蓋袋狀軌', more: '列車能在這裡掉頭，也能停預備車', mode: 'hard', ready: (n) => calm(n) && n.tools.has('gear') },
   { id: 'platform', target: 'loop', title: '這站能改建成多月台', more: '快慢車同時開門，走到對面就能換車', mode: 'hard', ready: (n) => calm(n) && n.tools.has('platform') && n.loops > 0 },
   { id: 'dwell', target: 'dwell', title: '停幾秒，也能自己決定', more: '停得短比較快，太短會來不及上下車', mode: 'system', ready: (n) => calm(n) && n.tools.has('dwell') },
 ];
 /** 已經開放、可以在選單重看的提示。只有疏運中才看得到的不列 */
-export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'begin'].includes(h.id) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : n.mode }));
+export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'begin'].includes(h.id) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : h.id === 'trust' || h.id === 'goals' ? 'system' : n.mode }));

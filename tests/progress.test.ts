@@ -32,8 +32,12 @@ describe('建設額度', () => {
 });
 
 describe('存檔', () => {
-  const save: Save = { v: 1, plan: level.start, best: 2, lean: 22, fewest: null, extra: ['far'], duo: false, records: { concert: { grade: 3, used: 2 } }, temps: { concert: level.start.services }, told: ['direction'], guide: true, all: false };
+  const save: Save = { v: 1, plan: level.start, best: 2, lean: 22, fewest: null, extra: ['far'], duo: false, records: { concert: { grade: 3, used: 2 } }, temps: { concert: level.start.services }, told: ['direction'], guide: true, all: false, flow: 'packed' };
   it('存了再讀，內容相同', () => { expect(parse(JSON.stringify(save))).toEqual(save); });
+  it('每種客流的進度分開；較早的檔案當作假想爆滿', () => {
+    expect(parse(JSON.stringify({ ...save, flow: 'pm' }))!.flow).toBe('pm');
+    for (const flow of [undefined, 'toString', 3]) expect(parse(JSON.stringify({ ...save, flow }))!.flow).toBe('packed');
+  });
   it('格式不對、版本不同或內容不合理的檔案不採用', () => {
     const bad = (patch: object) => parse(JSON.stringify({ ...save, ...patch })), hw = (h: object) => bad({ plan: { ...level.start, hardware: { ...start, ...h } } }), one = (s: object) => bad({ plan: { ...level.start, services: [{ ...level.start.services[0], ...s }] } });
     for (const x of [parse(''), parse('[]'), parse('null'), bad({ v: 2 }), bad({ best: 9 }), bad({ plan: null }), bad({ plan: { ...level.start, services: [] } }), bad({ records: { a: { grade: 9, used: 1 } } }), bad({ temps: { a: [{}] } }), hw({ passing: [99] }), hw({ quad: undefined }), hw({ depot: [1] }), hw({ points: { 3: 'z' } }), one({ from: 9, to: 3 }), one({ color: 'red' }), one({ departs: [[-5], [0]] })]) expect(x).toBeNull();
@@ -51,7 +55,7 @@ describe('新手引導', () => {
   it('已經自己做過的不再教', () => { expect(first(now({ best: 1, short: 6 }), ['direction'])).toBeUndefined(); });
   it('第一次動工後才講額度；疏運中只教疏運的操作', () => {
     expect(first(now({ best: 2, sites: 3, short: 6 }), ['direction'])).toBe('site');
-    expect(first(now({ best: 2, spent: 1, short: 6 }), ['direction'])).toBe('trust');
+    expect(first(now({ best: 2, spent: 1, short: 6, mode: 'hard' }), ['direction'])).toBe('trust');
     expect(first(now({ best: 4, surge: 'plan' }), [])).toBe('lane');
     expect(first(now({ best: 4, surge: 'plan', placed: 1 }), [])).toBe('begin');
     expect(first(now({ best: 5, surge: 'run', placed: 1 }), [])).toBeUndefined();

@@ -2,10 +2,10 @@ import { useSyncExternalStore } from 'react';
 import { HOUR } from '../core/params.ts';
 import { Live, type Flow } from '../core/live.ts';
 import type { Scene } from '../core/scene.ts';
-import { tamsuiXinyi } from '../data/tamsuiXinyi.ts';
+import { line, scenario } from '../data/current.ts';
 
 /** 時刻與列車獨立於畫面狀態，只有訂閱的元件會重畫 */
-export const live = new Live(tamsuiXinyi.stations.length);
+export const live = new Live(line.stations.length);
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = 60; // 【平常的播放倍率】現實 1 秒等於遊戲 1 分鐘
 const RUSH = 850; // 【換新班表時的快轉倍率】
@@ -13,11 +13,11 @@ const SURGE = 40; // 【疏運的播放倍率】現實 1 秒等於遊戲 40 秒�
 const SPREAD = 38 * 60; // 【新班表傳到最擠區間所需的時間】秒
 
 /** 目前播放的內容；疏運時暫停平常營運，結束後從原處繼續 */
-let scene: Scene = live, hour = 7, rate = 1, jumped = 0;
+let scene: Scene = live, hour = scenario.hour, rate = 1, jumped = 0;
 /** 每次跳到別的時刻就加一；畫面據此直接對齊，不做漸變 */
 export const jumps = () => jumped;
 export const current = () => scene;
-export function setScene(s: Scene = live, h = 7) { scene = s; hour = h; rate = 1; hold = rushTo = 0; jumped++; emit(); }
+export function setScene(s: Scene = live, h = scenario.hour) { scene = s; hour = h; rate = 1; hold = rushTo = 0; jumped++; emit(); }
 /** 疏運途中派車後，換成新的結果；時刻與畫面接續，不重新開始 */
 export function swapScene(s: Scene) { scene = s; emit(); }
 export const setRate = (v: number) => { rate = v; emit(); };

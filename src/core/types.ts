@@ -9,7 +9,7 @@ export interface Station {
   /** 早尖峰一小時進站、出站人數 */
   inn: number;
   out: number;
-  /** 轉乘人數：預留欄位，尚無資料時為 null */
+  /** 轉入與轉出的人數，只有真實客流才有；沒有轉乘或沒有資料時為 null */
   transfer: number | null;
 }
 
@@ -21,6 +21,8 @@ export interface Line {
   stations: Station[];
   /** 尖峰主要方向 */
   peakDir: Dir;
+  /** 真實客流的起訖人數，[上車站][下車站]。沒有時由各站進出人數推算 */
+  od?: number[][];
 }
 
 /** [往站號遞增方向, 往站號遞減方向] */

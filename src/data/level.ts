@@ -8,10 +8,12 @@ export interface Extra { id: string; name: string; who: string; teach: string; p
 export interface Level {
   start: Plan;
   fleet: number; // 車輛上限
+  /** 一開始就有的額度（億） */
+  base?: number;
   goals: Goal[]; // 由易到難
   extras: Extra[];
   far: { label: string; from: number[]; to: number[] };
-  local: { label: string; from: number[]; max: number };
+  local: { label: string; from: number[]; /** 沒有寫就是任何一站 */ to?: number[]; max: number };
 }
 
 const LAST = 27;

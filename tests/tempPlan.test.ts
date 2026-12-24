@@ -88,7 +88,7 @@ describe('多月台', () => {
     const p = plan([svc('short', { perHour: 6 }), svc('full'), svc('express', { skip: A })], [12]), z = run({ ...p, hardware: { ...p.hardware, platform: [12] } });
     expect(run(p).v.blocked).toBe('conflict');
     expect(z.v.blocked).toBeNull();
-    expect(meetings(z.r.trains, 12, PARAMS)).toBeGreaterThan(0);
+    expect(meetings(z.r.trains, 12, PARAMS).length).toBeGreaterThan(0);
   }, 30000);
   it('疏運時可以停車等人，有上限；沒有多月台的站不行', () => {
     for (const platform of [[13], []]) {

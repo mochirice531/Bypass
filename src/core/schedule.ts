@@ -345,16 +345,17 @@ export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, 
   return out;
 }
 
-/** 快慢車在多月台同時開門、來得及換車的次數，每小時 */
-export function meetings(trains: Train[], i: number, p: Params): number {
+export interface Meeting { from: number; to: number; names: (plan: Plan) => string[] }
+/** 快慢車在多月台同時開門、來得及換車的時段，每小時重複 */
+export function meetings(trains: Train[], i: number, p: Params): Meeting[] {
   const at = trains.flatMap((t) => { const c = t.run.find((r) => r.i === i && r.stops && r.dep > r.arr); return c ? [{ t, c }] : []; });
-  let n = 0;
+  const out: Meeting[] = [];
   at.forEach((a, x) => at.slice(x + 1).forEach((b) => {
     if (a.t.dir !== b.t.dir || a.t.service === b.t.service) return;
-    const d = wrap(b.c.arr - a.c.arr), both = Math.min(a.c.dep - a.c.arr, d + b.c.dep - b.c.arr) - Math.max(0, d);
-    if (both >= p.sameTime) n++;
+    const d = wrap(b.c.arr - a.c.arr), start = Math.max(0, d), both = Math.min(a.c.dep - a.c.arr, d + b.c.dep - b.c.arr) - start;
+    if (both >= p.sameTime) out.push({ from: a.c.arr + start, to: a.c.arr + start + both, names: (plan) => [a, b].map((v) => plan.services[v.t.service].name) });
   }));
-  return n;
+  return out;
 }
 
 /**

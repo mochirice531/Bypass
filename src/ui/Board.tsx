@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 export interface BoardItem { icon: ReactNode; name: string; en: string; act: () => void; disabled?: boolean; pressed?: boolean }
-export interface BoardGroup { name: string; en: string; items: BoardItem[] }
+export interface BoardGroup { name: string; en: string; items: BoardItem[]; /** 橫跨兩欄 */ wide?: boolean }
 const P = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
 export const PICT = {
   undo: <P><path d="M9 6L4.5 10.5L9 15M5 10.5h9a5 5 0 0 1 0 10h-3" /></P>,
@@ -13,6 +13,9 @@ export const PICT = {
   folk: <P><circle cx="8.5" cy="7.5" r="3" /><circle cx="16.5" cy="8.5" r="2.4" /><path d="M3 19c0-4 2.400-6 5.500-6s5.500 2 5.500 6M16 13.500c3 0 5 1.700 5 5.500" /></P>,
   hint: <P><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8M12 16.6v.2" /></P>,
   sound: <P><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /></P>,
+  calm: <P><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" /><circle cx="12" cy="12" r="3" /></P>,
+  bell: <P><path d="M5 20V6a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14M12 4v16M9 12v2M15 12v2" /></P>,
+  flow: <P><path d="M4 19h16M6.500 19v-5M12 19V5M17.500 19v-9" /></P>,
   mute: <P><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></P>,
 };
 
@@ -25,7 +28,7 @@ export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note: s
     </div>
     <div className="board-body">
       {groups.map((g, k) => (
-        <section key={g.name}>
+        <section key={g.name} className={g.wide ? 'wide' : ''}>
           <h3><b>{k + 1}</b><span>{g.name}<small>{g.en}</small></span></h3>
           {g.items.map((x) => <button key={x.en} disabled={x.disabled} aria-pressed={x.pressed} onClick={x.act}><i>{x.icon}</i><span>{x.name}<small>{x.en}</small></span></button>)}
         </section>

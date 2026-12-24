@@ -79,6 +79,16 @@ export function makeFlow(line: Line, plan: Plan, r: Result): Flow {
   return { full: CROWD.limit * r.capacity, quad: plan.hardware.quad, rides, calls, home, near };
 }
 
+/** 這一站接下來開往這個方向的幾班車：終點與幾秒後到站（停站中是 0）。以這站為終點的車不載客，不列 */
+export function nextTrains(flow: Flow, dir: Dir, i: number, time: number, count = 2): { ride: Ride; to: number; wait: number }[] {
+  return flow.rides.filter((r) => r.dir === dir && !r.empty && r.run.at(-1)!.i !== i).flatMap((ride) => {
+    const x = ride.run.find((v) => v.i === i && v.stops);
+    if (!x) return [];
+    const leave = mod(x.dep - time), stay = x.dep - x.arr; // 用離站時刻算，停站中的車才不會被當成一小時後
+    return [leave, leave + HOUR].map((v) => ({ ride, to: ride.run.at(-1)!.i, wait: Math.max(0, v - stay) }));
+  }).sort((a, b) => a.wait - b.wait).slice(0, count);
+}
+
 /** 行駛中的一班車；offset 是班表時刻換成累計時刻要加的秒數 */
 export interface Car {
   flow: Flow; ride: Ride; offset: number; next: number; load: number;

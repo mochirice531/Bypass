@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Advice } from '../core/evaluate.ts';
 import type { Dispatch, Parking, SurgeBase } from '../core/surge.ts';
 import type { Plan, Result, Service } from '../core/types.ts';
+import { scenario } from '../data/current.ts';
 
 /** src 是玩家編輯的班表；plan 另外填入系統自動設定的停車秒數，供顯示與檢查使用 */
 export interface Evaluated { src: Plan; plan: Plan; result: Result }
@@ -14,7 +15,7 @@ export function useEvaluation(plan: Plan | null) {
   const [state, setState] = useState<Evaluated | null>(null);
   const [error, setError] = useState(false);
   const worker = useRef<Worker | null>(null), latest = useRef(0), busy = useRef(false), queued = useRef<Plan | null>(null), sent = useRef<Plan | null>(null);
-  const send = (p: Plan) => { busy.current = true; sent.current = p; worker.current!.postMessage({ id: ++latest.current, plan: p }); };
+  const send = (p: Plan) => { busy.current = true; sent.current = p; worker.current!.postMessage({ id: ++latest.current, flow: scenario.id, plan: p }); };
   useEffect(() => {
     const w = open();
     worker.current = w;
@@ -44,7 +45,7 @@ export function useAdvice(shown: Evaluated | null, wanted: boolean, points: numb
     const w = open();
     w.onmessage = (e: MessageEvent<{ advice: Advice | null }>) => { hint.current = e.data.advice?.stations.slice(1) ?? []; setFound({ for: shown, advice: e.data.advice }); w.terminate(); };
     w.onerror = () => { setFound({ for: shown, advice: null }); w.terminate(); };
-    w.postMessage({ id: 0, plan: shown.src, advise: shown.result, points, hint: hint.current });
+    w.postMessage({ id: 0, flow: scenario.id, plan: shown.src, advise: shown.result, points, hint: hint.current });
     return () => w.terminate();
   }, [shown, wanted, points]);
   return !wanted ? null : found?.for === shown ? found!.advice : undefined;

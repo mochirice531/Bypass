@@ -2,13 +2,15 @@ import { clusters } from '../core/clusters.ts';
 import { conflictNote, placeNotes } from '../core/notes.ts';
 import { memo } from 'react';
 import type { Dir, Line, Plan, Result, Service, Train } from '../core/types.ts';
-import { HOUR } from '../core/params.ts';
+import { HOUR, PARAMS } from '../core/params.ts';
 import { trainPos } from './LineView.tsx';
 import { useTime } from './clock.ts';
+import { scenario } from '../data/current.ts';
+import { meetings } from '../core/schedule.ts';
 
 interface Props { line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
 
-export const clock = (s: number) => `7:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
+export const clock = (s: number) => `${scenario.hour}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 
 /** 把同一段、同一組車種的撞線合併，並給出修法 */
 export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir) {
@@ -43,7 +45,11 @@ function NowLayer({ W, H, y0, y1, trains, x, y, color }: { W: number; H: number;
 
 /** 線的樣子：快車粗、區間車虛線，只看深淺也分得出來 */
 const dash = (s: Service) => (s.id.startsWith('short') ? '9 3.5' : undefined);
-export const LineKey = ({ plan }: { plan: Plan }) => <span className="linekey">{plan.services.map((s) => <span key={s.id}><svg viewBox="0 0 34 8" aria-hidden="true"><path d="M0 4h34" stroke={s.color} strokeWidth={s.skip.length ? 3.2 : 1.8} strokeDasharray={dash(s)} /></svg>{s.name}</span>)}</span>;
+export const LineKey = ({ plan, joins }: { plan: Plan; /** 有沒有能緩急接續的站 */ joins?: boolean }) => <span className="linekey">{plan.services.map((s) => <span key={s.id}><svg viewBox="0 0 34 8" aria-hidden="true"><path d="M0 4h34" stroke={s.color} strokeWidth={s.skip.length ? 3.2 : 1.8} strokeDasharray={dash(s)} /></svg>{s.name}</span>)}{joins && <span className="join"><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="6" y="1" width="22" height="10" rx="5" /></svg>緩急接續</span>}</span>;
+
+/** 緩急接續：多月台，或兩側都增建軌道的站，兩班車同時開門的時段 */
+export const joinsOf = ({ hardware: { platform, quad } }: Plan, trains: Train[]) =>
+  [...new Set([...platform, ...quad.filter((i) => quad.includes(i - 1))])].flatMap((i) => meetings(trains, i, PARAMS).map((m) => ({ ...m, i })));
 
 export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props) {
   const { plan, result } = shown, st = line.stations, total = st.at(-1)!.km;
@@ -52,6 +58,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props)
   const kmAt = (p: number) => { const i = Math.floor(p), f = p - i; return st[i].km + (f ? f * (st[i + 1].km - st[i].km) : 0); };
   const trains = result.trains.filter((t) => t.dir === dir);
   const clashes = clusters(result.conflicts.filter((c) => c.dir === dir).map((c) => ({ x: X(c.time), y: Y(c.km), note: conflictNote(line, plan, result, c).text })));
+  const joins = joinsOf(plan, trains);
   // 小字最多兩行，其餘在停留時顯示
   const spots = clashes.map((c) => ({ x: c.x, y: c.y, lines: (c.notes ?? []).slice(0, 2) })), notes = placeNotes(spots, { x0: x0 + 4, x1: x1 + 24, y0: y0 + 2, y1: y0 + h + 6 });
   return (
@@ -77,6 +84,10 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props)
           ));
         })}
       </g>
+      {joins.map((m, k) => {
+        const a = Math.max(x0, X(m.from % HOUR) - 4), w = Math.max(16, ((m.to - m.from) / HOUR) * (x1 - x0) + 8);
+        return <g key={k} className="join"><title>{`${st[m.i].name}：${m.names(plan).join('與')}同時開門 ${Math.round(m.to - m.from)} 秒，走到對面就能換車`}</title><rect x={a} y={Y(st[m.i].km) - 5} width={w} height={10} rx={5} /></g>;
+      })}
       {clashes.map((c, k) => (
         <g key={k} className="clash" transform={`translate(${c.x},${c.y})`}><title>{[`撞線 ${c.count} 次`, ...(c.notes ?? [])].join('\n')}</title><circle r={15} />{c.count > 1 && <><rect x={-12} y={-32} width={24} height={16} rx={8} /><text y={-20} textAnchor="middle">{c.count}</text></>}</g>
       ))}

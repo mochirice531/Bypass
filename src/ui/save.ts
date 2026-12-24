@@ -1,6 +1,7 @@
 import type { Plan, Service } from '../core/types.ts';
-import { level, MAX_SERVICES } from '../data/level.ts';
-import { tamsuiXinyi as line } from '../data/tamsuiXinyi.ts';
+import { MAX_SERVICES } from '../data/level.ts';
+import { level, line, scenario } from '../data/current.ts';
+import { isFlow, type FlowId } from '../data/scenarios.ts';
 import type { Record1 } from './Surge.tsx';
 
 /** 存在這台電腦瀏覽器裡的進度，也是匯出檔案的內容 */
@@ -9,8 +10,10 @@ export interface Save {
   best: number; lean: number | null; fewest: number | null; extra: string[]; duo: boolean;
   records: Record<string, Record1>; temps: Record<string, Service[]>;
   told: string[]; guide: boolean; all: boolean;
+  /** 哪一種客流的進度 */ flow: FlowId;
 }
-const KEY = 'kuaiman-save';
+/** 每種客流各存一份 */
+const keyOf = (f: FlowId) => (f === 'packed' ? 'kuaiman-save' : `kuaiman-save-${f}`);
 
 const n = line.stations.length;
 const whole = (x: unknown, lo: number, hi: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
@@ -41,17 +44,18 @@ export function parse(text: string): Save | null {
   return {
     v: 1, plan: x.plan as Plan, best: x.best, lean: count(x.lean), fewest: count(x.fewest), extra: (x.extra as string[]).filter((id) => level.extras.some((e) => e.id === id)), duo: x.duo === true,
     records: x.records as Save['records'], temps: x.temps as Save['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true,
+    flow: isFlow(x.flow) ? x.flow : 'packed', // 較早的檔案沒有這一項
   };
 }
 
 // 無痕視窗或空間不足時不能存，遊戲照常進行
-export const load = (): Save | null => { try { const t = localStorage.getItem(KEY); return t ? parse(t) : null; } catch { return null; } };
-export const store = (s: Save): boolean => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } };
+export const load = (): Save | null => { try { const t = localStorage.getItem(keyOf(scenario.id)); return t ? parse(t) : null; } catch { return null; } };
+export const store = (s: Save): boolean => { try { localStorage.setItem(keyOf(s.flow), JSON.stringify(s)); return true; } catch { return false; } };
 
 export function download(s: Save) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-  a.download = '快慢之間-進度.json';
+  a.download = s.flow === 'packed' ? '快慢之間-進度.json' : `快慢之間-進度-${s.flow}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

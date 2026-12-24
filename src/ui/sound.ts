@@ -42,11 +42,13 @@ export function crowd(level: number) {
   hum.tone.frequency.setTargetAtTime(320 + v * 480, ctx.currentTime, 0.4);
 }
 /** 依重要性：達成目標、人潮散去、列車進站、操作 */
-export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'alarm') {
+export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'alarm' | 'doors') {
   if (muted || !ctx || ctx.state !== 'running') return;
   if (kind === 'goal') [659.3, 830.6, 987.8, 1318.5].forEach((f, k) => tone(f, k * 0.085, 0.9, 0.22));
   if (kind === 'clear') hiss(0, 1.9, 0.16, 420, 2400);
   if (kind === 'train') { hiss(0, 0.4, 0.035, 900, 260); tone(146.8, 0.05, 0.22, 0.03, 'sine'); }
+  // 關門前的提示音與車門的氣壓聲，自行合成，不是任何營運公司的音效
+  if (kind === 'doors') { [740, 622.3, 740, 622.3].forEach((f, k) => tone(f, k * 0.16, 0.2, 0.05, 'sine')); hiss(0.7, 0.35, 0.05, 1600, 500); }
   if (kind === 'alarm') [392, 293.7].forEach((f, k) => tone(f, k * 0.2, 0.5, 0.2, 'square'));
   if (kind === 'tap') tone(520, 0, 0.05, 0.06, 'sine');
 }

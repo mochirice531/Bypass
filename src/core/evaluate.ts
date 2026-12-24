@@ -10,6 +10,7 @@ import type { Level } from '../data/level.ts';
 
 const cache = new Map<string, number[][]>();
 export function getOD(line: Line, p: Params) {
+  if (line.od) return line.od;
   const key = `${line.id}:${p.demand}:${p.gravityKm}`;
   if (!cache.has(key)) cache.set(key, buildOD(line, p));
   return cache.get(key)!;
@@ -142,6 +143,6 @@ function run(line: Line, level: Level, plan: Plan, p: Params): Result {
       i > s.from && i < s.to && stopsAt(s, i) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / p.doorRate) : null)),
     fleet: fleetSize(plan, trains, p), capacity: p.capacity,
     farMin: meanMinutes(od, up.time, level.far.from, level.far.to),
-    localMin: meanMinutes(od, up.time, level.local.from, null),
+    localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
   };
 }
