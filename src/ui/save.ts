@@ -11,6 +11,7 @@ export interface Save {
   told: string[]; guide: boolean; all: boolean;
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
+// 名稱已改成 bypass，但存檔的代號不變，否則舊進度會讀不到
 const KEY = 'kuaiman-day';
 /** 第 1 版每種客流各存一份。只讀取，不刪除 */
 const OLD = { last: 'kuaiman-flow', of: { packed: 'kuaiman-save', am: 'kuaiman-save-am', pm: 'kuaiman-save-pm' } };
@@ -67,7 +68,7 @@ export const store = (s: Save): boolean => { try { localStorage.setItem(KEY, JSO
 export function download(s: Save) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-  a.download = '快慢之間-進度.json';
+  a.download = 'bypass-進度.json';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
