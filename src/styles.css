@@ -39,6 +39,12 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .stripbar{position:absolute;left:0;width:100%;pointer-events:none}
 .stripbar>div{position:sticky;left:16px;width:max-content;max-width:calc(var(--w) - 32px);display:flex;align-items:center;gap:10px;pointer-events:auto;font-size:12px}
 .stripbar .txt{height:26px;font-size:12px}
+.zoomable{user-select:none;touch-action:pan-x pan-y;cursor:grab}
+.zoomable.dragging,.zoomable.dragging *{cursor:grabbing}
+.zoomable .stripbar{cursor:auto}
+.zoomable .stripbar>div{width:calc(var(--w) - 32px);pointer-events:none}.zoomable .stripbar>div>*{pointer-events:auto}
+.zoom{display:flex;flex:none;align-items:center;gap:4px;margin-left:auto}.zoom .mute{margin-right:6px}
+.zoom .txt[aria-label]{min-width:32px;padding:0;font-size:15px}
 .mini{display:flex;flex:none;gap:14px}
 .mini button{height:24px;padding:0 1px;font-size:var(--t-body);color:var(--mute);border-bottom:3px solid transparent;white-space:nowrap}
 .mini button[aria-pressed=true]{color:var(--ink);font-weight:700;border-color:var(--ink)}
@@ -47,6 +53,7 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .panel{padding:6px 28px 0;position:sticky;left:0;width:var(--w)}
 .hint{max-width:62em;padding-bottom:8px;font-size:var(--t-note)}
 .hint b{color:var(--ink)}
+.panel.system>.hint{max-width:none}
 .problems{display:flex;flex-wrap:wrap;gap:2px 18px;padding-bottom:8px}
 .problems b{font-size:var(--t-lead)}
 .svc{display:grid;grid-template-columns:22px 12px minmax(76px,136px) 250px 210px 150px auto;gap:12px;align-items:center;min-height:44px;padding:5px 8px;border-top:1px solid var(--rule)}
@@ -135,6 +142,25 @@ select{border:0;border-bottom:1.5px solid #9A948A;background:none;padding:3px 2p
 @keyframes pop{from{transform:scale(.7);opacity:0}}
 @media(prefers-reduced-motion:reduce){.pulse,.fresh,.win strong,.pay,.win strong .stars svg.on,.spotlight,.beam,.train{animation:none}.arrow,.bound svg{transition:none}.cell{transition:none}}
 .status.blocked{background:var(--ink)}
+/* 一整天的擁擠曲線：點或拖動就換時段 */
+.day{flex:none;display:flex;gap:18px;height:70px;padding:0 28px;background:var(--paper);border-top:1px solid var(--rule)}
+.day .key{flex:none;display:grid;align-content:center;gap:2px;width:118px;font-size:var(--t-note);line-height:1.4;color:var(--mute)}
+.day .key span{display:flex;align-items:center;gap:6px}.day .key b{margin-left:auto;font-variant-numeric:tabular-nums}
+.day .key .on{color:var(--ink);font-weight:700}
+.day .key i{width:14px;height:3px;background:var(--ink)}.day .key .out{background:var(--board-blue)}
+.day .plot{position:relative;flex:1;min-width:0;cursor:ew-resize;touch-action:none}
+.day .plot button{position:absolute;top:0;bottom:0;display:flex;align-items:flex-start;padding:0;border-left:1px solid var(--rule);cursor:inherit;font-size:var(--t-note);line-height:18px;color:var(--mute);white-space:nowrap}
+.day .plot button span{padding:0 7px}
+.day .plot button[aria-pressed=true]{background:var(--soft);color:var(--ink)}.day .plot button[aria-pressed=true] span{background:var(--board);font-weight:700}
+.day em{margin-left:6px;font-style:normal;font-weight:500}.day .bad{padding:0 4px;background:var(--ink);color:#fff;font-weight:700}
+.day svg{position:absolute;left:0;right:0;top:19px;width:100%;height:calc(100% - 21px);pointer-events:none;overflow:visible}
+.day polyline{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}.day polyline.out{stroke:var(--board-blue)}
+.day polygon{fill:#1113}.day polygon.out{fill:#2B6CB455}
+.day line{stroke:#BDBDBD;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.day .at{position:absolute;top:0;bottom:0;width:0;border-left:2px solid var(--line);pointer-events:none}
+.day .at small{position:absolute;bottom:0;left:4px;padding:0 3px;background:#fffd;font-size:12px;line-height:15px;white-space:nowrap}
+.app.still .day{background:#fff9}
+.svc .acts{display:flex;gap:6px;justify-content:flex-end}
 footer{flex:none;background:var(--line);color:var(--on-line);display:flex;align-items:center;gap:20px 34px;padding:12px 28px}
 .bound{display:flex;align-items:center;gap:11px;height:54px;text-align:left;font-size:20px;font-weight:700;line-height:1.15;white-space:nowrap}
 .bound svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:5.5;transition:transform .4s cubic-bezier(.3,1.4,.5,1)}
@@ -320,7 +346,9 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 @media(max-width:1180px){footer{flex-wrap:wrap}header{height:118px;padding:52px 14px 0;gap:8px;flex-wrap:nowrap;align-items:center}header>.logo,header>.names,header>.tools{transform:translateY(8px)}.sign{top:10px}.sign::before,.sign::after{height:10px}.sign button{height:42px;gap:6px;padding:0 9px 0 8px;font-size:13.5px}.sign small{display:none}.arrow{width:12px;height:19px;margin-left:1px}}
 /* 路線檢視的沉浸畫面：天色隨時段改變；沒有操作時淡出切換列與選單 */
 .app.still{background:linear-gradient(#DDEDF9,#fff 62%)}
-.app.still[data-flow=pm]{background:linear-gradient(#D9D8EC,#FBE9DD 48%,#fff 82%)}
+.app.still[data-period=noon]{background:linear-gradient(#E6F1F6,#fff 62%)}
+.app.still[data-period=pm]{background:linear-gradient(#D9D8EC,#FBE9DD 48%,#fff 82%)}
+.app.still[data-period=night]{background:linear-gradient(#C9CEE4,#ECEDF6 52%,#fff 84%)}
 .app.still main{background:none}
 .app.still .sign,.app.still .tools,.app.still .status.rest,.app.still .stripbar,.app.still .mark{transition:opacity .2s}
 .app.idle .sign,.app.idle .tools,.app.idle .status.rest,.app.idle .stripbar{opacity:0;pointer-events:none;transition:opacity 1.2s}
@@ -349,9 +377,11 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .board section button[aria-pressed=true] i{background:#1d1d1b}
 /* 矮螢幕：先讓出空間給班表與按鈕 */
 @media(max-height:760px){.panel.system>.hint,.surge .legend{display:none}.svc{min-height:38px;padding:2px 8px}.bar{padding:5px 0}.stage{padding:0 0 4px}.status{min-height:42px;padding-top:5px;padding-bottom:5px}.field{height:58px}.train::before{height:60px}.surge{display:flex;flex-direction:column;padding:0}.surge .edit:not(:has(b)){order:1}.surge .busy{display:none}}
+@media(max-height:760px){.day{height:52px}}
 @media(max-height:760px) and (min-width:1181px){header{height:64px}.sign{top:8px}.sign::before,.sign::after{height:8px}footer{padding-top:6px;padding-bottom:6px}}
 /* 大螢幕：文字與路線圖一起放大 */
 @media(min-width:1700px) and (min-height:850px){:root{--t-num:32px;--t-title:20px;--t-lead:18px;--t-body:15.5px;--t-note:14px}.svc{grid-template-columns:24px 14px minmax(90px,180px) 320px 260px 190px auto;min-height:52px}select{max-width:140px}.step button,.txt{height:36px}.step button{width:36px}.pop{width:340px}.goals>span{min-width:94px}.stripbar>div,.legend,.stripbar .txt{font-size:14px}.sign button{font-size:17px;height:52px}header{height:84px}h1{font-size:22px}dd{height:36px;line-height:36px}.spotlight{font-size:16px}}
 /* 手機：說明交給聚光提示，頁尾只留要看的數字 */
 @media(max-width:900px){.panel.system>.hint,.riders{display:none}.goals>span{font-size:12px}}
 @media(max-width:900px){.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
+@media(max-width:900px){.day{gap:10px;padding:0 14px}.day{height:60px}.day .key{width:100px}.day .key span{white-space:nowrap;gap:4px}.day .key i{width:9px}.day em{display:none}.day .bad{display:inline;margin-left:3px}.day .plot button span{padding:0 4px}.svc .acts{margin-left:auto}}

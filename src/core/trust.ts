@@ -28,7 +28,7 @@ const UNDER = 12;
 export type Work = 'passing' | 'platform' | 'quad' | 'long' | 'crossover' | 'siding';
 export interface Price { total: number; base: number; busy: number; under: number }
 
-const folk = (line: Line, i: number) => line.stations[i].inn + line.stations[i].out;
+const folk = (line: Line, i: number) => line.busy?.[i] ?? line.stations[i].inn + line.stations[i].out;
 const mean = (line: Line) => line.stations.reduce((a, _, i) => a + folk(line, i), 0) / line.stations.length;
 
 /** at：車站，或區間（k 站到 k+1 站） */
@@ -56,6 +56,6 @@ export const spentOn = (line: Line, start: Hardware, hw: Hardware) => works(line
 
 /** 額度總額：目標、疏運（看幾顆星）、進階要求 */
 export const earned = (level: Level, best: number, grades: number[], extra: number) =>
-  (level.base ?? 0) + level.goals.slice(0, best).reduce((a, g) => a + g.trust, 0) + grades.reduce((a, g) => a + STAR_PAY[g], 0) + extra;
+  level.goals.slice(0, best).reduce((a, g) => a + g.trust, 0) + grades.reduce((a, g) => a + STAR_PAY[g], 0) + extra;
 /** 全部拿滿是多少 */
 export const mostTrust = (level: Level, surges: number) => earned(level, level.goals.length, new Array<number>(surges).fill(3), level.extras.length);

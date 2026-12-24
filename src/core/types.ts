@@ -21,8 +21,14 @@ export interface Line {
   stations: Station[];
   /** 尖峰主要方向 */
   peakDir: Dir;
+  /** 排班時先排哪個方向，全天相同，同一份班表才不會到了傍晚就換一套時刻。沒有時是 peakDir */
+  first?: Dir;
   /** 真實客流的起訖人數，[上車站][下車站]。沒有時由各站進出人數推算 */
   od?: number[][];
+  /** 各站一整天的人數，決定施工要佔多少額度。沒有時用進出人數 */
+  busy?: number[];
+  /** 住在各站附近、在各站附近上班的人數，決定散場的人往哪裡去。沒有時用進出人數 */
+  homes?: { live: number[]; work: number[] };
 }
 
 /** [往站號遞增方向, 往站號遞減方向] */
@@ -59,6 +65,8 @@ export interface Hardware {
 export interface Plan {
   services: Service[]; // 順序就是色帶由上到下的順序
   hardware: Hardware;
+  /** 早尖峰以外的時段，每小時幾班；0 是停開，沒有寫就沿用早尖峰。[時段][車種 id] */
+  times?: Partial<Record<'noon' | 'pm' | 'night', Record<string, number>>>;
 }
 
 export interface Stop {
@@ -117,6 +125,8 @@ export interface Result {
   up: Assignment; // 主要方向
   down: Assignment; // 反方向
   peak: { value: number; service: number; section: number } | null;
+  /** 排時刻時先排哪個方向；沒有寫就依路線的設定 */
+  first?: Dir;
   fleet: number;
   capacity: number; // 每列車定員
   /** [車種][站]，上下車所需秒數；通過站與起訖站為 null */

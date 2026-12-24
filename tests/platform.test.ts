@@ -1,10 +1,9 @@
+import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from '../src/data/events.ts';
 import { aboard, alighted, hasOuter, placed, visits } from '../src/core/platform.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { park, places, prepare, remaining, simulate, soonest, usual, type Dispatch } from '../src/core/surge.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import type { Dir } from '../src/core/types.ts';
 import { plan, run, svc } from './helpers.ts';
 

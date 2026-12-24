@@ -173,7 +173,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
   const held = (s: Service) => ([['from', s.from, -1], ['to', s.to, 1]] as const).filter(([side, i]) => { const t = turnAt(line, plan.hardware, i, side); return t && t.kind !== 'free'; }).map(([, i, dir]) => ({ i, dir: dir as Dir }));
   const back = (t: Train): Train => ({ service: t.service, dir: t.dir, ...(plan.hardware.quad.length && { fast: t.fast }), run: t.run.map((r) => ({ ...r, i: x.real[r.i] })) });
   // 尖峰方向先排，回程再配合到站時刻
-  const lead = fixed.length ? -fixed[0].dir : line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
+  const lead = fixed.length ? -fixed[0].dir : line.first ?? line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
   for (const dir of [lead, -lead] as Dir[]) {
     const placed: Placed[] = [];
     const order = plan.services.map((s, k) => ({ s, k }))

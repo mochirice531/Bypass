@@ -24,9 +24,12 @@ export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' |
   if (hw.points[beyondAt] === 'siding') return { kind: 'siding', section: beyondAt };
   // 「/」在進站前切到對向的待避線；「\」停進自己的待避線，離站時才切過去；「x」兩種都行，選不擋尖峰方向的
   const dir = side === 'to' ? 1 : -1;
-  if (hw.passing.includes(station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== line.peakDir) ? 'same' : 'opp' };
+  if (hw.passing.includes(station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== (line.first ?? line.peakDir)) ? 'same' : 'opp' };
   return null;
 }
+
+/** 中途哪些站能當終點（to）或起點（from）；不含路線兩端 */
+export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line.stations.map((_, i) => i).slice(1, -1).filter((i) => turnAt(line, hw, i, side));
 
 /** 起訖站無法掉頭的車種 */
 export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) =>

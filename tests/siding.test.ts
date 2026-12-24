@@ -1,3 +1,4 @@
+import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import { Live, makeFlow } from '../src/core/live.ts';
 import { trackPoses } from '../src/core/pose.ts';
@@ -7,8 +8,6 @@ import { checkTrains } from '../src/core/schedule.ts';
 import { fit, park, places, prepare, remaining, simulate, type Dispatch } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
 import { EVENTS } from '../src/data/events.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { gear, plan, run, svc } from './helpers.ts';
 
 /** 播放一小時，逐秒檢查袋狀軌 */
@@ -52,6 +51,26 @@ describe('疏運時的側線', () => {
     }
     expect({ two, gone }).toEqual({ two: 0, gone: 0 });
   }, 40000);
+
+  it('預備車在機廠掉頭：同一組開進去再開出來，不會中途消失', () => {
+    // 停在劍潭以北的袋狀軌，要從唭哩岸往市區載客，得先往北到機廠掉頭
+    const e = { ...EVENTS[2], waves: [{ i: 20, people: 4000, from: 600, peak: 1500, to: 2400 }], place: 20, dirs: [-1 as const] }, p = gear(plan([svc('full')]), { 15: 'siding', 21: 'x' });
+    const q = prepare(line, e, p, run(p).r, level.fleet), parking = park(q, { s15: 1 }), y = fit(q, parking, [], { yard: 's15', from: 20, dir: -1 }, 600, 600)!;
+    expect(y.legs.map((l) => l.train.run.at(-1)!.i)).toEqual([22, 0]);
+    const s = new SurgeScene(q, simulate(q, [y]), parking, [y]), a = y.legs[0].train.run.at(-1)!.arr, z = y.legs[1].train.run[0].dep;
+    s.advance(a - 30);
+    let hidden = 0, before = trackPoses(s, 48).filter((v) => v.tag === 1);
+    for (let t = a - 29; t < z + 60; t++) {
+      s.advance(1);
+      const now = trackPoses(s, 48).filter((v) => v.tag === 1);
+      expect(now.length).toBeLessThanOrEqual(1);
+      if (!now.length) hidden++;
+      if (now[0] && before[0]) expect(Math.hypot((now[0].x - before[0].x) * 48 + now[0].dx - before[0].dx, (now[0].lane - before[0].lane) * 15)).toBeLessThan(6);
+      if (now[0]?.x === 22 && now[0].alpha < 0.9) expect(now[0].lane).toBeGreaterThan(1.5); // 只在機廠裡看不見
+      before = now;
+    }
+    expect(hidden).toBeGreaterThan(0);
+  }, 30000);
 
   it('散場站停久一點排不開時，會縮短停車時間，不讓平常的列車撞在一起', () => {
     for (const p of [plan([svc('short', { perHour: 6 }), svc('full')]), plan([svc('short'), svc('full'), svc('express')], [17, 24])]) for (const e of EVENTS) {

@@ -1,10 +1,9 @@
+import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import type { Plan } from '../src/core/types.ts';
 import { packed } from '../src/core/goals.ts';
 import { CROWD, leftBehind, Live, makeFlow } from '../src/core/live.ts';
 import { PARAMS } from '../src/core/params.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { n, svc, plan, run } from './helpers.ts';
 
 describe('月台人潮', () => {

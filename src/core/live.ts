@@ -151,11 +151,16 @@ export class Live {
     for (const ride of this.flow?.rides ?? []) {
       const dep = ride.run[0].dep;
       const spot = ride.start, side = spot && (spot.kind === 'siding' || spot.kind === 'loop');
+      // 從機廠開出的班次：裡面沒有掉完頭的車可以接，就另外開一組出來
+      if (spot?.kind === 'depot') for (let k = Math.floor((from + READY - dep) / HOUR) + 1; dep + k * HOUR <= to + READY; k++) {
+        const leave = dep + k * HOUR;
+        if (!this.turning.some((t) => t.leave === leave && t.into?.id === ride.service.id && t.ride.dir !== ride.dir && t.ride.run.at(-1)!.i === ride.run[0].i)) this.turning.push(rollOut(ride, spot, leave, to));
+      }
       // 由機廠供車的班次，先在袋狀軌裡準備好
       if (spot?.kind === 'siding' && this.flow!.near(ride)) for (let k = Math.floor((from + READY - dep) / HOUR) + 1; dep + k * HOUR <= to + READY; k++) {
         const leave = dep + k * HOUR;
         if (this.turning.some((t) => t.ride.turn?.kind === 'siding' && t.ride.turn.section === spot.section)) continue;
-        this.turning.push({ ride: { ...ride, dir: -ride.dir as Dir, run: [ride.run[0]], turn: spot, aside: [] }, at: leave - 600, cross: false, leave, gone: null, early: null, into: ride.service, born: to });
+        this.turning.push(rollOut(ride, spot, leave, to));
       }
       for (let k = Math.floor((from - dep) / HOUR) + 1; dep + k * HOUR <= to; k++) {
         const start = this.takeOver(ride, dep + k * HOUR);
@@ -228,7 +233,7 @@ export class Live {
     for (const r of this.flow?.rides ?? []) {
       if (r.dir === t.ride.dir || r.run[0].i !== station) continue;
       const dep = r.run[0].dep;
-      for (let k = Math.ceil((ready - dep) / HOUR); dep + k * HOUR <= ready + (onSide(t) ? HOUR : TURN.longest); k++) {
+      for (let k = Math.ceil((ready - dep) / HOUR); dep + k * HOUR <= ready + (onSide(t) || t.ride.turn?.kind === 'depot' ? HOUR : TURN.longest); k++) {
         const v = dep + k * HOUR;
         if (v > this.time && (best === null || v < best) && !this.turning.some((o) => o !== t && !o.keep && o.leave === v && o.into?.id === r.service.id && o.ride.dir === t.ride.dir && o.ride.run.at(-1)!.i === station)) { best = v; into = r.service; }
       }
@@ -279,6 +284,8 @@ export class Live {
 const onSide = (t: Turning) => t.ride.turn?.kind === 'siding' || t.ride.turn?.kind === 'loop';
 /** 由機廠供車時，發車前幾秒出現在袋狀軌裡 */
 const READY = 120;
+/** 停在側線或機廠裡、準備開出這一班的列車 */
+export const rollOut = (ride: Ride, turn: TurnSpot, leave: number, born?: number): Turning => ({ ride: { ...ride, dir: -ride.dir as Dir, run: [ride.run[0]], turn, aside: [] }, at: leave - 600, cross: false, leave, gone: null, early: null, into: ride.service, born });
 /** 同一個位置一次只停一班車；機廠不限 */
 function spotKey(t: Turning) {
   const s = t.ride.turn;

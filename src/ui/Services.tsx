@@ -7,8 +7,11 @@ import type { Tool } from '../core/unlock.ts';
 import { tripTime } from '../core/schedule.ts';
 import { MAX_SERVICES, type TEMPLATES } from '../data/level.ts';
 import { withService } from '../core/services.ts';
+import { ownRate, setRate, withoutService } from '../core/day.ts';
+import { periodOf, type PeriodId } from '../data/day.ts';
 import { bandOrder } from './LineView.tsx';
-import { Headway, Timeline } from './Timetable.tsx';
+import { perHour } from '../core/timetable.ts';
+import { Headway, headway, isEven, Timeline } from './Timetable.tsx';
 import { play } from './sound.ts';
 
 export type Edit = (fn: (p: Plan) => Plan, replace?: boolean) => void;
@@ -33,7 +36,7 @@ interface Props {
 export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily }: Props) {
   const rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
   const set = (k: number, patch: Partial<Service>) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
-  const drop = (s: Service) => { play('tap'); edit((p) => ({ ...p, services: p.services.filter((v) => v.id !== s.id) })); if (selected === s.id) onSelect(plan.services.find((v) => v.id !== s.id)!.id); };
+  const drop = (s: Service) => { play('tap'); edit((p) => withoutService(p, s.id)); if (selected === s.id) onSelect(plan.services.find((v) => v.id !== s.id)!.id); };
   const add = (type: keyof typeof TEMPLATES) => { const { id } = withService(plan, type); edit((p) => withService(p, type).plan); onSelect(id); };
   /** 拖動把手排序；放開前的移動合併成一步 */
   const drag = (e: React.PointerEvent, id: string) => {
@@ -85,4 +88,19 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
       </div>}
     </div>
   );
+}
+
+/** 早尖峰以外的時段：只能改多久一班。沒有改的車種沿用早尖峰，早尖峰一改就跟著變 */
+export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect }: { line: Line; plan: Plan; id: PeriodId; /** 已經開放調整 */ open: boolean; edit: Edit; selected: string; onSelect: (id: string) => void }) {
+  const name = (i: number) => line.stations[i].name, set = (s: Service, n: number | null) => { play('tap'); edit((p) => setRate(p, id, s.id, n)); };
+  const running = plan.services.filter((s) => ownRate(plan, id, s.id) !== 0).length, here = periodOf(id).name;
+  return <div>{bandOrder(plan).map(({ s }, row) => {
+    const own = ownRate(plan, id, s.id), off = own === 0, now: Service = own ? { ...s, departs: perHour(own), auto: true } : s;
+    return <div key={s.id} className={`svc ${off ? 'off' : ''} ${s.id === selected ? 'sel' : ''}`} onClick={() => onSelect(s.id)}>
+      <span /><i style={{ background: s.color }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span>
+      <span className="tt">{off ? <span className="mute">停開</span> : open ? <Headway service={now} hint={row ? undefined : `more-${id}`} onSet={(departs) => set(s, isEven(s) && departs[0].length === s.departs[0].length ? null : departs[0].length)} /> : <span>{headway(now)}</span>}</span>
+      <span className="mute">{own === undefined ? '沿用早尖峰' : `早尖峰${headway(s)}`}</span>
+      {open && <span className="acts">{own !== undefined && <button className="txt" aria-label={`${s.name}改回沿用早尖峰`} onClick={() => set(s, null)}>改回沿用</button>}{!off && running > 1 && <button className="txt quiet" aria-label={`${s.name}在${here}停開`} onClick={() => set(s, 0)}>停開</button>}</span>}
+    </div>;
+  })}</div>;
 }

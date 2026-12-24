@@ -1,4 +1,4 @@
-import type { Line, Plan, Result, Service } from './types.ts';
+import type { Line, Plan, Result, Service, Train } from './types.ts';
 import { seats, type Params } from './params.ts';
 import { assign } from './assign.ts';
 import { stopsOf } from './edit.ts';
@@ -23,11 +23,11 @@ function meanMinutes(od: number[][], time: number[][], from: number[], to: numbe
   return w ? s / w / 60 : 0;
 }
 
-/** 色帶順序只影響畫面。計算時一律依 id 排序，避免重新排序後班表跟著變 */
-export function evaluate(line: Line, level: Level, plan: Plan, q: Params): Result {
+/** 色帶順序只影響畫面。計算時一律依 id 排序，避免重新排序後班表跟著變。from 是沿用的班表各車種的停車秒數：夠用就照同一份時刻行駛，不夠的站才延長 */
+export function evaluate(line: Line, level: Level, plan: Plan, q: Params, from?: Result['dwell']): Result {
   const p = { ...q, capacity: seats(plan.hardware, q) };
   const order = plan.services.map((_, k) => k).sort((a, b) => (plan.services[a].id < plan.services[b].id ? -1 : 1));
-  const r = settle(line, level, { ...plan, services: order.map((k) => plan.services[k]) }, p);
+  const r = settle(line, level, { ...plan, services: order.map((k) => plan.services[k]) }, p, from && order.map((k) => from[k]));
   const back = <T,>(c: T[]) => plan.services.map((_, k) => c[order.indexOf(k)]);
   return {
     ...r,
@@ -40,8 +40,8 @@ export function evaluate(line: Line, level: Level, plan: Plan, q: Params): Resul
 }
 
 /** 停車時間取 5 秒一格；沒有手動指定的站，不夠就延長再算一次 */
-function settle(line: Line, level: Level, plan: Plan, p: Params): Result {
-  const dwell = plan.services.map((s) => Object.fromEntries(stopsOf(s).map((i) => [i, s.dwell?.[i] ?? p.dwell])) as Record<number, number>);
+function settle(line: Line, level: Level, plan: Plan, p: Params, from?: Result['dwell']): Result {
+  const dwell = plan.services.map((s, k) => Object.fromEntries(stopsOf(s).map((i) => [i, s.dwell?.[i] ?? from?.[k][i] ?? p.dwell])) as Record<number, number>);
   for (let round = 0; ; round++) {
     const r = run(line, level, { ...plan, services: plan.services.map((s, k) => ({ ...s, dwell: dwell[k] })) }, p);
     let short = false;
@@ -125,23 +125,29 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
 }
 
 function run(line: Line, level: Level, plan: Plan, p: Params): Result {
-  const od = getOD(line, p), n = line.stations.length;
   const trains = buildTrains(line, plan, p);
-  const conflicts = checkTrains(line, plan, trains, p);
+  return { trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity, ...serve(line, level, plan, trains, p) };
+}
+
+/** 同一批列車換成另一小時的旅客：時刻與撞線不變，只重算人數。用來畫一整天的擁擠曲線 */
+export function reload(line: Line, level: Level, plan: Plan, r: Result, q: Params): Result {
+  return { ...r, ...serve(line, level, { ...plan, services: plan.services.map((s, k) => ({ ...s, dwell: r.dwell[k] })) }, r.trains, { ...q, capacity: r.capacity }, 8) };
+}
+
+function serve(line: Line, level: Level, plan: Plan, trains: Train[], p: Params, iters?: number) {
+  const od = getOD(line, p), n = line.stations.length;
   // 旅客只在車站上下車，袋狀軌的停留已算在行駛時間內
   const calls = trains.map((t) => ({ ...t, run: t.run.filter((x) => Number.isInteger(x.i)) }));
-  const up = assign(n, od, plan, calls, line.peakDir, p);
+  const up = assign(n, od, plan, calls, line.peakDir, p, iters);
   const down = assign(n, od, plan, calls, -line.peakDir as 1 | -1, p, 8);
   let peak: Result['peak'] = null;
   up.crowd.forEach((r, service) => r.forEach((v, section) => { if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
   const nth = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
   return {
-    trains, riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),
-    dwell: plan.services.map((s) => ({ ...s.dwell })),
-    conflicts, noTurn: missingTurns(line, plan), up, down, peak,
+    riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),
+    up, down, peak,
     need: plan.services.map((s, k) => Array.from({ length: n }, (_, i) =>
       i > s.from && i < s.to && stopsAt(s, i) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / p.doorRate) : null)),
-    fleet: fleetSize(plan, trains, p), capacity: p.capacity,
     farMin: meanMinutes(od, up.time, level.far.from, level.far.to),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
   };

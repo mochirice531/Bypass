@@ -5,12 +5,9 @@ import type { Dir, Line, Plan, Result, Service, Train } from '../core/types.ts';
 import { HOUR, PARAMS } from '../core/params.ts';
 import { trainPos } from './LineView.tsx';
 import { useTime } from './clock.ts';
-import { scenario } from '../data/current.ts';
 import { meetings } from '../core/schedule.ts';
 
 interface Props { line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
-
-export const clock = (s: number) => `${scenario.hour}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}`;
 
 /** 把同一段、同一組車種的撞線合併，並給出修法 */
 export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir) {

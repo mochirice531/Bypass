@@ -1,8 +1,8 @@
+import { packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import type { Plan } from '../src/core/types.ts';
 import { Live, makeFlow } from '../src/core/live.ts';
 import { trackPoses, TRACK, type Pose } from '../src/core/pose.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { gear, n, plan, run, svc } from './helpers.ts';
 
 const STEP = 48, px = (p: Pose) => [p.x * STEP + p.dx, p.lane * TRACK.main] as const;
@@ -40,6 +40,19 @@ describe('列車行駛與掉頭畫面', () => {
     expect(aside).toBeGreaterThan(0);
     expect(inside).toBeGreaterThan(0);
   });
+  for (const [name, ends] of [['由南邊來', { to: 22 }], ['由北邊來', { from: 22, to: 27 }]] as const) it(`機廠掉頭（${name}）：沿出入線進出，不瞬移，也不會在月台憑空出現`, () => {
+    const p = plan([svc('short', { perHour: 4, ...ends }), svc('full')]);
+    let leads = 0;
+    expect(run(p).r).toMatchObject({ noTurn: [], conflicts: [] });
+    hour(start(p), (now, before) => {
+      for (const q of now.filter((v) => v.id === 'short' && v.alpha > 0.9)) {
+        expect(Math.min(...before.map((b) => Math.hypot(px(b)[0] - px(q)[0], px(b)[1] - px(q)[1])))).toBeLessThan(6);
+        // 不在正線上時，一定在出入線或機廠裡
+        if (q.x === 22 && Math.abs(q.lane) < 0.9) { leads++; expect(q.dx).toBeCloseTo(TRACK.depot.x); }
+      }
+    });
+    expect(leads).toBeGreaterThan(0);
+  }, 30000);
   it('換班表後，掉頭中的列車仍會接續或離開，不會越積越多', () => {
     const v = start(plan([svc('full', { perHour: 8 })]));
     const { r } = run(base);

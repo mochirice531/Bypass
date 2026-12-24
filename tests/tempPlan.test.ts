@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
+import { EVENTS as REAL } from '../src/data/events.ts';
+import { lineAt } from '../src/data/day.ts';
+import { EVENTS, level, packed as line } from './packed.ts';
 import type { Plan } from '../src/core/types.ts';
 import { addedBy, arriveAt, BOARD, callOf, EXTRA_COLOR, fit, HOLD, jam, orderOf, park, places, prepare, reapply, remaining, route, simulate, TIGHT, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import { SurgeScene } from '../src/core/scene.ts';
@@ -9,6 +9,7 @@ import { trackPoses } from '../src/core/pose.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { checkTrains, meetings } from '../src/core/schedule.ts';
 import { gear, plan, run, svc } from './helpers.ts';
+import { mix, surge } from './day.ts';
 
 const daily = plan([svc('short', { perHour: 4 }), svc('full'), svc('express')], [17, 24]);
 const result = (p: Plan) => ({ plan: p, result: run(p).r });
@@ -27,10 +28,11 @@ describe('臨時班表', () => {
     expect(r.fleet).toBeLessThanOrEqual(level.fleet);
   }, 30000);
   it('多開的車算進出動組數，所以只改班距拿不到 2 顆星以上', () => {
-    for (const f of [6, 8, 10]) for (const h of [0, 2, 6]) {
-      const p = { ...daily, services: [...(h ? [svc('short', { perHour: h })] : []), svc('full', { perHour: f }), svc('express')] }, { r, v } = run(p);
-      if (v.blocked && v.blocked !== 'local') continue;
-      for (const e of EVENTS) { const b = prepare(line, e, p, r, level.fleet, day), o = simulate(b, []); expect(o.used).toBe(b.added); expect(o.grade, `${e.name} 全程車 ${f} 區間車 ${h}`).toBeLessThan(2); }
+    const usual = mix(8, 2, 2, [16]);
+    for (const [f, h] of [[6, 2], [8, 4], [8, 6], [10, 0], [10, 2], [12, 0]]) for (const e of REAL) {
+      const b = surge(e, usual, mix(f, h, 2, [16])), o = simulate(b, []);
+      if (checkTrains(lineAt(e.hour), { ...b.plan, services: b.services }, b.trains, PARAMS).length) continue;
+      expect(o.used).toBe(b.added); expect(o.grade, `${e.name} 全程車 ${f} 區間車 ${h}`).toBeLessThan(2);
     }
   }, 60000);
   it('換班表時，排好的車盡量維持原來的到站時刻，而且不撞線', () => {

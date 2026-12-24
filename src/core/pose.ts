@@ -10,7 +10,7 @@ export const TRACK = {
   loopHalf: 20, ramp: 7, // 待避線半長、斜坡長
   siding: 12, // 袋狀軌離車站多遠開始
   cross: 8, // 道岔半寬
-  depot: { x: -22, y: 36 },
+  depot: { x: 16, y: 36 }, // 機廠的出入線：同時接上下兩條正線，x 是離車站多遠
   quad: 13, // 增建的軌道離車站多遠開始
   tail: 30, // 端點站尾軌的長度
 };
@@ -85,7 +85,8 @@ export function turnPose(t: Turning, time: number, step: number): Pose {
   }
   if (turn?.kind === 'depot') {
     const q = enter * (1 - exit), { x, y } = TRACK.depot;
-    const [dx, dy] = along([[0, (exit > 0 ? -dir : dir) * TRACK.main], [x, TRACK.main], [x, y], [-4, y + 3]], q);
+    // 沿出入線進機廠，在裡面轉向，再由出入線開上對向正線
+    const main = (exit > 0 ? -dir : dir) * TRACK.main, [dx, dy] = along([[0, main], [x, main], [x, y], [4, y + 3]], q);
     pose.dx = dx; pose.lane = dy / TRACK.main;
     pose.spin = enter < 1 ? 0 : 1; // 在機廠裡轉向
     pose.alpha = 1 - ramp((q - 0.8) / 0.2);

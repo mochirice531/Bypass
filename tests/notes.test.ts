@@ -1,7 +1,7 @@
+import { packed as line } from './packed.ts';
 import { expect, it } from 'vitest';
 import { conflictNote, placeNotes } from '../src/core/notes.ts';
 import { clusters } from '../src/core/clusters.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { buildTrains, checkTrains } from '../src/core/schedule.ts';
 import { PARAMS } from '../src/core/params.ts';
 import type { Result } from '../src/core/types.ts';

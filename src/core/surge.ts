@@ -22,6 +22,8 @@ import { norm } from './timetable.ts';
  */
 /** 【出庫時間】按下派車到開出停放處的秒數，也是在起點站的上車時間 */
 export const BOARD = 60;
+/** 【搶修時的調度】照平常的間隔消化不完延誤時，依序改用更緊的折返與間隔 */
+export const HURRY: Partial<typeof PARAMS>[] = [{}, { turnback: 180 }, { turnback: 180, headway: 75, platformClear: 25 }];
 export const TAIL = 3; // 【尾軌容量】端點站後方可停幾列
 export const EXTRA_COLOR = '#0070BD';
 /** 【疏運的行車間隔】預備車可以跟得比平常近，否則按下後要等很久才有空檔 */
@@ -82,17 +84,18 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
     return { services, trains: [...buildTrains(line, { ...plan, services }, PARAMS, same), ...same] };
   };
   // 停太久會讓後面的車排不開，就少停幾秒；怎麼縮短都不行時，照平常的班表行駛
-  let made = make(event.dwell);
+  let made = make(event.dwell), pace = PARAMS;
   if (event.block) {
     // 緊急事件：平常的班表照開，只是被擋住的車依序晚點
     const services = plan.services.map((s, k): Service => ({ ...s, dwell: { ...r.dwell[k] } }));
-    made = { services, trains: delayed(line, { ...plan, services }, r.trains, event.block, PARAMS) ?? r.trains };
+    made = { services, trains: r.trains };
+    for (const q of HURRY) { const trains = delayed(line, { ...plan, services }, r.trains, event.block, { ...PARAMS, ...q }); if (trains) { made = { services, trains }; pace = { ...PARAMS, ...q }; break; } }
   } else
   for (let sec = event.dwell - 5; checkTrains(line, { ...plan, services: made.services }, made.trains, PARAMS).length; sec -= 5) {
     if (sec <= PARAMS.dwell) { made = { services: plan.services.map((s, k) => ({ ...s, departs: [at(k, 1), at(k, -1)], auto: true, dwell: { ...r.dwell[k] } })), trains: r.trains }; break; }
     made = make(sec);
   }
-  const { services, trains } = made, links = rotate(trains, PARAMS);
+  const { services, trains } = made, links = rotate(trains, pace);
   const uses = trains.flatMap((t, k) => usesOf(line, { ...plan, services }, t, k, PARAMS, links[k].next === null ? undefined : links[k].wait));
   const yards: Yard[] = [
     { id: 't0', kind: 'tail', at: 0, cap: TAIL, busy: false },
@@ -259,7 +262,7 @@ export const arrived = (e: SurgeEvent, t: number, i?: number) => e.waves.reduce(
 
 /** 散場的人往哪裡去：依各站早上進站的人數，也就是住在附近的人 */
 export function homes(line: Line, e: SurgeEvent) {
-  const from = places(e), w = line.stations.map((s, i) => (from.includes(i) ? 0 : e.to === 'work' ? s.out : s.inn)), sum = w.reduce((a, b) => a + b, 0);
+  const from = places(e), w = line.stations.map((s, i) => (from.includes(i) ? 0 : e.to === 'work' ? line.homes?.work[i] ?? s.out : line.homes?.live[i] ?? s.inn)), sum = w.reduce((a, b) => a + b, 0);
   return w.map((v) => v / sum);
 }
 

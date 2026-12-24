@@ -185,7 +185,7 @@ function Edit({ ev, k, acts }: { ev: Surge; k: number; acts: SurgeActs }) {
   return <div className="edit tune">
     <b>第 {k + 1} 組</b>
     <span className="step"><button aria-label="提早 15 秒" onClick={() => acts.step(k, -1)}>−</button><output>{stamp(e, c.arr)}</output><button aria-label="延後 15 秒" onClick={() => acts.step(k, 1)}>＋</button></span>
-    <span>{c.arr === x.t ? `從${spot(b, c.i)}發車` : `到${spot(b, c.i)}`}<small className="mute">{c.arr === x.t ? `由${yardName(b, x.yard)}進站，先上客 1 分鐘` : `${stamp(e, x.t)} 從${yardName(b, x.yard)}出發`}{x.turn ? '，中途在袋狀軌掉頭' : ''}</small></span>
+    <span>{c.arr === x.t ? `從${spot(b, c.i)}發車` : `到${spot(b, c.i)}`}<small className="mute">{c.arr === x.t ? `由${yardName(b, x.yard)}進站，先上客 1 分鐘` : `${stamp(e, x.t)} 從${yardName(b, x.yard)}出發`}{x.legs[1] ? `，中途在${x.turn ? '袋狀軌' : `${spot(b, x.legs[1].train.run[0].i)}${b.plan.hardware.depot.includes(x.legs[1].train.run[0].i) ? '機廠' : ''}`}掉頭` : ''}</small></span>
     <button className="txt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '收起設定' : `更多設定${changed ? '（已改）' : ''}`}</button>
     <button className="txt quiet" onClick={() => acts.cancel(k)}>取消這組</button>
     {more && <div className="more"><label>開始載客<select value={x.from} onChange={(v) => acts.change(k, { from: +v.target.value })}>{places(e).sort((p, q) => p - q).map((i) => <option key={i} value={i}>{spot(b, i)}</option>)}</select></label>

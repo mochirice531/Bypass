@@ -1,3 +1,4 @@
+import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import type { Service } from '../src/core/types.ts';
 import { buildOD, sectionFlow } from '../src/core/demand.ts';
@@ -5,8 +6,6 @@ import { move, setEnd, stopsOf, toggleStop } from '../src/core/edit.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { checkTrains } from '../src/core/schedule.ts';
 import { add, describe as say, every, evenGap, remove, shift, widest } from '../src/core/timetable.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { n, only, svc, plan, run } from './helpers.ts';
 
 describe('客流', () => {

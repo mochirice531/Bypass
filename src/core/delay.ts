@@ -1,4 +1,5 @@
 import type { Dir, Line, Plan, Train } from './types.ts';
+import { turnAt } from './hardware.ts';
 import { HOUR, type Params } from './params.ts';
 import { rotate } from './rotation.ts';
 import { dwellAt, stopsAt, tracksOf } from './schedule.ts';
@@ -53,6 +54,18 @@ export function delayed(line: Line, plan: Plan, trains: Train[], block: Block, p
   for (const l of ends.values()) {
     l.sort((x, y) => mod(trains[x].run.at(-1)!.arr) - mod(trains[y].run.at(-1)!.arr));
     l.forEach((k, n) => { const j = l[(n + l.length - 1) % l.length], out = links[j]; if (j !== k && out.next !== null) rule(k, trains[k].run.length - 2, out.next, 0, mod(trains[k].run.at(-1)!.arr - trains[j].run.at(-1)!.arr) - out.wait - p.sidingClear); });
+  }
+  // 袋狀軌兩個方向共用：前一班離開後，下一班才能進來，不論是來掉頭還是等快車先過
+  const pockets = new Map<number, { k: number; r: number; start: number; end: number; out: { k: number; r: number } | null }[]>();
+  const enter = (at: number, u: { k: number; r: number; start: number; end: number; out: { k: number; r: number } | null }) => pockets.set(at, [...(pockets.get(at) ?? []), u]);
+  trains.forEach((t, k) => {
+    t.run.forEach((c, r) => { if (!Number.isInteger(c.i) && c.dep > c.arr && r) enter(c.i, { k, r: r - 1, start: c.arr, end: c.dep, out: { k, r } }); });
+    const end = t.run.at(-1)!, turn = turnAt(line, plan.hardware, end.i, t.dir > 0 ? 'to' : 'from'), { next, wait } = links[k];
+    if (turn?.kind === 'siding') enter(turn.section + 0.5, { k, r: t.run.length - 2, start: end.arr, end: end.arr + wait - p.sidingClear, out: next === null ? null : { k: next, r: 0 } });
+  });
+  for (const l of pockets.values()) {
+    l.sort((x, y) => mod(x.start) - mod(y.start));
+    l.forEach((u, n) => { const v = l[(n + l.length - 1) % l.length]; if (v !== u && v.out) rule(u.k, u.r, v.out.k, v.out.r, mod(u.start - v.start) - (v.end - v.start)); });
   }
   for (let round = 0, moved = true; moved; round++) {
     if (round > 400) return null;

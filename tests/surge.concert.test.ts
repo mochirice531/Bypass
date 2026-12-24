@@ -1,4 +1,4 @@
 import { EVENTS } from '../src/data/events.ts';
-import { suite } from './surgeSuite.ts';
+import { other, suite } from './surgeSuite.ts';
 
-suite(EVENTS[2]);
+suite(EVENTS[2], other);

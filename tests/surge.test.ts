@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { EVENTS } from '../src/data/events.ts';
 import { clusters } from '../src/core/clusters.ts';
-import { arriveAt, BOARD, callOf, fit, gone, jam, nudge, park, route, simulate, suggest, TAIL, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
+import { arriveAt, BOARD, callOf, fit, gone, jam, nudge, park, route, simulate, TAIL, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { trackPoses } from '../src/core/pose.ts';
-import { fast, setup } from './surgeSuite.ts';
-import { gear, plan, svc } from './helpers.ts';
+import type { Plan } from '../src/core/types.ts';
+import { mix, surge } from './day.ts';
+import { gear } from './helpers.ts';
 
-it('平常班表會影響疏運：全程車較少的班表，跨年散場比別的班表難得多', () => {
-  const b = setup(EVENTS.find((e) => e.id === 'new-year')!, fast());
-  expect(b.reserve).toBe(3);
-  expect(simulate(b, suggest(b).xs).fail).not.toBeNull();
-}, 60000);
+it('平常班表會影響疏運：全程車多的班表，跨年散場載得比較輕鬆', () => {
+  const e = EVENTS.find((x) => x.id === 'new-year')!, worst = (p: Plan) => simulate(surge(e, p), []).worst.people;
+  expect(worst(mix(10, 0, 2, [14]))).toBeLessThan(worst(mix(6, 6, 2, [16])) - 500);
+}, 30000);
 it('運行圖把同一處的撞線合併成一個圓', () => {
   expect(clusters([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 200, y: 0 }])).toEqual([{ x: 5, y: 0, count: 2 }, { x: 200, y: 0, count: 1 }]);
 });
@@ -19,17 +19,17 @@ it('運行圖把同一處的撞線合併成一個圓', () => {
 describe('預備車的停放', () => {
   // 圓山與劍潭之間（13.5）的袋狀軌沒有區間車使用
   let b: SurgeBase;
-  beforeAll(() => { b = setup(EVENTS[2], gear(plan([svc('short', { perHour: 6 }), svc('full')]), { 11: 'siding' })); }, 30000);
+  beforeAll(() => { b = surge(EVENTS[2], gear(mix(8, 5, 0), { 11: 'siding' })); }, 30000);
   it('袋狀軌只能停一列，機廠不限，尾軌有上限；沒指定的都在機廠', () => {
-    expect(b.reserve).toBe(4);
-    expect(park(b, { s11: 4 })).toEqual({ s11: 1, d22: 3 });
-    expect(park(b, { t0: 9 })).toEqual({ t0: TAIL, d22: 1 });
-    expect(park(b, {})).toEqual({ d22: 4 });
+    expect(b.reserve).toBe(5);
+    expect(park(b, { s11: 4 })).toEqual({ s11: 1, d22: 4 });
+    expect(park(b, { t0: 9 })).toEqual({ t0: TAIL, d22: 2 });
+    expect(park(b, {})).toEqual({ d22: 5 });
   });
   it('區間車在那裡掉頭的袋狀軌不能停放', () => {
     const busy = b.yards.filter((y) => y.busy).map((y) => y.id);
     expect(busy.length).toBeGreaterThan(0);
-    for (const id of busy) expect(park(b, { [id]: 1 })).toEqual({ d22: 4 });
+    for (const id of busy) expect(park(b, { [id]: 1 })).toEqual({ d22: 5 });
   });
   it('袋狀軌停著車時，別的車不能進去掉頭；那列車先開走就可以', () => {
     const o = { yard: 'd22', from: 13, dir: 1 as const }, empty = { d22: 4 }, full = { s11: 1, d22: 3 };

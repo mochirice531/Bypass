@@ -1,10 +1,9 @@
+import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
-import type { Points } from '../src/core/types.ts';
-import { turnAt } from '../src/core/hardware.ts';
+import type { Plan, Points } from '../src/core/types.ts';
+import { turnAt, turnSpots } from '../src/core/hardware.ts';
 import { shortDwells } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
 import { n, only, svc, plan, gear, run } from './helpers.ts';
 
 describe('道岔、袋狀軌與機廠', () => {
@@ -30,6 +29,23 @@ describe('道岔、袋狀軌與機廠', () => {
     const blocked = (side: 'to' | 'from') => (side === 'to' ? 1 : -1) * (cross('x', side) === 'same' ? 1 : -1);
     expect(blocked('to')).toBe(-line.peakDir);
     expect(blocked('from')).toBe(-line.peakDir);
+  });
+  it('兩個方向的車都能以機廠為終點，班次密也不會搶位子；車站沒有機廠時就不行', () => {
+    for (const ends of [{ to: 22 }, { from: 22, to: 27 }]) {
+      const p = plan([svc('short', { perHour: 6, ...ends }), svc('full')]), { r } = run(p);
+      expect(r.noTurn).toEqual([]);
+      expect(r.conflicts).toEqual([]);
+    }
+    // 袋狀軌只停一列，機廠能停多列
+    const at22 = (p: Plan) => run(p).r.conflicts.filter((c) => c.kind === 'siding' && c.at > 20);
+    expect(at22(plan([svc('short', { to: 22, perHour: 15 })]))).toEqual([]);
+    expect(at22(plan([svc('short', { perHour: 15 })])).length).toBeGreaterThan(0);
+    expect(run(gear(plan([svc('short', { to: 22 }), svc('full')]), { 21: 'x' }, [])).v.blocked).toBe('turn');
+  });
+  it('不能掉頭時，指出最近能掉頭的站', () => {
+    expect(run(plan([svc('full'), svc('short', { to: 24 })])).v.message).toContain('復興崗（機廠）');
+    expect(turnSpots(line, level.start.hardware, 'to')).toEqual([3, 21, 22]);
+    expect(turnSpots(line, level.start.hardware, 'from')).toEqual([4, 22]);
   });
   it('端點不能掉頭時不算達成', () => {
     const p = plan([svc('full'), svc('short', { to: 24 })]);

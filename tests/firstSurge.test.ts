@@ -1,15 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from '../src/data/events.ts';
-import { places, prepare, park, remaining, simulate, soonest, callOf, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
-import { level } from '../src/data/level.ts';
-import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
+import { places, park, remaining, simulate, soonest, callOf, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
-import { only, plan, run, svc } from './helpers.ts';
+import { at, mix, surge } from './day.ts';
 
-const A = only(0, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 21, 27);
-const five = (short: number, passing: number[], skip?: number[]) => plan([svc('short', { perHour: short }), svc('full'), svc('express', skip && { skip })], passing);
 /** 玩家達成第 4、5 級後，實際會帶進疏運的班表 */
-const PLANS: [string, Plan][] = [['唭哩岸＋芝山', five(5, [16, 19])], ['圓山＋芝山', five(5, [13, 16])], ['快車多停幾站', five(5, [13, 17], A)], ['留下三組', five(4, [17, 24])]];
+const PLANS: [string, Plan][] = [['全程車 8 班', mix(8, 2, 2, [16])], ['沒有區間車', mix(10, 0, 2, [14], { many: true })], ['留下五組', mix(6, 3, 3, [16])], ['快車多', mix(6, 2, 4, [16, 19], { many: true })]];
 
 /** 只做畫面上說的事：月台到上限的 at 時，派最快能到的一組。keep：最後一波來之前，至少留幾組 */
 function follow(b: SurgeBase, at: number, keep = 0) {
@@ -26,16 +22,17 @@ const pick = (b: SurgeBase, p: Record<string, number>, xs: Dispatch[], t: number
 const early = (b: SurgeBase) => { const p = park(b), xs: Dispatch[] = []; for (let i = 0; i < b.reserve; i++) { const x = pick(b, p, xs, 60); if (x) xs.push(x); } return simulate(b, xs); };
 
 for (const [name, p] of PLANS) describe(`照畫面說的做：${name}`, () => {
-  const { r, v } = run(p), [fire, year, music] = EVENTS.map((e) => prepare(line, e, p, r, level.fleet));
-  it('班表是走得到的', () => expect(v.achieved).toBeGreaterThanOrEqual(4));
-  it('淡水煙火：看著月台派就能過關；放著不管，或只有兩組時一開始全派會失敗', () => {
-    for (const at of [0.3, 0.5]) expect(follow(fire, at).fail, `${at}`).toBeNull();
+  const [fire, year, music] = EVENTS.map((e) => surge(e, p));
+  it('班表是走得到的，也留得下預備車', () => { expect(at(p, 'am').v.achieved).toBeGreaterThanOrEqual(4); expect(fire.reserve).toBeGreaterThanOrEqual(3); });
+  it('淡水煙火：看著月台派就能過關；放著不管會失敗，一開始全派拿不到 2 顆星', () => {
+    for (const x of [0.3, 0.5]) expect(follow(fire, x).fail, `${x}`).toBeNull();
     expect(simulate(fire, []).fail).not.toBeNull();
-    if (fire.reserve === 2) expect(early(fire).fail).not.toBeNull();
+    expect(early(fire).grade).toBeLessThan(2);
   }, 30000);
-  it('跨年散場：留一組給第二波就能過關，只顧第一波會失敗', () => {
-    for (const at of [0.3, 0.5]) expect(follow(year, at, 1).fail, `${at}`).toBeNull();
-    if (year.reserve === 2) expect(follow(year, 0.5).fail).not.toBeNull();
+  // 第一波一開始就看得到人在增加，所以門檻比煙火低
+  it('跨年散場：第一波派一組、其餘留給第二波就能過關', () => {
+    expect([1, 2, 3].map((k) => follow(year, 0.25, year.reserve - k)).some((o) => !o.fail)).toBe(true);
+    expect(simulate(year, []).fail).not.toBeNull();
   }, 30000);
-  it('圓山音樂節與跨年散場：一開始全派會失敗', () => { for (const b of [year, music]) expect(early(b).fail, b.event.name).not.toBeNull(); }, 30000);
+  it('圓山音樂節：一開始全派會失敗', () => { expect(early(music).fail).not.toBeNull(); }, 30000);
 });

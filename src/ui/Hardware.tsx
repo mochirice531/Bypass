@@ -70,14 +70,14 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
 export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPlatform }: { line: Line; plan: Plan; i: number; tools: Set<Tool>; left: number; /** 每小時有幾次快慢車同時停靠 */ meets: number | null; onPassing: () => void; onPlatform: () => void }) {
   const hw = plan.hardware, end = line.stations.length - 1, simple = !tools.has('gear');
   const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side), origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
-  const has = hw.passing.includes(i), wide = hw.platform.includes(i), p = price(line, 'passing', i);
+  const depot = hw.depot.includes(i), has = hw.passing.includes(i), wide = hw.platform.includes(i), p = price(line, 'passing', i);
   return <>
     <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" onClick={onPassing} />}>慢車等候，讓通過的快車先走{simple ? '' : '。加上道岔能掉頭'}</Item>
     {tools.has('platform') && has && <Item pic="platform" name="多月台" on={wide} action={<Build on={wide} cost={COST.platform} left={left} name="多月台" words={['改建', '改回']} onClick={onPlatform} />}>停靠的快車也能超車，旅客在對面換車。疏運時能多停一會</Item>}
     {wide && meets !== null && <div className="row"><span>快慢車在此接續</span><b>{meets ? `每小時 ${meets} 次` : '目前沒有'}</b></div>}
-    {!simple && <>{hw.depot.includes(i) && <div className="row"><span>機廠<small>列車在此進出廠，掉頭不擋正線</small></span><b>既有</b></div>}
-    <ul className="turns">{ends.map((e) => <li key={e.way}><span>往{e.way}的車以此為終點</span><b className={e.turn ? '' : 'mute'}>{e.turn ? `可掉頭・${TURN[e.turn.kind]}` : '不能掉頭'}</b></li>)}</ul>
-    <small>道岔與袋狀軌請點兩站之間。</small></>}
+    {depot && <div className="row"><span>機廠<small>列車可以在這裡掉頭，能停多列，也不擋正線</small></span><b>既有</b></div>}
+    {(!simple || depot) && <ul className="turns">{ends.map((e) => <li key={e.way}><span>往{e.way}的車以此為終點</span><b className={e.turn ? '' : 'mute'}>{e.turn ? `可掉頭・${depot ? '機廠' : TURN[e.turn.kind]}` : '不能掉頭'}</b></li>)}</ul>}
+    {!simple && <small>道岔與袋狀軌請點兩站之間。</small>}
   </>;
 }
 

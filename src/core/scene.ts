@@ -1,5 +1,5 @@
-import type { Car, Live, Turning } from './live.ts';
-import { CROWD, EMPTY, spotOf, TURN, type Flow } from './live.ts';
+import type { Car, Live, Turning, TurnSpot } from './live.ts';
+import { CROWD, EMPTY, rollOut, spotOf, TURN, type Flow } from './live.ts';
 import type { Dir, Service, Train } from './types.ts';
 import { dwellAt, insertTrain } from './schedule.ts';
 import { HOUR, PARAMS, seats } from './params.ts';
@@ -26,7 +26,7 @@ export class SurgeScene implements Scene {
   cars: Car[] = [];
   turning: Turning[] = [];
   stored: Stored[] = [];
-  private all: { trip: Trip; car: Car; /** 在袋狀軌掉頭後，幾點開出 */ next: number | null; /** 平常的車接著開哪一班 */ then?: { leave: number; into: Service } }[];
+  private all: { trip: Trip; car: Car; /** 在袋狀軌掉頭後，幾點開出 */ next: number | null; /** 平常的車接著開哪一班 */ then?: { leave: number; into: Service }; /** 從機廠開出 */ out?: TurnSpot | null }[];
   readonly base: SurgeBase;
   readonly out: Outcome;
   private parking: Parking;
@@ -38,7 +38,7 @@ export class SurgeScene implements Scene {
     /** 端點站的車等到下一班前，後面的車還沒進站，就留在月台上 */
     const stays = trains.map((t, k) => {
       if (links[k].next === null) return false;
-      if (spots[k]?.kind !== 'end' && spots[k]?.kind !== 'depot') return true;
+      if (spots[k]?.kind !== 'end') return true;
       const at = t.run.at(-1)!;
       return !trains.some((o, j) => j !== k && o.dir === t.dir && o.run.at(-1)!.i === at.i && (((o.run.at(-1)!.arr - at.arr) % HOUR) + HOUR) % HOUR < links[k].wait);
     });
@@ -48,8 +48,9 @@ export class SurgeScene implements Scene {
       const { run } = trip.train, end = run.length - 1, k = trip.of ? -1 : trains.indexOf(trip.train), from = source.get(k), kind = from === undefined ? undefined : spots[from]?.kind, fed = !trip.of && from !== undefined && stays[from];
       const aside = run.filter((x, j) => j > 0 && j < end && x.stops && passing.includes(x.i) && x.dep - x.arr > (trip.extra ? base.event.dwell : dwellAt(trip.service, x.i, PARAMS))).map((x) => x.i);
       const x = trip.of?.x, tag = x && xs.indexOf(x) + 1, ride = { service: trip.service, dir: trip.dir, run, fast: trip.train.fast, on: [], keep: [], turn: trip.of ? spotOf(line, plan, run[end].i, trip.dir) : spots[k], aside, tag, into: x && trip.of!.leg < x.legs.length - 1 ? x.legs[1].service : undefined };
-      const turned = !!x?.turn && trip.of!.leg === 1, fresh = Number.isInteger(run[0].i); // 從袋狀軌開出的車本來就看得到
-      return { trip, then: k >= 0 && stays[k] ? { leave: run[end].arr + links[k].wait, into: base.services[trains[links[k].next!].service] } : undefined, next: x?.turn && trip.of!.leg === 0 ? x.turn.end : null, car: { flow, ride, offset: trip.offset, next: 0, load: 0, from: { wrong: fed && (kind === 'end' || (kind === 'loop' && !spots[from!]!.cross)), loop: fed && kind === 'loop', fresh: fresh && !fed, early: fed ? 0 : turned ? 0 : BOARD }, cross: !!spots[k]?.cross } };
+      // 去掉頭的空車在機廠或袋狀軌轉向，同一組車再開出來載客
+      const inYard = !!x?.legs[1] && (!!x.turn || plan.hardware.depot.includes(x.legs[1].train.run[0].i)), turned = inYard && trip.of!.leg === 1, out = !turned && !fed && plan.hardware.depot.includes(run[0].i) ? spotOf(line, plan, run[0].i, -trip.dir as Dir) : null, fresh = Number.isInteger(run[0].i); // 從袋狀軌開出的車本來就看得到
+      return { trip, then: k >= 0 && stays[k] ? { leave: run[end].arr + links[k].wait, into: base.services[trains[links[k].next!].service] } : undefined, next: inYard && trip.of!.leg === 0 ? x!.turn?.end ?? x!.legs[1].train.run[0].dep : null, out, car: { flow, ride, offset: trip.offset, next: 0, load: 0, from: { wrong: fed && (kind === 'end' || (kind === 'loop' && !spots[from!]!.cross)), loop: fed && kind === 'loop', fresh: fresh && !fed && !turned && !out, early: fed || turned || out ? 0 : BOARD }, cross: !!spots[k]?.cross } };
     });
     // 在側線結束行程、又沒有班次可接的車，掉頭後開回機廠
     const depot = plan.hardware.depot[0], every = line.stations.map((_, i) => i), busy = [...trains, ...xs.flatMap((x) => x.legs.map((l) => l.train))];
@@ -79,8 +80,9 @@ export class SurgeScene implements Scene {
       const mine = this.xs.filter((x) => x.yard === yard.id), next = mine.filter((x) => v <= x.t - BOARD).sort((a, b) => a.t - b.t)[0];
       return { yard, n: (this.parking[yard.id] ?? 0) - mine.filter((x) => v > x.t - BOARD).length, color: next?.legs[0].service.color ?? EXTRA_COLOR, tag: next && this.xs.indexOf(next) + 1 };
     });
-    for (const { trip, car, next, then } of this.all) {
+    for (const { trip, car, next, then, out } of this.all) {
       const { run } = car.ride, u = v - trip.offset, end = run.at(-1)!.arr;
+      if (out && u <= run[0].dep && u > run[0].dep - TURN.out - TURN.board) { this.turning.push(rollOut(car.ride, out, run[0].dep + trip.offset)); continue; }
       if (u <= run[0].dep - (car.from.early ?? 0) || u > (next ?? then?.leave ?? end + 200)) continue;
       if (u > end && next !== null) { this.turning.push({ ride: car.ride, at: end + trip.offset, cross: car.cross, leave: next + trip.offset, gone: null, early: null }); continue; }
       if (u > end && then) { this.turning.push({ ride: car.ride, at: end + trip.offset, cross: car.cross, leave: then.leave + trip.offset, gone: null, early: null, into: then.into }); continue; }

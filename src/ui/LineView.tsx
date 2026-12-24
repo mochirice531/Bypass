@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Dir, Line, Plan, Result, Train } from '../core/types.ts';
 import { HOUR, PARAMS } from '../core/params.ts';
 import { carPos, CROWD, type Car } from '../core/live.ts';
@@ -33,6 +33,9 @@ interface Props {
 
 const LEFT = 40, RIGHT = 74, STEP = [42, 48]; // 【兩站最小距離】電腦、手機
 const ZOOM = 1.6; // 【大螢幕最多放大幾倍】
+const MANY = 24; // 【超過幾站，運行系統才能縮放】
+const SPREAD = 110; // 【縮放時，兩站最多拉開幾 px】
+let kept = 1, keptLeft = 0; // 切到別的畫面再回來，維持原本的縮放與位置
 const BIG = 1.25; // 【路線檢視的列車放大倍率】
 const AIRY = 2; // 【路線檢視的圓點，一個代表幾倍的人】點少一點，才不會黑成一片
 /** 站名後的色點順序：全程車在前，再來是快車、區間車 */
@@ -135,7 +138,7 @@ function LiveLayer({ W, H, dir, x, y, top, step, track, surge, n, long, z, high,
       if (track !== null) for (const { yard, n: count, color, tag } of live.stored ?? []) {
         if (count <= 0) continue;
         if (yard.kind === 'siding') { drawCar(g, { id: '', dir: 1, x: yard.at, dx: 0, lane: 0, spin: 0, alpha: 1, full: 0, color, tag }, x(yard.at), track, long, false); continue; }
-        const cx = yard.kind === 'depot' ? x(yard.at) + 24 : x(yard.at) + (yard.at ? 25 : -25), cy = yard.kind === 'depot' ? track + 39 : track;
+        const cx = yard.kind === 'depot' ? x(yard.at) + 30 : x(yard.at) + (yard.at ? 25 : -25), cy = yard.kind === 'depot' ? track + 39 : track;
         g.beginPath(); g.roundRect(cx - 11, cy - 9, 22, 18, 5); g.fillStyle = EXTRA_COLOR; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
         g.font = '700 12.5px "Noto Sans TC Variable","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(count), cx, cy + 1);
       }
@@ -161,17 +164,64 @@ export const LineView = memo(function LineView(props: Props) {
   const n = line.stations.length, bands = bandOrder(plan), dots = dotOrder(plan), BH = 17, GAP = 2, RH = route ? 12 : 22;
   const links = (s: string) => (airy && route ? LINKS[s] ?? [] : []);
   // 站名斜排 45 度，色點與轉乘標示越多越高
-  const lineTop = Math.round(19 + Math.SQRT1_2 * ((airy && route ? 106 : 92) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) : mode === 'hard' ? 80 : 78;
-  const mid = mode === 'hard' ? lineTop + 29 : route ? lineTop + 22 : lineTop + bodyH / 2, platY = lineTop + bodyH + 9;
+  const lineTop = Math.round(19 + Math.SQRT1_2 * ((airy && route ? 106 : 92) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) : mode === 'hard' ? 80 : 72;
+  const mid = mode === 'hard' ? lineTop + 29 : route ? lineTop + 19 : lineTop + bodyH / 2, platY = lineTop + bodyH + 9;
   const rows = showCrowd ? (mode === 'system' || strip === 'dwell' ? bands.length : 1) : 0, countH = flow ? (line.stations.some((s) => s.transfer !== null) ? 44 : 30) : 0, markH = marks?.length ? 38 : 0;
-  const rest = platY + countH + markH + rows * (RH + 2) + (surge ? 20 : 10), bar = showCrowd ? 34 : 0;
+  const rest = platY + countH + markH + rows * (RH + 2) + (surge ? 20 : 10), zoomable = mode === 'system' && n > MANY, bar = showCrowd || zoomable ? 34 : 0;
   // 高度不夠時先收緊說明與月台，還有餘裕才整張放大
-  const tight = !surge && rest + PLATFORM.normal + bar > room, barH = !tight ? bar : showCrowd && tools.has('dwell') ? 30 : 6, low = tight || (surge && rest + PLATFORM.normal > room) ? PLATFORM.low : PLATFORM.normal;
+  const tight = !surge && rest + PLATFORM.normal + bar > room, barH = !tight ? bar : zoomable || (showCrowd && tools.has('dwell')) ? 30 : 6, low = tight || (surge && rest + PLATFORM.normal + bar > room) ? PLATFORM.low : PLATFORM.normal;
   const min = STEP[width < 1000 ? 1 : 0], z = Math.max(1, Math.min(ZOOM, Math.floor(Math.min(width / (LEFT + RIGHT + min * (n - 1)), room / (rest + low + barH)) * 20) / 20));
   const high = low;
-  const step = Math.max(min, (width / z - LEFT - RIGHT) / (n - 1)), W = LEFT + RIGHT + step * (n - 1);
+  // 縮放只拉開站距，文字與高度不變，畫面才不會跳動
+  const fit = Math.max(min, (width / z - LEFT - RIGHT) / (n - 1)), most = Math.max(1.5, SPREAD / (fit * z));
+  const [zoom, setZoom] = useState(kept), spread = zoomable ? Math.min(zoom, most) : 1;
+  const step = fit * spread, W = LEFT + RIGHT + step * (n - 1);
   const X = useCallback((i: number) => LEFT + i * step, [step]);
   const countY = platY + high + 11, markY = platY + high + countH + 19, barY = platY + high + countH + markH + 4, crowdY = barY + barH;
+
+  const box = useRef<HTMLDivElement>(null), /** 縮放時固定不動的位置：第幾站、在畫面上的 x */ hold = useRef<{ at: number; px: number } | null>(null), /** 剛拖曳過，放開時不算點擊 */ dragged = useRef(false);
+  const zoomBy = (k: number, clientX?: number) => {
+    const m = box.current!.closest('main')!, px = clientX === undefined ? m.clientWidth / 2 : clientX - m.getBoundingClientRect().left, next = Math.max(1, Math.min(most, spread * k));
+    if (next === spread) return;
+    hold.current = { at: ((m.scrollLeft + px) / z - LEFT) / step, px };
+    kept = next; setZoom(next);
+  };
+  useLayoutEffect(() => {
+    if (!hold.current) return;
+    box.current!.closest('main')!.scrollLeft = (LEFT + hold.current.at * step) * z - hold.current.px;
+    hold.current = null;
+  }, [step, z]);
+  const zoomNow = useRef(zoomBy);
+  zoomNow.current = zoomBy;
+  // Ctrl＋滾輪（觸控板捏合也是）與兩指捏合。要擋下瀏覽器本身的縮放，所以不能用 React 的事件
+  useEffect(() => {
+    if (!zoomable) return;
+    const el = box.current!, m = el.closest('main')!;
+    if (kept > 1) m.scrollLeft = keptLeft;
+    const keep = () => { keptLeft = m.scrollLeft; };
+    m.addEventListener('scroll', keep, { passive: true });
+    let gap = 0;
+    const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); zoomNow.current(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), e.clientX); };
+    const span = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const start = (e: TouchEvent) => { gap = e.touches.length === 2 ? span(e) : 0; };
+    const move = (e: TouchEvent) => { if (e.touches.length !== 2 || !gap) return; e.preventDefault(); const d = span(e); zoomNow.current(d / gap, (e.touches[0].clientX + e.touches[1].clientX) / 2); gap = d; };
+    el.addEventListener('wheel', wheel, { passive: false }); el.addEventListener('touchstart', start, { passive: true }); el.addEventListener('touchmove', move, { passive: false });
+    return () => { m.removeEventListener('scroll', keep); el.removeEventListener('wheel', wheel); el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); };
+  }, [zoomable]);
+  /** 用滑鼠拖曳移動；手指直接用瀏覽器的捲動 */
+  const drag = (e: { pointerType: string; button: number; clientX: number; clientY: number }) => {
+    dragged.current = false;
+    if (e.pointerType === 'touch' || e.button !== 0) return;
+    const m = box.current!.closest('main')!, x0 = e.clientX, y0 = e.clientY, left = m.scrollLeft, top = m.scrollTop;
+    const move = (v: PointerEvent) => {
+      if (!v.buttons) return stop();
+      if (!dragged.current && Math.hypot(v.clientX - x0, v.clientY - y0) < 6) return;
+      dragged.current = true; box.current?.classList.add('dragging');
+      m.scrollLeft = left - (v.clientX - x0); m.scrollTop = top - (v.clientY - y0);
+    };
+    const stop = () => { box.current?.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+    addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  };
 
   const labels = line.stations.map((s, i) => {
     const len = [...s.name].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 8.2 : 14), 0);
@@ -198,14 +248,15 @@ export const LineView = memo(function LineView(props: Props) {
     const { w, h, r, stroke } = theme.stationBox;
     trainY = () => mid + h / 2 + 18;
     body = <>
-      <line x1={X(0)} x2={X(n - 1)} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={12} />
+      <line x1={X(0)} x2={X(n - 1)} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={10} />
       {line.stations.map((s, i) => {
         const end = i === 0 || i === n - 1;
         return (
           <g key={i} className="st" aria-label={s.name} {...activate((el) => onPick({ kind: 'station', i }, el))}>
+            <rect x={X(i) - 20} y={mid - 21} width={40} height={42} fill="transparent" />
             <rect x={X(i) - w / 2} y={mid - h / 2} width={w} height={h} rx={r} fill={end ? 'var(--line)' : '#fff'} stroke="var(--line)" strokeWidth={stroke} />
             <text textAnchor="middle" fontSize={12} fontWeight={700} fill={end ? 'var(--on-line)' : '#111'}>
-              <tspan x={X(i)} y={mid - 2}>{line.code}</tspan><tspan x={X(i)} y={mid + 12}>{s.code}</tspan>
+              <tspan x={X(i)} y={mid - 2}>{line.code}</tspan><tspan x={X(i)} y={mid + 10.5}>{s.code}</tspan>
             </text>
           </g>
         );
@@ -264,7 +315,8 @@ export const LineView = memo(function LineView(props: Props) {
           <g key={i}>
             {plan.hardware.passing.includes(i) && [-1, 1].map((m) => <path key={m} d={`M${X(i) - TRACK.loopHalf} ${mid + m * d}l${TRACK.ramp} ${m * TRACK.loop}h${2 * (TRACK.loopHalf - TRACK.ramp)}l${TRACK.ramp} ${-m * TRACK.loop}`} fill="none" stroke="#000" strokeWidth={3.5} />)}
             {plan.hardware.depot.includes(i) && <g fill="none" stroke="#000" strokeWidth={2.5}>
-              <path d={`M${X(i) - 22} ${mid + d}V${mid + 36}H${X(i) - 12}`} />
+              {/* 出入線同時接上下兩條正線，兩個方向的車都能進出 */}
+              <path d={`M${X(i) + TRACK.depot.x} ${mid - d}V${mid + TRACK.depot.y}H${X(i) + 11}`} />
               <path d={`M${X(i) - 12} ${mid + 46}V${mid + 32}L${X(i)} ${mid + 26}L${X(i) + 12} ${mid + 32}V${mid + 46}Z`} fill="#000" />
               <path d={`M${X(i) - 7} ${mid + 37}h14M${X(i) - 7} ${mid + 42}h14`} stroke="#fff" strokeWidth={1.8} />
             </g>}
@@ -309,7 +361,7 @@ export const LineView = memo(function LineView(props: Props) {
     }) };
   }) : [];
   const lacking = shown ? shortDwells(shown.plan, shown.result).length : 0;
-  const H = surge ? platY + high + 20 : crowdY + rows * (RH + 2) + 10;
+  const H = surge ? platY + high + 20 + bar : crowdY + rows * (RH + 2) + 10;
   /** 路線檢視可以點列車 */
   const trainAt = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
     if (!route) return null;
@@ -319,7 +371,8 @@ export const LineView = memo(function LineView(props: Props) {
     return near && near.d < 26 ? { car: near.car, rect: new DOMRect(b.left + X(carPos(near.car, daily.time)) * z - 18, b.top + trainY('') * z - 10, 36, 20) } : null;
   };
   return (
-    <div className="layers" style={{ width: W * z }}
+    <div ref={box} className={`layers ${zoomable ? 'zoomable' : ''}`} style={{ width: W * z }}
+      onPointerDown={zoomable ? drag : undefined} onClickCapture={zoomable ? (e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); } } : undefined}
       onMouseMove={route ? (e) => { e.currentTarget.style.cursor = trainAt(e) ? 'pointer' : ''; } : undefined}
       onClick={route ? (e) => { if ((e.target as Element).closest('.st,.mark')) return; const t = trainAt(e); if (t) onPick({ kind: 'train', car: t.car }, e.currentTarget, t.rect); } : undefined}>
     <svg className="lineview" width={W * z} height={H * z} viewBox={`0 0 ${W} ${H}`}>
@@ -357,13 +410,18 @@ export const LineView = memo(function LineView(props: Props) {
         </g>
       ))}
     </svg>
-    {showCrowd && (!tight || tools.has('dwell')) && <div className="stripbar" style={{ top: barY * z }}><div>
-      {tools.has('dwell') && !route && <span className="mini" role="group" aria-label="下方表格">
+    {(zoomable || (showCrowd && (!tight || tools.has('dwell')))) && <div className="stripbar" style={{ top: (surge ? platY + high + 22 : barY) * z }}><div>
+      {showCrowd && tools.has('dwell') && !route && <span className="mini" role="group" aria-label="下方表格">
         <button aria-pressed={strip === 'crowd'} onClick={() => onStrip('crowd')}>混雜率</button>
         <button data-hint="dwell" aria-pressed={strip === 'dwell'} onClick={() => onStrip('dwell')}>停車時間</button>
       </span>}
-      {strip === 'dwell' && <><span className="mute">單位：秒。{lacking ? '黑底是不夠上下車的站。' : '加號表示有列車在此待避，會停更久。'}</span>{lacking > 0 && <button className="txt" onClick={onFillDwell}>{lacking} 站改回自動</button>}</>}
-      {strip === 'crowd' && <span className="mute">一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，<b>黑點是上不了車的人</b>。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : '格子裡是混雜率 %。'}</span>}
+      {showCrowd && strip === 'dwell' && <><span className="mute">單位：秒。{lacking ? '黑底是不夠上下車的站。' : '加號表示有列車在此待避，會停更久。'}</span>{lacking > 0 && <button className="txt" onClick={onFillDwell}>{lacking} 站改回自動</button>}</>}
+      {showCrowd && strip === 'crowd' && <span className="mute">一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，<b>黑點是上不了車的人</b>。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : '格子裡是混雜率 %。'}</span>}
+      {zoomable && <span className="zoom" role="group" aria-label="縮放路線" title="按住 Ctrl 滾動滑鼠也能縮放，拖曳可以左右移動">
+        {spread > 1 && <><span className="mute">拖曳可以移動</span><button className="txt" onClick={() => zoomBy(1 / spread)}>還原</button></>}
+        <button className="txt" aria-label="縮小" disabled={spread <= 1} onClick={() => zoomBy(1 / 1.3)}>−</button>
+        <button className="txt" aria-label="放大" disabled={spread >= most} onClick={() => zoomBy(1.3)}>＋</button>
+      </span>}
     </div></div>}
     <LiveLayer {...{ W, H, dir, step, surge, n, z, high }} big={route} long={plan.hardware.long} x={X} y={yOf} top={platY} track={mode === 'hard' ? mid : null} />
     </div>
