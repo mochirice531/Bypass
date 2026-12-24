@@ -1,0 +1,375 @@
+import type { Conflict, Dir, Line, Plan, Service, Stop, Train } from './types.ts';
+import { HOUR, type Params } from './params.ts';
+import { dirIndex, evenGap } from './timetable.ts';
+import { blocks, overlap, turnAt, usesOf, type Use } from './hardware.ts';
+import { rotate, unfed } from './rotation.ts';
+
+export const stopsAt = (s: Service, i: number) => i >= s.from && i <= s.to && !s.skip.includes(i);
+
+export function runTime(line: Line, s: Service, i: number, j: number, p: Params) {
+  const km = Math.abs(line.stations[i].km - line.stations[j].km);
+  const half = (Number(stopsAt(s, i)) + Number(stopsAt(s, j))) / 2;
+  return Math.round((km / p.speedKmh) * 3600 + half * p.stopLoss);
+}
+
+export const dwellAt = (s: Service, i: number, p: Params) => s.dwell?.[i] ?? p.dwell;
+
+/** 單程時間（秒），不含待避 */
+export function tripTime(line: Line, s: Service, p: Params) {
+  let t = 0;
+  for (let i = s.from; i < s.to; i++) t += runTime(line, s, i, i + 1, p) + (i > s.from && stopsAt(s, i) ? dwellAt(s, i, p) : 0);
+  return t;
+}
+
+const HALF = HOUR / 2;
+/** 班表每小時重複，時間差取最接近的一班 */
+const wrap = (d: number) => {
+  if (d > -HALF && d <= HALF) return d;
+  const r = ((d % HOUR) + HOUR) % HOUR;
+  return r > HALF ? r - HOUR : r;
+};
+
+/** 有車種在那裡折返的袋狀軌。只停得下一列，所以不再借給別的車待避 */
+export const turned = (line: Line, plan: Plan) => new Set(plan.services.flatMap((s) => (['from', 'to'] as const).flatMap((e) => { const t = turnAt(line, plan.hardware, s[e], e); return t?.kind === 'siding' ? [t.section + 0.5] : []; })));
+
+/**
+ * 把袋狀軌當成兩站之間的一個點，插入路線中一起排班。
+ * real[x] 是第 x 個點的實際位置，袋狀軌為 .5。
+ */
+function expand(line: Line, plan: Plan, /** 不借用袋狀軌待避 */ spare = false) {
+  const real: number[] = [], stations: Line['stations'] = [], turning = turned(line, plan);
+  line.stations.forEach((s, i) => {
+    real.push(i); stations.push(s);
+    if (plan.hardware.points[i] === 'siding' && line.stations[i + 1]) {
+      real.push(i + 0.5);
+      stations.push({ ...s, km: (s.km + line.stations[i + 1].km) / 2 });
+    }
+  });
+  const x = (i: number) => real.indexOf(i), sidings = real.flatMap((v, k) => (Number.isInteger(v) ? [] : [k]));
+  return {
+    line: { ...line, stations }, real, sidings: new Set(sidings),
+    services: plan.services.map((s) => ({ ...s, from: x(s.from), to: x(s.to), skip: [...s.skip.map(x), ...sidings], dwell: Object.fromEntries(Object.entries(s.dwell ?? {}).map(([i, v]) => [x(Number(i)), v])) })),
+    tracks: tracksOf(plan, real, spare ? new Set(real.filter((v) => !Number.isInteger(v))) : turning),
+  };
+}
+
+/** 哪裡能超車。i、j 是點的編號，real 換成實際位置 */
+export interface Tracks { has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; quad: (i: number, j: number) => boolean }
+export function tracksOf(plan: Plan, real: number[] | null, turning: Set<number>): Tracks {
+  const { passing, platform, quad, points } = plan.hardware, at = (i: number) => (real ? real[i] : i);
+  const loop = new Set([...passing, ...Object.entries(points).flatMap(([k, v]) => (v === 'siding' && !turning.has(+k + 0.5) ? [+k + 0.5] : []))]), wide = new Set(platform), four = new Set(quad);
+  const has = (i: number) => loop.has(at(i));
+  // 待避線只有一座月台：通過的車可以超車，兩班都要停就得有多月台
+  return { has, lets: (i, stops) => has(i) && (!stops || wide.has(at(i))), quad: !four.size ? () => false : (i, j) => { const [a, b] = [at(i), at(j)]; return a !== undefined && b !== undefined && four.has(Math.floor(Math.min(a, b))); } };
+}
+/** 停站較少的車走增建的軌道 */
+export const isFast = (s: Service, sidings?: Set<number>) => s.skip.some((i) => i > s.from && i < s.to && !sidings?.has(i));
+
+interface Placed extends Train { at: (Stop | undefined)[]; fast: boolean }
+
+interface Clash { kind: Conflict['kind']; ahead: boolean; need: number; short: number; frac: number }
+
+/** b 在前，且還停在 j 站的唯一月台；q 是兩班車到 j 站的時間差 */
+function full(v: Stop, stops: boolean, q: number, j: number, tracks: Tracks, p: Params): Clash | null {
+  const free = q - (v.dep - v.arr) - p.platformClear;
+  return free < 0 && !tracks.lets(j, stops) ? { kind: 'platform', ahead: true, need: -free, short: -free, frac: 1 } : null;
+}
+/**
+ * 檢查列車 a 從 i 站開到 j 站時，和列車 b 是否衝突。
+ * 自動排班與最後的檢查共用這個函式。ahead 表示 b 本來就在前面。
+ */
+function clash(a: { arr: number; dep: number; next: number; /** 在 j 停不停 */ stops: boolean; fast: boolean }, b: Placed, i: number, j: number, tracks: Tracks, p: Params): Clash | null {
+  const u = b.at[i], v = b.at[j];
+  if (!u || !v) return null;
+  if (a.fast !== b.fast && tracks.quad(i, j)) {
+    // 各走各的軌道，只有匯回正線的那一站要保持間隔
+    if (tracks.quad(j, 2 * j - i)) return null;
+    const q = wrap(a.next - v.arr);
+    if (Math.abs(q) < p.headway) return { kind: 'close', ahead: true, need: p.headway - q, short: p.headway - Math.abs(q), frac: 1 };
+    return q > 0 ? full(v, a.stops, q, j, tracks, p) : null;
+  }
+  const d = wrap(a.dep - u.dep), q = a.next - v.arr - (a.dep - u.dep - d), behind = d > 0 || (d === 0 && q >= 0);
+  if (d * q < 0) return { kind: 'overtake', ahead: behind && wrap(a.arr - u.arr) >= 0, need: Math.max(p.headway - d, p.headway - q), short: Math.round(Math.abs(q)) + p.headway, frac: d / (d - q) };
+  const gap = Math.min(Math.abs(d), Math.abs(q));
+  if (gap < p.headway) return { kind: 'close', ahead: behind && wrap(a.arr - u.arr) >= 0, need: Math.max(p.headway - d, p.headway - q), short: p.headway - gap, frac: Math.abs(d) < Math.abs(q) ? 0 : 1 };
+  return behind ? full(v, a.stops, q, j, tracks, p) : null;
+}
+
+function place(line: Line, s: Service, idx: number, dir: Dir, start: number, others: Placed[], tracks: Tracks, sidings: Set<number>, p: Params, fixed = false, empty = false) {
+  /** 可以停下來等的地方；回送中的預備車能在任何車站等前車，但不佔用袋狀軌 */
+  const canWait = (i: number, stops: boolean) => (empty ? !sidings.has(i) : stops || (sidings.has(i) && tracks.has(i))), fast = isFast(s, sidings);
+  const first = dir > 0 ? s.from : s.to, last = dir > 0 ? s.to : s.from;
+  const hold = new Array<number>(line.stations.length).fill(0);
+  let bad = 0, run: Stop[] = [];
+  const given = new Set<string>();
+  simulate: for (let guard = 0; guard < 80; guard++) {
+    run = []; bad = 0;
+    let t = start;
+    for (let i = first; ; i += dir) {
+      const stops = stopsAt(s, i);
+      if (i === last) { run.push({ i, arr: t, dep: t, stops }); break; }
+      const arr = t, dep = t + (i !== first && stops ? dwellAt(s, i, p) : 0) + hold[i];
+      const next = dep + runTime(line, s, i, i + dir, p);
+      const me = { arr: i === first ? dep : arr, dep, next, stops: stopsAt(s, i + dir), fast };
+      run.push({ i, arr: me.arr, dep, stops });
+      for (const b of others) {
+        const c = clash(me, b, i, i + dir, tracks, p);
+        if (!c) continue;
+        const key = `${others.indexOf(b)}:${i}`;
+        if (!given.has(key)) {
+          if (c.ahead) {
+            // 前車在前：在本站多等一下即可
+            if (canWait(i, stops) && !(fixed && i === first) && hold[i] + c.need <= p.maxHold) { hold[i] += c.need; continue simulate; }
+          } else {
+            // 後車追上：退回最近的待避站讓它先走
+            for (let k = i; ; k -= dir) {
+              const mine = run.find((r) => r.i === k), theirs = b.at[k];
+              if (!mine || !theirs) break;
+              if (tracks.lets(k, theirs.stops) && canWait(k, mine.stops) && k !== first) {
+                const need = wrap(theirs.dep - mine.dep) + p.headway;
+                if (need > 0 && hold[k] + need <= p.maxHold) {
+                  hold[k] += need;
+                  for (let m = k + dir; m !== last + dir; m += dir) hold[m] = 0;
+                  continue simulate;
+                }
+              }
+              if (k === first) break;
+            }
+          }
+          given.add(key);
+        }
+        bad++;
+      }
+      t = next;
+    }
+    break;
+  }
+  const at: (Stop | undefined)[] = [];
+  for (const r of run) at[r.i] = r;
+  return { train: { service: idx, dir, run, at, fast }, bad, hold: hold.reduce((a, b) => a + b, 0) };
+}
+
+/** 【個別班次可挪動的秒數】由近到遠 */
+const FLEX = [0, 15, -15, 30, -30, 45, -45, 60, -60, 75, -75, 90, -90];
+
+/** 自動排班：停站少的先排，其他車種挑衝突最少、等待最短的發車時刻 */
+export function buildTrains(line: Line, plan: Plan, p: Params, fixed: Train[] = []): Train[] {
+  // 慢車先不借用袋狀軌等快車，蓋了袋狀軌就不會無故改動班表，也能拿來停預備車。排不開才借
+  const own = turned(line, plan);
+  if (Object.entries(plan.hardware.points).some(([k, v]) => v === 'siding' && !own.has(+k + 0.5))) { const b = build(line, plan, p, 0, fixed, true); if (!b.bad) return b.trains; }
+  let best = build(line, plan, p, 0, fixed);
+  // 袋狀軌排不開時，連另一個方向的發車時刻也一起換
+  for (let v = 1; v < TURNS && best.jam; v++) { const b = build(line, plan, p, v / TURNS, fixed); if (b.bad < best.bad) best = b; }
+  return best.trains;
+}
+const TURNS = 12; // 【袋狀軌排不開時，最多換幾種起點】
+
+/** lean：在側線掉頭的車種，第一個方向從一個間隔的哪裡開始試；fixed：另一個方向已經排好、不能再動的列車，不會放進結果 */
+function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], spare = false): { trains: Train[]; bad: number; jam: boolean } {
+  let bad = 0, jam = false;
+  const x = expand(line, plan, spare);
+  const all: Train[] = [...fixed], uses: Use[] = fixed.flatMap((t) => usesOf(line, plan, t, 0, p));
+  /** 在側線掉頭的站：佔用時間要看實際接哪一班，所以兩個方向都排好才檢查得出來 */
+  const held = (s: Service) => ([['from', s.from, -1], ['to', s.to, 1]] as const).filter(([side, i]) => { const t = turnAt(line, plan.hardware, i, side); return t && t.kind !== 'free'; }).map(([, i, dir]) => ({ i, dir: dir as Dir }));
+  const back = (t: Train): Train => ({ service: t.service, dir: t.dir, ...(plan.hardware.quad.length && { fast: t.fast }), run: t.run.map((r) => ({ ...r, i: x.real[r.i] })) });
+  // 尖峰方向先排，回程再配合到站時刻
+  const lead = fixed.length ? -fixed[0].dir : line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
+  for (const dir of [lead, -lead] as Dir[]) {
+    const placed: Placed[] = [];
+    const order = plan.services.map((s, k) => ({ s, k }))
+      .sort((a, b) => b.s.skip.length - a.s.skip.length || (b.s.to - b.s.from) - (a.s.to - a.s.from) || (a.s.id < b.s.id ? -1 : 1));
+    for (const { s, k } of order) {
+      const times = s.departs[dirIndex(dir)], h = evenGap(times);
+      if (!times.length) continue;
+      // 等間隔的班表可從頭試到一個間隔；不等間隔的只前後移動 5 分鐘內，離原時刻近的優先
+      const step = h ? Math.max(15, Math.round(h / 24)) : 15;
+      const offsets = !s.auto ? [0] : h ? Array.from({ length: Math.ceil(h / step) }, (_, x) => x * step)
+        : Array.from({ length: 41 }, (_, x) => (x % 2 ? 1 : -1) * Math.ceil(x / 2) * step);
+      const spots = held(s);
+      if (lean && dir === lead && s.auto && spots.length) offsets.push(...offsets.splice(0, Math.floor(lean * offsets.length)));
+      type Group = { group: Placed[]; real: Train[]; uses: Use[]; score: number; jam: number };
+      /** 側線的空窗：上一班離開後、下一班進來前。尖峰方向已經排好，依它推算回程幾點可以發車、幾點可以到站 */
+      const start = dir > 0 ? s.from : s.to, stop = dir > 0 ? s.to : s.from, isHeld = (i: number) => second(dir) && spots.some((v) => v.i === i);
+      const sorted = (l: number[]) => l.map((v) => ((v % HOUR) + HOUR) % HOUR).sort((a, b) => a - b);
+      const come = isHeld(start) ? sorted(all.filter((t) => t.dir !== dir && t.run.at(-1)!.i === start).map((t) => t.run.at(-1)!.arr)) : [], leave = isHeld(stop) ? sorted(all.filter((t) => t.dir !== dir && t.run[0].i === stop).map((t) => t.run[0].dep)) : [];
+      /** 時刻 v 落在第幾個空窗，lead 與 tail 是空窗兩端要留的秒數；都不在空窗裡時是 -1 */
+      const slot = (l: number[], v: number, lead: number, tail: number) => l.findIndex((a, k) => (((v - a - lead) % HOUR) + HOUR) % HOUR <= (k + 1 < l.length ? l[k + 1] : l[0] + HOUR) - a - lead - tail);
+      const slotA = (t: number) => (come.length ? slot(come, t, p.turnback, -p.sidingClear) : 0), slotB = (t: number) => (leave.length ? slot(leave, t, -p.sidingClear, p.turnback) : 0);
+      // 其他車種已經用掉的空窗
+      const kin = all.filter((t) => t.dir === dir), busyA = kin.filter((t) => t.run[0].i === start).map((t) => slotA(t.run[0].dep)), busyB = kin.filter((t) => t.run.at(-1)!.i === stop).map((t) => slotB(t.run.at(-1)!.arr));
+      /** 不在空窗裡，或和別的班次搶同一個空窗的次數 */
+      const astray = (l: number[], busy: number[], v: number[]) => { const seen = new Set(busy); return l.length ? v.filter((x) => { const bad = x < 0 || seen.has(x); seen.add(x); return bad; }).length : 0; };
+      /** 整組移動 o 秒；shifts 是個別班次可以再挪動的秒數 */
+      const attempt = (o: number, shifts: number[], limit: number): Group | null => {
+        const group: Placed[] = [], real: Train[] = [], mine: Use[] = [];
+        let score = 0, jammed = 0;
+        for (const t0 of times) {
+          let pick: { r: Placed; t: Train; u: Use[]; cost: number } | null = null;
+          for (const v of shifts) {
+            const r = place(x.line, x.services[k], k, dir, t0 + o + v, [...placed, ...group], x.tracks, x.sidings, p, !s.auto);
+            const t = back(r.train), u = usesOf(line, plan, t, 0, p);
+            let bad = r.bad;
+            for (const a of u) {
+              for (const b of [...uses, ...mine]) if (overlap(a, b)) bad++;
+              for (const b of [...all, ...real]) if (blocks(a, b, p)) bad++;
+            }
+            for (const a of [...uses, ...mine]) if (blocks(a, t, p)) bad++;
+            const cost = bad * 100000 + r.hold + Math.abs(v);
+            if (!pick || cost < pick.cost) pick = { r: r.train, t, u, cost };
+            if (!bad) break;
+          }
+          group.push(pick!.r); real.push(pick!.t); mine.push(...pick!.u);
+          score += pick!.cost;
+          if (score >= limit) return null;
+        }
+        if (second(dir) && spots.length) {
+          const now = [...all, ...real];
+          jammed = crowded(line, plan, now.filter((t) => spots.some((v) => (t.run.at(-1)!.i === v.i && t.dir === v.dir) || (t.run[0].i === v.i && t.dir === -v.dir) || t.run.some((q) => !Number.isInteger(q.i) && q.dep > q.arr))), p);
+          jammed += astray(come, busyA, real.map((t) => slotA(t.run[0].dep))) + astray(leave, busyB, real.map((t) => slotB(t.run.at(-1)!.arr)));
+          score += 100000 * jammed;
+          if (score >= limit) return null;
+        }
+        return { group, real, uses: mine, score, jam: jammed };
+      };
+      const follow = (o: number, limit: number): Group | null => {
+        const used = new Set(busyA), taken = new Set(busyB);
+        const group: Placed[] = [], real: Train[] = [], mine: Use[] = [], reach = Math.min(600, HOUR / times.length);
+        const moves = [...Array.from({ length: Math.floor(reach / 30) * 2 + 1 }, (_, x) => (x % 2 ? 1 : -1) * Math.ceil(x / 2) * 30)];
+        let score = 0;
+        for (const t0 of times) {
+          const want = t0 + o, exact = come.map((a) => wrap(a + p.turnback - want)).filter((v) => Math.abs(v) <= reach);
+          let pick: { r: Placed; t: Train; u: Use[]; cost: number; a: number; b: number } | null = null;
+          for (const v of [...moves, ...exact].sort((a, b) => Math.abs(a) - Math.abs(b))) {
+            const a = slotA(want + v);
+            if (come.length && (a < 0 || used.has(a))) continue;
+            const g = place(x.line, x.services[k], k, dir, want + v, [...placed, ...group], x.tracks, x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
+            const u = usesOf(line, plan, t, 0, p), fail = g.bad + (leave.length && (b < 0 || taken.has(b)) ? 1 : 0) + [...uses, ...mine].filter((c) => u.some((q) => overlap(q, c)) || blocks(c, t, p)).length + [...all, ...real].filter((c) => u.some((q) => blocks(q, c, p))).length;
+            const cost = fail * 100000 + g.hold + Math.abs(v);
+            if (!pick || cost < pick.cost) pick = { r: g.train, t, u, cost, a, b };
+            if (!fail) break;
+          }
+          if (!pick) return null;
+          used.add(pick.a); taken.add(pick.b);
+          group.push(pick.r); real.push(pick.t); mine.push(...pick.u); score += pick.cost;
+          if (score >= limit) return null;
+        }
+        const now = [...all, ...real], jammed = crowded(line, plan, now.filter((t) => spots.some((v) => (t.run.at(-1)!.i === v.i && t.dir === v.dir) || (t.run[0].i === v.i && t.dir === -v.dir) || t.run.some((q) => !Number.isInteger(q.i) && q.dep > q.arr))), p);
+        score += jammed * 100000;
+        return score < limit ? { group, real, uses: mine, score, jam: jammed } : null;
+      };
+      let best: Group | null = null;
+      for (const o of offsets) {
+        const g = attempt(o, [0], best?.score ?? Infinity);
+        if (g) best = g;
+        if (best?.score === 0) break;
+      }
+      // 班距不能互相整除時，整組移動錯不開，讓個別班次前後挪一點
+      if (s.auto && best!.score >= 100000) for (let n = 0; n < offsets.length && best!.score >= 100000; n += 2) best = attempt(offsets[n], FLEX, best!.score) ?? best;
+      // 回程還是排不開：每一班各自配合袋狀軌裡那班車的到站時刻
+      if (s.auto && best!.jam) for (let n = 0; n < offsets.length && best!.score >= 100000; n += Math.ceil(offsets.length / 6)) best = follow(offsets[n], best!.score) ?? best;
+      placed.push(...best!.group);
+      all.push(...best!.real);
+      uses.push(...best!.uses);
+      bad += Math.floor(best!.score / 100000); jam ||= best!.jam > 0;
+    }
+  }
+  return { trains: all.slice(fixed.length), bad, jam };
+}
+
+/** 側線同時停兩班車，或有車進出不成對的次數 */
+function crowded(line: Line, plan: Plan, trains: Train[], p: Params) {
+  const links = rotate(trains, p), uses = trains.flatMap((t, k) => (links[k].next === null ? [] : usesOf(line, plan, t, k, p, links[k].wait)));
+  let n = 0;
+  uses.forEach((u, x) => { if (u.end - u.start > HOUR) n++; for (let y = x + 1; y < uses.length; y++) if (overlap(u, uses[y])) n++; });
+  return n;
+}
+
+/** 在排好的列車之間插入一班；只能等前車，不能改動別人。撞線時回傳 null。起訖點可以是袋狀軌（.5） */
+export function insertTrain(line: Line, plan: Plan, s: Service, idx: number, dir: Dir, t: number, trains: Train[], p: Params): Train | null {
+  const x = expand(line, { ...plan, services: [s] }), others = trains.filter((o) => o.dir === dir);
+  const placed = others.map((o): Placed => {
+    const run = o.run.map((c) => ({ ...c, i: x.real.indexOf(c.i) })), at: (Stop | undefined)[] = [];
+    for (const c of run) at[c.i] = c;
+    return { ...o, run, at, fast: !!o.fast };
+  });
+  const r = place(x.line, x.services[0], idx, dir, t, placed, x.tracks, x.sidings, p, true, true);
+  if (r.bad) return null;
+  const train: Train = { service: idx, dir, fast: r.train.fast, run: r.train.run.map((c) => ({ ...c, i: x.real[c.i] })) };
+  return checkTrains(line, plan, [...others, train], p, others.length).length ? null : train;
+}
+
+/** 檢查整份班表；同一對列車只回報第一個問題。focus：只檢查這一班和其他車的前後關係 */
+export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, focus?: number): Conflict[] {
+  const tracks = tracksOf(plan, null, new Set());
+  const kmAt = (i: number) => (line.stations[Math.floor(i)].km + line.stations[Math.ceil(i)].km) / 2;
+  const placed: Placed[] = trains.map((t) => { const at: (Stop | undefined)[] = []; t.run.forEach((r) => (at[r.i] = r)); return { ...t, at, fast: !!t.fast }; });
+  const out: Conflict[] = [];
+  for (let x = 0; x < placed.length; x++) for (let y = x + 1; y < placed.length; y++) {
+    const a = placed[x], b = placed[y];
+    if (a.dir !== b.dir || (focus !== undefined && x !== focus && y !== focus)) continue;
+    for (let k = 0; k < a.run.length - 1; k++) {
+      const { i, arr, dep } = a.run[k], j = a.run[k + 1].i, next = a.run[k + 1].arr;
+      let c = clash({ arr, dep, next, stops: a.run[k + 1].stops, fast: a.fast }, b, i, j, tracks, p);
+      if (!c && b.at[i] && b.at[j]) {
+        const r = clash({ arr: b.at[i]!.arr, dep: b.at[i]!.dep, next: b.at[j]!.arr, stops: b.at[j]!.stops, fast: b.fast }, a, i, j, tracks, p);
+        if (r?.kind === 'platform') c = r;
+      }
+      // 在沒有待避線的站被超車
+      if (!c && b.at[i] && k > 0) {
+        const o = b.at[i]!, da = wrap(arr - o.arr), dd = da + (dep - arr) - (o.dep - o.arr), h = a.run[k - 1].i;
+        const own = a.fast !== b.fast && tracks.quad(h, i) && tracks.quad(i, j); // 各走各的軌道
+        if (da * dd < 0 && !own && !tracks.lets(i, da > 0 ? a.run[k].stops : b.at[i]!.stops)) c = { kind: 'overtake', ahead: false, need: 0, short: p.headway, frac: 0 };
+      }
+      if (c) {
+        const t = dep + c.frac * (next - dep), ka = kmAt(i), kb = kmAt(j), [lo, hi] = a.dir > 0 ? [Math.floor, Math.ceil] : [Math.ceil, Math.floor];
+        out.push({ kind: c.kind, dir: a.dir, a: x, b: y, time: ((t % HOUR) + HOUR) % HOUR, km: ka + c.frac * (kb - ka), at: lo(i), to: hi(j), short: Math.round(c.short) });
+        break;
+      }
+    }
+  }
+  if (focus !== undefined) return out;
+  // 折返與袋狀軌
+  const links = rotate(trains, p), uses = trains.flatMap((t, k) => usesOf(line, plan, t, k, p, links[k].next === null ? undefined : links[k].wait));
+  const add = (u: Use, b: number, kind: 'turn' | 'siding' | 'loop', short: number) => out.push({
+    kind, dir: u.dir, a: u.train, b, time: ((u.start % HOUR) + HOUR) % HOUR, km: kmAt(u.at), at: Math.floor(u.at), to: Math.ceil(u.at), short: Math.round(short),
+  });
+  // 側線只停一班：開進去的車要有下一班可接，開出來的班次也要有車
+  const side = (t: Train, start: boolean) => { const i = start ? t.run[0].i : t.run.at(-1)!.i, d = start ? -t.dir : t.dir, turn = turnAt(line, plan.hardware, i, d > 0 ? 'to' : 'from'); return !!turn && turn.kind !== 'free'; };
+  const odd = (k: number, kind: 'stay' | 'empty', at: Stop) => out.push({ kind, dir: trains[k].dir, a: k, b: k, time: ((at.arr % HOUR) + HOUR) % HOUR, km: kmAt(at.i), at: at.i, to: at.i, short: 0 });
+  links.forEach((l, k) => { if ((l.next === null || l.wait - p.sidingClear > HOUR) && side(trains[k], false)) odd(k, 'stay', trains[k].run.at(-1)!); });
+  for (const k of unfed(trains, links)) if (side(trains[k], true)) odd(k, 'empty', trains[k].run[0]);
+  uses.forEach((u, x) => {
+    for (let y = x + 1; y < uses.length; y++) { const v = overlap(u, uses[y]); if (v) add(u, uses[y].train, u.kind === 'loop' ? 'loop' : 'siding', v); }
+    trains.forEach((t, b) => { const v = b === u.train ? 0 : blocks(u, t, p); if (v) add(u, b, 'turn', v); });
+  });
+  return out;
+}
+
+/** 快慢車在多月台同時開門、來得及換車的次數，每小時 */
+export function meetings(trains: Train[], i: number, p: Params): number {
+  const at = trains.flatMap((t) => { const c = t.run.find((r) => r.i === i && r.stops && r.dep > r.arr); return c ? [{ t, c }] : []; });
+  let n = 0;
+  at.forEach((a, x) => at.slice(x + 1).forEach((b) => {
+    if (a.t.dir !== b.t.dir || a.t.service === b.t.service) return;
+    const d = wrap(b.c.arr - a.c.arr), both = Math.min(a.c.dep - a.c.arr, d + b.c.dep - b.c.arr) - Math.max(0, d);
+    if (both >= p.sameTime) n++;
+  }));
+  return n;
+}
+
+/**
+ * 需要的車輛數：所有班次的行駛與折返時間加總，除以一小時。
+ * 兩個方向班數不同時，差額視為空車回送。端點等待下一班的時間不計。
+ */
+export const fleetSize = (plan: Plan, trains: Train[], p: Params) => fleetBy(plan, trains, p).reduce((a, b) => a + b, 0);
+/** 各車種需要的車輛數 */
+export function fleetBy(plan: Plan, trains: Train[], p: Params): number[] {
+  return plan.services.map((_, k) => {
+    const runs = ([1, -1] as Dir[]).map((dir) => trains.filter((t) => t.service === k && t.dir === dir).map((t) => t.run.at(-1)!.arr - t.run[0].dep));
+    const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+    const [a, b] = runs, n = Math.max(a.length, b.length);
+    if (!n) return 0;
+    const ta = mean(a.length ? a : b), tb = mean(b.length ? b : a);
+    return Math.ceil((n * (ta + tb + 2 * p.turnback)) / HOUR - 1e-9);
+  });
+}

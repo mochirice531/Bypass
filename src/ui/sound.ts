@@ -1,0 +1,52 @@
+/** 音效全部即時合成，不需要音檔。瀏覽器規定要先有操作才能發聲 */
+let ctx: AudioContext | null = null, out: GainNode | null = null, muted = false;
+const wake = () => {
+  if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); }
+  if (ctx.state === 'suspended') void ctx.resume();
+};
+addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+export const isMuted = () => muted;
+export function setMuted(v: boolean) { muted = v; if (v) crowd(0); }
+
+function tone(freq: number, at: number, len: number, gain: number, type: OscillatorType = 'triangle') {
+  const o = ctx!.createOscillator(), g = ctx!.createGain(), t = ctx!.currentTime + at;
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(out!); o.start(t); o.stop(t + len + 0.02);
+}
+function hiss(at: number, len: number, gain: number, from: number, to: number) {
+  const n = Math.ceil(ctx!.sampleRate * len), b = ctx!.createBuffer(1, n, ctx!.sampleRate), d = b.getChannelData(0), t = ctx!.currentTime + at;
+  for (let k = 0; k < n; k++) d[k] = Math.random() * 2 - 1;
+  const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.8;
+  f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + len * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  s.connect(f).connect(g).connect(out!); s.start(t);
+}
+/** 月台的人聲：越擠越大聲、越雜，疏通後安靜下來。level 0 到 1 */
+let hum: { gain: GainNode; tone: BiquadFilterNode } | null = null;
+export function crowd(level: number) {
+  if (!ctx || ctx.state !== 'running') return;
+  if (!hum) {
+    if (level <= 0) return;
+    // 雜訊乘上緩慢起伏，經過人聲頻段的濾波，聽起來像遠處的人群
+    const n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), s = ctx.createBufferSource(), gain = ctx.createGain(), tone = ctx.createBiquadFilter(), low = ctx.createBiquadFilter();
+    const waves = [3, 5, 7, 11, 13].map((k) => [k / 4, Math.random() * 7]);
+    for (let k = 0; k < n; k++) { const t = k / ctx.sampleRate; d[k] = (Math.random() * 2 - 1) * (0.55 + 0.09 * waves.reduce((a, [f, p]) => a + Math.sin(2 * Math.PI * f * t + p), 0)); }
+    s.buffer = b; s.loop = true; tone.type = 'bandpass'; tone.Q.value = 0.7; low.type = 'lowpass'; low.frequency.value = 1800; gain.gain.value = 0;
+    s.connect(tone).connect(low).connect(gain).connect(out!); s.start();
+    hum = { gain, tone };
+  }
+  const v = muted ? 0 : Math.max(0, Math.min(1, level));
+  hum.gain.gain.setTargetAtTime(v * v * 0.5, ctx.currentTime, 0.25);
+  hum.tone.frequency.setTargetAtTime(320 + v * 480, ctx.currentTime, 0.4);
+}
+/** 依重要性：達成目標、人潮散去、列車進站、操作 */
+export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'alarm') {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  if (kind === 'goal') [659.3, 830.6, 987.8, 1318.5].forEach((f, k) => tone(f, k * 0.085, 0.9, 0.22));
+  if (kind === 'clear') hiss(0, 1.9, 0.16, 420, 2400);
+  if (kind === 'train') { hiss(0, 0.4, 0.035, 900, 260); tone(146.8, 0.05, 0.22, 0.03, 'sine'); }
+  if (kind === 'alarm') [392, 293.7].forEach((f, k) => tone(f, k * 0.2, 0.5, 0.2, 'square'));
+  if (kind === 'tap') tone(520, 0, 0.05, 0.06, 'sine');
+}

@@ -1,0 +1,40 @@
+import type { Dir, Train } from './types.ts';
+import { HOUR, type Params } from './params.ts';
+
+/**
+ * 列車接續：到終點的車掉頭後開哪一班。
+ * 先到的先開，不限同一種車，所以掉頭後可能換成別的系統。
+ * 班表每小時重複；wait 是到站到發車的秒數，沒有班次可接時 next 為 null。
+ */
+export interface Link { next: number | null; wait: number }
+
+const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
+
+export function rotate(trains: Train[], p: Params): Link[] {
+  const out: Link[] = trains.map(() => ({ next: null, wait: 0 }));
+  const groups = new Map<string, { a: number[]; d: number[] }>();
+  const at = (i: number, dir: Dir) => { const key = `${i}:${dir}`; if (!groups.has(key)) groups.set(key, { a: [], d: [] }); return groups.get(key)!; };
+  trains.forEach((t, k) => {
+    at(t.run.at(-1)!.i, t.dir).a.push(k);
+    at(t.run[0].i, -t.dir as Dir).d.push(k);
+  });
+  const arr = (k: number) => trains[k].run.at(-1)!.arr, dep = (k: number) => trains[k].run[0].dep;
+  for (const { a, d } of groups.values()) {
+    if (!a.length || !d.length) continue;
+    a.sort((x, y) => mod(arr(x)) - mod(arr(y))); d.sort((x, y) => mod(dep(x)) - mod(dep(y)));
+    const n = d.length, gap = (x: number, j: number) => mod(dep(d[((j % n) + n) % n])) + Math.floor(j / n) * HOUR - mod(arr(x));
+    if (a.length === n) {
+      // 班數相同：找最小的共同位移，讓每一班都來得及掉頭
+      let s = -n;
+      while (a.some((x, i) => gap(x, i + s) < p.turnback)) s++;
+      a.forEach((x, i) => (out[x] = { next: d[(((i + s) % n) + n) % n], wait: gap(x, i + s) }));
+      continue;
+    }
+    // 班數不同：等最短的先配，配不到的由畫面以外的回送處理
+    const pairs = a.flatMap((x) => d.map((v) => ({ x, v, wait: p.turnback + mod(dep(v) - arr(x) - p.turnback) }))).sort((q, z) => q.wait - z.wait), used = new Set<number>(), done = new Set<number>();
+    for (const q of pairs) if (!done.has(q.x) && !used.has(q.v)) { done.add(q.x); used.add(q.v); out[q.x] = { next: q.v, wait: q.wait }; }
+  }
+  return out;
+}
+/** 沒有車可以開的班次 */
+export function unfed(trains: Train[], links: Link[]) { const fed = new Set(links.map((l) => l.next)); return trains.map((_, k) => k).filter((k) => !fed.has(k)); }

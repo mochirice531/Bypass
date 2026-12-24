@@ -1,0 +1,36 @@
+import type { ReactNode } from 'react';
+
+export interface BoardItem { icon: ReactNode; name: string; en: string; act: () => void; disabled?: boolean; pressed?: boolean }
+export interface BoardGroup { name: string; en: string; items: BoardItem[] }
+const P = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 24 24" aria-hidden="true">{children}</svg>;
+export const PICT = {
+  undo: <P><path d="M9 6L4.5 10.5L9 15M5 10.5h9a5 5 0 0 1 0 10h-3" /></P>,
+  save: <P><path d="M12 4v10M8 10.5L12 14.5L16 10.5M5 19h14" /></P>,
+  open: <P><path d="M12 15V5M8 8.5L12 4.5L16 8.5M5 19h14" /></P>,
+  restart: <P><path d="M19 12a7 7 0 1 1-2.2-5.1M17.5 3v4.5H13" /></P>,
+  tools: <P><path d="M4 7h16M4 17h16M8 7l8 10M16 7L8 17" /></P>,
+  goal: <P><path d="M6 21V4M6 5h12l-3 4l3 4H6" /></P>,
+  folk: <P><circle cx="8.5" cy="7.5" r="3" /><circle cx="16.5" cy="8.5" r="2.4" /><path d="M3 19c0-4 2.400-6 5.500-6s5.500 2 5.500 6M16 13.500c3 0 5 1.700 5 5.500" /></P>,
+  hint: <P><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8M12 16.6v.2" /></P>,
+  sound: <P><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /></P>,
+  mute: <P><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></P>,
+};
+
+/** 仿車站出口資訊告示牌的選單 */
+export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note: string; onClose: () => void }) {
+  return <>
+    <div className="board-top">
+      <button aria-label="關閉選單" title="關閉選單" onClick={onClose}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M36 20H6M19 6L5 20l14 14" /></svg></button>
+      <h2>選單<small>Menu</small></h2>
+    </div>
+    <div className="board-body">
+      {groups.map((g, k) => (
+        <section key={g.name}>
+          <h3><b>{k + 1}</b><span>{g.name}<small>{g.en}</small></span></h3>
+          {g.items.map((x) => <button key={x.en} disabled={x.disabled} aria-pressed={x.pressed} onClick={x.act}><i>{x.icon}</i><span>{x.name}<small>{x.en}</small></span></button>)}
+        </section>
+      ))}
+    </div>
+    <p className="board-foot">{note}</p>
+  </>;
+}

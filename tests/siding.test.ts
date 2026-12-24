@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { Live, makeFlow } from '../src/core/live.ts';
+import { trackPoses } from '../src/core/pose.ts';
+import { PARAMS } from '../src/core/params.ts';
+import { SurgeScene } from '../src/core/scene.ts';
+import { checkTrains } from '../src/core/schedule.ts';
+import { fit, park, places, prepare, remaining, simulate, type Dispatch } from '../src/core/surge.ts';
+import type { Plan } from '../src/core/types.ts';
+import { EVENTS } from '../src/data/events.ts';
+import { level } from '../src/data/level.ts';
+import { tamsuiXinyi as line } from '../src/data/tamsuiXinyi.ts';
+import { gear, plan, run, svc } from './helpers.ts';
+
+/** 播放一小時，逐秒檢查袋狀軌 */
+function watch(p: Plan) {
+  const { r } = run(p), v = new Live(line.stations.length);
+  expect(r.conflicts).toHaveLength(0);
+  v.settle(makeFlow(line, p, r));
+  let two = 0, gone = 0, tint = 0;
+  const seen = new Set<string>();
+  for (let k = 0; k < 3600; k++) {
+    v.advance(1);
+    const at = new Map<number, number>();
+    for (const q of trackPoses(v, 48)) if (p.hardware.points[Math.floor(q.x)] === 'siding' && q.alpha > 0.15 && Math.abs(q.lane) < 0.35 && Math.abs((q.x % 1) - 0.5) < 0.35) at.set(Math.floor(q.x), (at.get(Math.floor(q.x)) ?? 0) + 1);
+    if ([...at.values()].some((c) => c > 1)) two++;
+    for (const t of v.turning) {
+      const key = `${t.ride.service.id}${t.ride.dir}${t.at}`;
+      if (t.ride.turn?.kind === 'siding' && t.gone !== null) gone++;
+      if (t.into && t.into.id !== t.ride.service.id && !seen.has(key)) { seen.add(key); tint++; }
+    }
+  }
+  return { two, gone, tint };
+}
+
+describe('疏運時的側線', () => {
+  for (const e of EVENTS) it(`${e.name}：不會同時停兩列，也不會在側線裡消失`, () => {
+    const p = plan([svc('short'), svc('full'), svc('express')], [17, 24]), b = prepare(line, e, p, run(p).r, level.fleet), parking = park(b), xs: Dispatch[] = [];
+    // 一組照區間車行駛，會在袋狀軌結束行程
+    for (const as of ['short', undefined]) for (const from of places(e)) for (const dir of e.dirs) for (const y of b.yards) if (xs.length < 3 && remaining(parking, xs, y.id) > 0) {
+      for (let t = 900; t < 3000; t += 60) { const x = fit(b, parking, xs, { yard: y.id, from, dir, as }, t, 900); if (x) { xs.push(x); break; } }
+    }
+    expect(xs.length).toBeGreaterThan(0);
+    const s = new SurgeScene(b, simulate(b, xs), parking, xs);
+    let two = 0, gone = 0, before: { id: string; x: number }[] = [];
+    for (let k = 0; k < e.end - 1; k++) {
+      s.advance(1);
+      const at = new Map<number, number>(), now = trackPoses(s, 48), inside = now.filter((q) => b.plan.hardware.points[Math.floor(q.x)] === 'siding' && q.alpha > 0.15 && Math.abs(q.lane) < 0.35 && Math.abs((q.x % 1) - 0.5) < 0.35);
+      for (const q of inside) at.set(Math.floor(q.x), (at.get(Math.floor(q.x)) ?? 0) + 1);
+      if ([...at.values()].some((c) => c > 1)) two++;
+      for (const q of before) if (!now.some((v) => v.alpha > 0.3 && Math.abs(v.x - q.x) < 0.2)) gone++;
+      before = inside.map(({ id, x }) => ({ id, x }));
+    }
+    expect({ two, gone }).toEqual({ two: 0, gone: 0 });
+  }, 40000);
+
+  it('散場站停久一點排不開時，會縮短停車時間，不讓平常的列車撞在一起', () => {
+    for (const p of [plan([svc('short', { perHour: 6 }), svc('full')]), plan([svc('short'), svc('full'), svc('express')], [17, 24])]) for (const e of EVENTS) {
+      const b = prepare(line, e, p, run(p).r, level.fleet);
+      expect(checkTrains(line, { ...p, services: b.services }, b.trains, PARAMS)).toHaveLength(0);
+    }
+  }, 40000);
+});
+
+describe('袋狀軌', () => {
+  const cases: [string, () => Plan][] = [
+    ['區間車每 15 分', () => plan([svc('short'), svc('full')])],
+    ['區間車每 10 分', () => plan([svc('short', { perHour: 6 }), svc('full')])],
+    ['加上快車', () => plan([svc('short', { perHour: 6 }), svc('full'), svc('express')], [19])],
+    ['兩種區間車', () => gear(plan([svc('short'), svc('full'), { ...svc('short', { to: 15 }), id: 'short1' }]), { 15: 'siding' })],
+  ];
+  for (const [name, p] of cases) it(`${name}：不會同時停兩列，也不會憑空消失`, () => { const { two, gone } = watch(p()); expect({ two, gone }).toEqual({ two: 0, gone: 0 }); }, 30000);
+  it('接著開另一種車時，掉頭後換成它的顏色', () => { expect(watch(cases[2][1]()).tint).toBeGreaterThan(0); }, 30000);
+});

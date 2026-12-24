@@ -1,0 +1,124 @@
+/** 時間一律用整數秒；距離用公里。 */
+export type Dir = 1 | -1; // 1：站號遞增方向，-1：站號遞減方向
+
+export interface Station {
+  code: string;
+  name: string;
+  en: string;
+  km: number;
+  /** 早尖峰一小時進站、出站人數 */
+  inn: number;
+  out: number;
+  /** 轉乘人數：預留欄位，尚無資料時為 null */
+  transfer: number | null;
+}
+
+export interface Line {
+  id: string;
+  code: string;
+  name: string;
+  name2: string;
+  stations: Station[];
+  /** 尖峰主要方向 */
+  peakDir: Dir;
+}
+
+/** [往站號遞增方向, 往站號遞減方向] */
+export type Departs = [number[], number[]];
+
+export interface Service {
+  id: string;
+  name: string;
+  color: string;
+  from: number; // 站索引，from < to
+  to: number;
+  skip: number[];
+  /** 從起站發車的時刻（整點起的秒數），每小時重複 */
+  departs: Departs;
+  /** 自動錯開：整組前後移動以避開其他車；關閉時完全照 departs */
+  auto: boolean;
+  /** 玩家手動指定的停車秒數；沒有列出的站由系統設為足夠上下車的秒數 */
+  dwell?: Record<number, number>;
+}
+
+/** 道岔方向照畫面上的形狀；siding 是袋狀軌 */
+export type Points = '/' | '\\' | 'x' | 'siding';
+
+export interface Hardware {
+  /** 兩站之間的設備，索引 k 表示 k 站到 k+1 站 */
+  points: Record<number, Points>;
+  passing: number[]; // 有待避線的站：通過的快車可以超車，要停靠的快車不行
+  platform: number[]; // 其中改建成多月台的站：快慢車同時停靠，換車更快
+  quad: number[]; // 增建軌道的區間：索引 k 表示 k 站到 k+1 站，快車走外側兩股
+  long: boolean; // 月台與車輛加長
+  depot: number[]; // 有機廠的站
+}
+
+export interface Plan {
+  services: Service[]; // 順序就是色帶由上到下的順序
+  hardware: Hardware;
+}
+
+export interface Stop {
+  i: number; // 站索引；.5 表示兩站之間的袋狀軌
+  arr: number;
+  dep: number;
+  stops: boolean;
+}
+
+export interface Train {
+  service: number; // Plan.services 的索引
+  dir: Dir;
+  run: Stop[]; // 依行進順序
+  fast?: boolean; // 走增建的軌道
+}
+
+export interface Conflict {
+  /** stay：掉頭後沒有班次可接，一直佔著側線；empty：側線裡沒有車可以開這一班 */
+  kind: 'overtake' | 'close' | 'platform' | 'turn' | 'siding' | 'loop' | 'stay' | 'empty';
+  dir: Dir;
+  a: number; // 列車索引
+  b: number;
+  time: number;
+  km: number;
+  at: number; // 站索引
+  to: number;
+  short: number; // 差幾秒
+}
+
+export interface Assignment {
+  /** [車種][區間]，混雜率 %；沒有車為 null */
+  crowd: (number | null)[][];
+  /** [車種][站]，平均每班車上下車人數 */
+  exchange: number[][];
+  /** 搭乘人次（已指派） */
+  riders: number;
+  /** [這個方向的第幾班車][站]，上車與下車人數 */
+  on: number[][];
+  off: number[][];
+  /** 沒有車可搭的人數 */
+  stranded: number;
+  /** 各起訖平均旅行時間（秒，含等車），[起][訖] */
+  time: number[][];
+}
+
+/** 一班車在各站的上下車人數，索引為站 */
+export interface Riders { on: number[]; off: number[] }
+
+export interface Result {
+  trains: Train[];
+  riders: Riders[]; // 與 trains 同順序
+  /** [車種]各站實際採用的停車秒數，含系統自動設定的部分 */
+  dwell: Record<number, number>[];
+  conflicts: Conflict[];
+  noTurn: { service: number; station: number }[]; // 起訖站無法掉頭
+  up: Assignment; // 主要方向
+  down: Assignment; // 反方向
+  peak: { value: number; service: number; section: number } | null;
+  fleet: number;
+  capacity: number; // 每列車定員
+  /** [車種][站]，上下車所需秒數；通過站與起訖站為 null */
+  need: (number | null)[][];
+  farMin: number;
+  localMin: number;
+}
