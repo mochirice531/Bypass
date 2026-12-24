@@ -22,12 +22,12 @@ import { Spotlight } from './ui/Spotlight.tsx';
 import { HINTS, replayable, type Hint, type Now } from './data/hints.ts';
 import { download, load, pickFile, store, type Save } from './ui/save.ts';
 import { ALL_EVENTS, EMERGENCY, EVENTS, type SurgeEvent } from './data/events.ts';
-import { most, people, places, prepare, simulate } from './core/surge.ts';
-import { advice as surgeAdvice, eventClock, near, RunText, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
+import { most, people, places, prepare, simulate, timed } from './core/surge.ts';
+import { advice as surgeAdvice, eventClock, Feed, near, RunText, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
 import { PlatformView } from './ui/Platform.tsx';
 import { StationCard } from './ui/StationCard.tsx';
 import { useSurge, type Kept, type Surge, type SurgeActs } from './ui/useSurge.ts';
-import { calm, changeFlow, finishRush, hourNow, live, restartFlow, rushing, setDay, setHour, setPlaying, setRate, setTime, setWalking, useClock, useHour, usePlaying, useRate, useTime } from './ui/clock.ts';
+import { calm, changeFlow, finishRush, hourNow, live, restartFlow, rushing, setDay, setHour, setPlaying, setRate, setTime, setWalking, useClock, useHour, usePlaying, useRate, useSkim, useTime } from './ui/clock.ts';
 import { DayStrip, type Crowd } from './ui/DayStrip.tsx';
 import { crowd, isMuted, play, setMuted } from './ui/sound.ts';
 import { LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
@@ -267,19 +267,24 @@ export function App() {
 
   // ---- 疏運 ----
   const target = pop?.kind === 'surge' ? ALL_EVENTS.find((e) => e.id === pop.id)! : null;
-  const job = ev?.base.event ?? target, own = job && !job.block ? temps[job.id] : undefined, jobAt: PeriodId = job ? eventPeriod(job) : 'am';
+  // 散場時刻會依平常班表微調，所以重算時要從原本的事件開始
+  const job = (ev ? ALL_EVENTS.find((e) => e.id === ev.base.event.id)! : target), own = job && !job.block ? temps[job.id] : undefined, jobAt: PeriodId = job ? eventPeriod(job) : 'am';
   /** 快車每站都停會撞線的那份平常班表：疏運時就照平常的停靠站，平常開得了的班表一定進得了疏運 */
   const [strict, setStrict] = useState<Plan | null>(null), asIs = strict === plan;
   /** 這件疏運當時的班表；快車預設每站都停，預備車才排得進去 */
   const usual = useMemo(() => (job ? (asIs ? planAt(plan, eventPeriod(job)) : eventPlan(plan, job)) : null), [job, plan, asIs]);
   /** 臨時班表用目前的硬體。平常班表已經刪掉的車種跟著拿掉；起訖站改過的，以平常班表為準 */
   const temp = useMemo((): Plan | null => own ? { hardware: plan.hardware, services: own.flatMap((s) => { const v = usual!.services.find((x) => x.id === s.id); return !v ? [] : v.from === s.from && v.to === s.to ? { ...s, name: v.name, color: v.color } : v; }) } : null, [own, plan, usual]);
-  const trial = useEvaluation(temp ?? usual, jobAt), daily0 = asIs && !temp && job ? day.fresh(jobAt) : null, used0 = daily0 ?? trial.current, busy = !daily0 && trial.pending;
+  const normal = useEvaluation(usual, jobAt), trial = useEvaluation(temp, jobAt), kept0 = asIs && job ? day.fresh(jobAt) : null;
+  /** 沒有臨時班表時的結果；臨時班表也要靠它決定散場時刻 */
+  const usual0 = kept0 ?? normal.current, waiting0 = !kept0 && normal.pending, used0 = temp ? trial.current : usual0, busy = waiting0 || (!!temp && trial.pending);
   const check = useMemo(() => (used0 && !busy ? judge(lineOf(jobAt), levelOf(jobAt), used0.plan, used0.result) : null), [used0, busy, jobAt]);
   /** 臨時班表不要求小站的旅行時間，其他規則和平常相同 */
   const halt = check?.blocked && check.blocked !== 'local' ? check.message : null;
-  useEffect(() => { if (job && !job.block && !temp && !busy && halt && !asIs) setStrict(plan); }, [job, temp, busy, halt, asIs, plan]);
-  const ready = useMemo(() => (job && used0 && check && !halt ? prepare(lineAt(job.hour), job, used0.plan, used0.result, level.fleet, temp && usual ? { plan: usual } : undefined) : null), [job, used0, check, halt]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clash = useMemo(() => { const v = usual0 && !waiting0 ? judge(lineOf(jobAt), levelOf(jobAt), usual0.plan, usual0.result).blocked : null; return !!v && v !== 'local'; }, [usual0, waiting0, jobAt]);
+  useEffect(() => { if (job && !job.block && !waiting0 && clash && !asIs) setStrict(plan); }, [job, waiting0, clash, asIs, plan]);
+  const first0 = useMemo(() => { if (!job || !usual0 || waiting0 || clash) return null; const b = prepare(lineAt(job.hour), job, usual0.plan, usual0.result, level.fleet); return { ...b, event: timed(b) }; }, [job, usual0, waiting0, clash]);
+  const ready = useMemo(() => (!temp ? first0 : job && first0 && used0 && check && !halt ? prepare(lineAt(job.hour), first0.event, used0.plan, used0.result, level.fleet, { plan: usual! }) : null), [job, first0, used0, check, halt]); // eslint-disable-line react-hooks/exhaustive-deps
   const base0 = target ? ready : null;
   useEffect(() => { if (ev?.phase === 'plan' && ready && ready !== ev.base) rebase(ready); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const editTemp = useCallback((fn: (p: Plan) => Plan) => { if (job) setTemps((l) => { const old = { hardware: plan.hardware, services: temp?.services ?? usual!.services }, next = fn(old); return next === old ? l : { ...l, [job.id]: next.services }; }); }, [job, plan, temp, usual]);
@@ -414,7 +419,7 @@ export function App() {
         </div>}
         <div className="tools">
           {tools.has('times') && !ev && <button className="ico" data-hint="diagram" aria-label="運行圖" title="運行圖" aria-pressed={diagram} onClick={() => { setDiagram(!diagram); setPop(null); main.current!.scrollTop = 0; }}><DiagramIcon /></button>}
-          {ev ? <>{ev.phase === 'run' && <RateButton />}<span className="ico wide"><ClockIcon /><Clock /></span></> : <>
+          {ev ? <>{ev.phase === 'run' && <RateButton onSteady={acts.steady} />}<span className="ico wide"><ClockIcon /><Clock /></span></> : <>
             <PlayButton />
             <button className="ico wide" data-pop aria-label="調整時刻" title="調整時刻" aria-expanded={pop?.kind === 'clock'} onClick={(e) => open({ kind: 'clock' }, e.currentTarget)}><ClockIcon /><Clock /></button>
           </>}
@@ -433,7 +438,7 @@ export function App() {
             </div>
           </> : ev ? <>
             {scene === 'platform' ? <PlatformView ev={ev} width={width} room={tall - 290} /> : <LineView {...{ line, theme, dir, width }} room={tall - 300} mode="hard" plan={ev.base.plan} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={NONE} strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={noop} />}
-            <div className="panel"><SurgePanel ev={ev} acts={acts} width={width} /></div>
+            <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>
           </> : diagram ? part && <>
             <div className="panel problems">
               <b>{here ? `這個方向有 ${here} 處撞線` : r!.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b>
@@ -460,7 +465,7 @@ export function App() {
 
       {!ev && (known >= 1 || all) && <DayStrip {...{ crowds, hour, dir }} whole={editing} bad={(Object.keys(blocked) as PeriodId[]).filter((id) => blocked[id] && (id === 'am' || known >= MORNING || all))} goal={known < MORNING ? 'am' : known < ALL ? 'pm' : null} onPick={visit} />}
 
-      {ev ? <SurgeStatus ev={ev} acts={acts} grade={grade} got={records[ev.base.event.id]?.grade ?? 0} total={trust} free={all} fresh={fresh} hopeless={hopeless} halt={error || trial.error ? '計算發生錯誤，請改回平常班表。' : halt} busy={busy} onBegin={() => { setDesk('track'); setLook('platform'); acts.begin(); }} onTable={() => { acts.again(); setDesk('table'); }} onLeave={leave} onHelp={advised ? () => acts.help(advised) : null} /> : win && !wave ? (
+      {ev ? <SurgeStatus ev={ev} acts={acts} grade={grade} got={records[ev.base.event.id]?.grade ?? 0} total={trust} free={all} fresh={fresh} hopeless={hopeless} halt={error || trial.error || normal.error ? '計算發生錯誤，請改回平常班表。' : halt} busy={busy} onBegin={() => { setDesk('track'); setLook('platform'); acts.begin(); }} onTable={() => { acts.again(); setDesk('table'); }} onLeave={leave} onHelp={advised ? () => acts.help(advised) : null} /> : win && !wave ? (
         <div className="status win" role="status">
           <strong>{win.to > win.from ? `${course.goals.slice(win.from, win.to).map((_, k) => goalName(win.from + k)).join('、')} 達成` : win.extra.length ? `${win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}，做到了` : '兩項同時做到'}</strong>
           <span>{win.gains.map((x) => <span key={x}>{x}</span>)}{win.duo && <span><b>最後的挑戰完成：同一份班表同時做到兩項要求。</b></span>}{!all && newTools({ best: win.from, surges }, { best: win.to, surges }).map((x) => <span key={x.tool}><b>{x.tool === 'surge' ? '新任務' : '新工具'}：{x.name}。</b>{x.use}</span>)}</span>
@@ -553,9 +558,10 @@ export function App() {
   );
 }
 
-interface Shot { peak: number; stuck: number; packed: number; far: number; reserve: number }
+interface Shot { peak: number; stuck: number; /** 各站每小時有幾人上不了車 */ left: number[]; packed: number; far: number; reserve: number }
 function snapshot(plan: Plan, r: Result, flow: ReturnType<typeof makeFlow>): Shot {
-  return { peak: r.peak?.value ?? 0, stuck: leftBehind(line.stations.length, flow, line.peakDir).reduce((a, b) => a + b, 0), packed: packed(line, r, 180), far: r.farMin, reserve: level.fleet - r.fleet };
+  const left = leftBehind(line.stations.length, flow, line.peakDir);
+  return { peak: r.peak?.value ?? 0, stuck: left.reduce((a, b) => a + b, 0), left, packed: packed(line, r, 180), far: r.farMin, reserve: level.fleet - r.fleet };
 }
 /** 兩個方向各自最擠的混雜率：主要方向、反方向 */
 const crowdBy = (r: Result) => [r.up, r.down].map((a) => Math.max(0, ...a.crowd.flat().map((v) => v ?? 0)));
@@ -571,6 +577,7 @@ function compare(a: Shot, b: Shot, from: number, to: number) {
   const about = (v: number) => fmt(Math.round(v / 100) * 100), out: string[] = [];
   for (let k = from; k < to; k++) {
     if (k < 2 && a[k ? 'packed' : 'stuck'] < 50) { if (!out.length) out.push(`最擠的一段：${Math.round(a.peak)}% → ${Math.round(b.peak)}%。`); continue; } // 原本就沒有人受影響
+    if (k === 0) { const i = a.left.indexOf(Math.max(...a.left)); if (b.left[i] < 50) out.push(`${name(i)}月台疏通了，每班車都上得去。`); }
     if (k === 0) out.push(`每小時上不了車的人：${about(a.stuck)} → ${about(b.stuck)} 人。`);
     if (k === 1) out.push(`搭上 180% 以上列車的人：每小時 ${about(a.packed)} → ${about(b.packed)} 人。`);
     if (k === 2) out.push(`${level.far.label}：平均 ${a.far.toFixed(1)} → ${b.far.toFixed(1)} 分。`);
@@ -627,7 +634,11 @@ function SurgeStation({ i, ev }: { i: number; ev: Surge }) {
     {from ? <><div className="row"><span>湧入的旅客</span><b>{fmt(people(e, i))} 人</b></div><div className="row"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div></> : <div className="row"><span>只有一般旅客</span></div>}</>;
 }
 
-function RateButton() { const v = useRate(); return <button className="ico rate" aria-label={`播放速度 ${v} 倍，按一下切換`} title="播放速度" onClick={() => setRate(v === 1 ? 3 : 1)}>{v}×</button>; }
+function RateButton({ onSteady }: { onSteady: () => void }) {
+  const v = useRate(), skim = useSkim();
+  if (skim > v) return <button className="ico rate skim" aria-label={`沒有事要做，自動快轉 ${skim} 倍。按一下改回原速，這次不再快轉`} title="沒有事要做，自動快轉中。按一下改回原速" onClick={onSteady}><small>快轉</small>{skim}×</button>;
+  return <button className="ico rate" aria-label={`播放速度 ${v} 倍，按一下切換`} title="播放速度" onClick={() => setRate(v === 1 ? 3 : 1)}>{v}×</button>;
+}
 
 function Clock() { return <time className="now">{useClock()}</time>; }
 

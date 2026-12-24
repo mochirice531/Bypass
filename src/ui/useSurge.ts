@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SurgeEvent } from '../data/events.ts';
-import { arriveAt, callOf, fit, gone, jam, most, nudge, openAt, orderOf, park, reapply, remaining, simulate, soonest, usual, type Dispatch, type Order, type Outcome, type Parking, type SurgeBase } from '../core/surge.ts';
+import { idle, SKIM } from '../core/brief.ts';
+import { arriveAt, callOf, crowdest, fit, gone, jam, most, nudge, openAt, orderOf, park, reapply, remaining, simulate, soonest, usual, type Dispatch, type Order, type Outcome, type Parking, type SurgeBase } from '../core/surge.ts';
 import { SurgeScene } from '../core/scene.ts';
 import type { Mode } from './LineView.tsx';
-import { crowdest, eventClock, stamp, yardName } from './Surge.tsx';
-import { calm, current, pauseFor, playingNow, seek, setPlaying, setScene, subscribe, swapScene } from './clock.ts';
+import { eventClock, stamp, yardName } from './Surge.tsx';
+import { calm, current, pauseFor, playingNow, seek, setPlaying, setScene, setSkim, subscribe, swapScene } from './clock.ts';
 import { crowd, play } from './sound.ts';
 import type { Reference } from './useEvaluation.ts';
 
@@ -19,12 +20,15 @@ export interface Surge {
   round: number; tries: number; helped: boolean; note: { text: string; t: number } | null;
   sel: number | null; // 正在調整第幾組
   ghost: Outcome | null; // 上一次的結果，用來對照
+  steady: boolean; // 玩家關掉了這次的自動快轉
   warned: boolean; // 這一輪已經因為快要失敗而暫停過
   mode: Mode; playing: boolean; // 進入疏運前的畫面，離開時還原
 }
 /** 離開後記住的安排，下次進來接著用 */
 export interface Kept { base: SurgeBase; parking: Parking; xs: Dispatch[] }
 export interface SurgeActs {
+  /** 這次不要自動快轉 */
+  steady(): void;
   begin(): void; again(t?: number): void; skip(): void; help(r: Reference): void; clear(): void;
   store(yard: string, by: 1 | -1): void;
   send(yard: string): void;
@@ -42,7 +46,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
   const put = useCallback((v: Surge | null) => { now.current = v; setEv(v); }, []);
   const start = useCallback((base: SurgeBase, mode: Mode, kept?: Kept) => {
     const { parking, xs } = kept ? reapply(base, kept.base, kept.parking, kept.xs) : { parking: park(base), xs: [] }, out = simulate(base, xs);
-    put({ base, parking, xs, out, phase: 'plan', round: 0, tries: 0, helped: false, note: null, sel: null, ghost: null, warned: false, mode, playing: playingNow() });
+    put({ base, parking, xs, out, phase: 'plan', round: 0, tries: 0, helped: false, note: null, sel: null, ghost: null, steady: false, warned: false, mode, playing: playingNow() });
     setScene(new SurgeScene(base, out, parking, xs), base.event.hour); setPlaying(false);
   }, [put]);
   const stop = useCallback(() => { const v = now.current; if (!v) return null; crowd(0); setScene(); setPlaying(v.playing && !calm); put(null); return v; }, [put]);
@@ -87,6 +91,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       set(l.v, { xs, sel: k, note: null });
     };
     return {
+      steady() { const v = now.current; setSkim(1); if (v) put({ ...v, steady: true }); },
       begin() { const l = live(); if (!l) return; put({ ...l.v, phase: 'run', sel: null, note: null }); pauseFor(300); setPlaying(true); },
       /** 回到某一刻。排好的車都留著，還沒出發的可以再改 */
       again(t = 0) {
@@ -162,7 +167,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
 
   useEffect(() => {
     if (ev?.phase !== 'run') return;
-    let before = current().time - 0.001, over = false, hushed = 0;
+    let before = current().time - 0.001, over = false, hushed = 0, looked = -Infinity;
     const watch = () => {
       const v = now.current;
       if (over || !v) return;
@@ -170,9 +175,10 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       const beat = performance.now();
       if (beat - hushed > 120 || t >= until) { hushed = beat; crowd(playingNow() ? (0.12 + top / e.limit) / 1.12 : 0); }
       if (t === before) return;
+      if (Math.abs(t - looked) >= 10) { looked = t; setSkim(!v.steady && idle(b, v.parking, v.xs, out, t) ? SKIM.rate : 1); }
       if (out.trips.some((x) => { const c = x.train.run.find((y) => y.i === e.place && y.stops); return c && c.arr + x.offset > before && c.arr + x.offset <= t; })) play('train');
       if (top > e.limit && crowdest(b, out, before).v <= e.limit) play('alarm');
-      if (out.clear && !out.fail && before < out.clear && t >= out.clear) play('clear');
+      if (out.clears.some((q) => before < q.t && t >= q.t && t < until)) play('clear');
       const hit = !!e.block && before < e.block.from && t >= e.block.from;
       before = t;
       if (hit && playingNow()) {

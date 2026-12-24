@@ -270,6 +270,7 @@ dd button::after{content:"";position:absolute;inset:-7px -9px}
 .medal{padding:1px 8px;background:var(--board);color:#111}
 .pop .story{margin:8px 0}
 .ico.rate{font-size:16px;font-weight:700}
+.ico.rate.skim{width:auto;padding:0 8px;gap:4px;display:flex;align-items:center;background:var(--board,#F9D616);color:#111}.rate.skim small{font-size:12px}
 .surge{padding:4px 0 2px}
 .field .cut{position:absolute;top:0;bottom:0;height:auto;margin:0;border-radius:0;background:repeating-linear-gradient(135deg,#1111 0 5px,#1113 5px 10px);pointer-events:none}
 .legend .stop{background:repeating-linear-gradient(135deg,#1111 0 3px,#1115 3px 6px)}
@@ -289,6 +290,15 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .platform{position:sticky;left:0;width:var(--w)}
 .platform canvas{display:block}
 .edge{display:flex;align-items:center;gap:6px 14px;min-height:32px;padding:0 26px;font-variant-numeric:tabular-nums}
+.edge{position:relative}
+/* 車開走、月台清空時的回報：放在月台下方正中間，不推動其他東西 */
+.feed{min-height:26px;text-align:center;font-size:var(--t-body);color:var(--mute);white-space:nowrap;pointer-events:none}
+.feed b{margin-right:.6em;font-size:var(--t-title);color:var(--ink)}
+.feed span{display:inline-block;padding:1px 12px;animation:feed .25s ease-out}
+.feed.good span{background:var(--board,#F9D616);color:#111}
+@keyframes feed{from{transform:translateY(-6px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.feed span{animation:none}}
+.edge .feed{position:absolute;left:50%;top:3px;transform:translateX(-50%)}
 .edge .to{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap}
 .edge .to b{font-size:var(--t-lead)}
 .edge .to svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:3.2}
@@ -383,5 +393,5 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 @media(min-width:1700px) and (min-height:850px){:root{--t-num:32px;--t-title:20px;--t-lead:18px;--t-body:15.5px;--t-note:14px}.svc{grid-template-columns:24px 14px minmax(90px,180px) 320px 260px 190px auto;min-height:52px}select{max-width:140px}.step button,.txt{height:36px}.step button{width:36px}.pop{width:340px}.goals>span{min-width:94px}.stripbar>div,.legend,.stripbar .txt{font-size:14px}.sign button{font-size:17px;height:52px}header{height:84px}h1{font-size:22px}dd{height:36px;line-height:36px}.spotlight{font-size:16px}}
 /* 手機：說明交給聚光提示，頁尾只留要看的數字 */
 @media(max-width:900px){.panel.system>.hint,.riders{display:none}.goals>span{font-size:12px}}
-@media(max-width:900px){.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
+@media(max-width:900px){.edge .feed{position:static;order:3;flex:1 0 100%;transform:none;white-space:normal}.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
 @media(max-width:900px){.day{gap:10px;padding:0 14px}.day{height:60px}.day .key{width:100px}.day .key span{white-space:nowrap;gap:4px}.day .key i{width:9px}.day em{display:none}.day .bad{display:inline;margin-left:3px}.day .plot button span{padding:0 4px}.svc .acts{margin-left:auto}}

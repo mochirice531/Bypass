@@ -31,6 +31,11 @@ export interface SurgeEvent {
   orders?: number; // 【指令次數】
   best: number; // 出動幾組以內是 3 顆星
   good: number; // 出動幾組以內是 2 顆星
+  /**
+   * 【散場時刻微調】平常的車每小時第幾分進站，會讓同一場人潮忽難忽易，玩家卻看不到。
+   * 所以散場提早或延後 from 到 to 分鐘，選「不派車時超過上限的程度」最接近 over 的一刻。單位是人乘上分鐘。
+   */
+  shift?: { from: number; to: number; over: number };
 }
 
 const M = 60;
@@ -51,11 +56,11 @@ export const EVENTS: SurgeEvent[] = [
     tip: '人潮分兩波，而且第二波更多。留一組車給第二波。',
     cue: ['第一波來了。派一組疏通，再留一組給第二波。', '看著月台，決定要不要再派一組。'],
     waves: [
-      { i: 1, people: 3100, from: 3 * M, peak: 10 * M, to: 22.5 * M }, { i: 2, people: 11200, from: 3 * M, peak: 11.5 * M, to: 24 * M }, { i: 3, people: 3150, from: 3 * M, peak: 11.5 * M, to: 24 * M },
-      { i: 1, people: 2750, from: 31 * M, peak: 39.5 * M, to: 50.5 * M }, { i: 2, people: 12550, from: 31 * M, peak: 39.5 * M, to: 52 * M }, { i: 3, people: 3500, from: 31 * M, peak: 41 * M, to: 52 * M },
+      { i: 1, people: 2950, from: 3 * M, peak: 10 * M, to: 22.5 * M }, { i: 2, people: 10750, from: 3 * M, peak: 11.5 * M, to: 24 * M }, { i: 3, people: 3000, from: 3 * M, peak: 11.5 * M, to: 24 * M },
+      { i: 1, people: 2650, from: 31 * M, peak: 39.5 * M, to: 50.5 * M }, { i: 2, people: 12050, from: 31 * M, peak: 39.5 * M, to: 52 * M }, { i: 3, people: 3350, from: 31 * M, peak: 41 * M, to: 52 * M },
     ],
     dirs: [1], park: { t0: 3 },
-    end: 68 * M, limit: 5000, grace: 240, dwell: 75, background: 1, perDot: 100, best: 2, good: 3,
+    end: 68 * M, limit: 5000, grace: 240, dwell: 75, background: 1, perDot: 100, best: 2, good: 3, shift: { from: 0, to: 14, over: 20000 },
   },
   {
     id: 'concert', name: '圓山音樂節', place: 13, hour: 22,
@@ -64,7 +69,7 @@ export const EVENTS: SurgeEvent[] = [
     cue: ['車開到圓山要十幾分鐘，現在就要派。看灰色的預告，人最多時要剛好到站。', '對照灰色的預告，看下一組該幾點到。'],
     waves: [{ i: 13, people: 23500, from: 24 * M, peak: 35 * M, to: 53 * M }, { i: 14, people: 4450, from: 26 * M, peak: 38 * M, to: 53 * M }],
     dirs: [1, -1], park: { t0: 1 },
-    end: 73 * M, limit: 5000, grace: 180, dwell: 75, background: 1, perDot: 100, best: 2, good: 3,
+    end: 73 * M, limit: 5000, grace: 180, dwell: 75, background: 1, perDot: 100, best: 2, good: 3, shift: { from: -7, to: 7, over: 15000 },
   },
 ];
 

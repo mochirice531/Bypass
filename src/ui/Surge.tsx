@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SurgeEvent } from '../data/events.ts';
-import { arrived, callOf, fullOf, gone, HOLD, most, openAt, people, places, remaining, soonest, usual, type Dispatch, type Outcome, type SurgeBase, type Yard } from '../core/surge.ts';
+import { news } from '../core/brief.ts';
+import { arrived, callOf, crowdest, fullOf, gone, HOLD, most, openAt, people, places, remaining, soonest, usual, type Dispatch, type Outcome, type SurgeBase, type Yard } from '../core/surge.ts';
 import { turnAt } from '../core/hardware.ts';
 import { HOUR } from '../core/params.ts';
 import type { Dir } from '../core/types.ts';
@@ -24,10 +25,6 @@ export const stamp = (e: SurgeEvent, t: number) => `${eventClock(e, t)}:${two(Ma
 const spot = (b: SurgeBase, i: number) => b.line.stations[i].name;
 const label = (b: SurgeBase, y: Yard) => (y.kind === 'depot' ? `${spot(b, y.at)}機廠` : y.kind === 'tail' ? `${spot(b, y.at)}尾軌` : `${spot(b, Math.floor(y.at))}旁袋狀軌`);
 export const yardName = (b: SurgeBase, id: string) => label(b, b.yards.find((y) => y.id === id)!);
-/** 目前最擠的散場站 */
-export function crowdest(b: SurgeBase, o: Outcome, t: number) {
-  return places(b.event).map((i) => ({ i, v: o.platform(i, t) })).reduce((p, q) => (q.v > p.v ? q : p));
-}
 
 /** 故障點和人最多的車站之間，停得下預備車的袋狀軌 */
 export const refuge = (b: SurgeBase) => { const k = b.event.block; return k ? b.yards.filter((y) => y.kind === 'siding' && !y.busy && (y.at - k.i) * k.dir > 0 && (b.event.place - y.at) * k.dir > 0) : []; };
@@ -165,7 +162,7 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
           </button>;
         })}
       </div>
-      <div className="scale">{[0, 10, 20, 30, 40, 50, 60].filter((m) => m * 60 <= e.end).map((m) => <em key={m} style={{ left: pct(m * 60) }}>{eventClock(e, m * 60)}</em>)}</div>
+      <div className="scale">{[0, 10, 20, 30, 40, 50, 60, 70, 80].filter((m) => m * 60 <= e.end).map((m) => <em key={m} style={{ left: pct(m * 60) }}>{eventClock(e, m * 60)}</em>)}</div>
       {open ? <>
         {sel !== null && xs[sel] ? <Edit ev={ev} k={sel} acts={acts} /> : <div className="edit tune"><span className="mute">{xs.length ? '拖動標記改到站時刻，點一下可以微調，或換成別的系統行駛。暫停時也能改。' : '每組預備車跑一趟，最多載約 ' + near(fullOf(base)) + ' 人。'}</span>{xs.length > 0 && <button className="link" onClick={acts.clear}>清空還沒出發的車</button>}</div>}
         <div className="yards" role="group" aria-label="預備車停放處">
@@ -226,6 +223,13 @@ function Playhead({ end, into }: { end: number; into: React.RefObject<number> })
 function Replay({ end, event, onRewind }: { end: number; event: SurgeEvent; onRewind: (t: number) => void }) {
   const t = Math.min(useTime(), end);
   return <div className="replay"><label>回到 {eventClock(event, t)}<input type="range" min={0} max={end} step={15} value={t} onChange={(e) => seek(+e.target.value)} /></label><button className="txt" disabled={t >= end - 30} onClick={() => onRewind(t)}>從這一刻重來</button><span className="mute">標記上的數字是最擠時的混雜率</span></div>;
+}
+
+const SHOW = 280; // 【回報停留多久】遊戲秒
+/** 車開走時載了幾人、哪一站的月台清空了。只報告剛發生的事，過一會自己消失 */
+export function Feed({ ev: { base, xs, out, phase } }: { ev: Surge }) {
+  const list = useMemo(() => news(base, xs, out), [base, xs, out]), t = useTime(), x = phase === 'run' ? list.findLast((n) => n.t <= t && t < n.t + SHOW) : undefined;
+  return <div className={`feed ${x?.good ? 'good' : ''}`} role="status">{x && <span key={x.t}><b>{x.text}</b>{x.more}</span>}</div>;
 }
 
 /** 疏運時的即時數字 */

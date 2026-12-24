@@ -4,6 +4,7 @@ import { EXTRA_COLOR, fullOf, places } from '../core/surge.ts';
 import { aboard, alighted, hasOuter, placed, visits, type Visit } from '../core/platform.ts';
 import { SurgeScene } from '../core/scene.ts';
 import { seats } from '../core/params.ts';
+import { Feed } from './Surge.tsx';
 import type { Surge } from './useSurge.ts';
 import { current, jumps, subscribe } from './clock.ts';
 
@@ -45,6 +46,7 @@ export function PlatformView({ ev, width, room }: { ev: Surge; width: number; ro
     <Floor {...{ ev, at, lists, H }} W={width} />
     <div className="edge">
       <span className="mute cap">一個人形約 {PER} 人，<b>黑色是上不了前一班車的人</b>。</span>
+      <Feed ev={ev} />
       <Bound dir={1} name={line.stations[end(1)].name} here={at === end(1)} list={lists[1]} />
     </div>
   </div>;

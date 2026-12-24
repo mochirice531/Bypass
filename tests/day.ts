@@ -1,6 +1,6 @@
 import { evaluatePeriod, eventPeriod, eventPlan, planAt, setRate } from '../src/core/day.ts';
 import { evaluate } from '../src/core/evaluate.ts';
-import { prepare } from '../src/core/surge.ts';
+import { prepare, timed } from '../src/core/surge.ts';
 import { judge, judgeDay } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { spentOn } from '../src/core/trust.ts';
@@ -26,5 +26,7 @@ export const mix = (full: number, short: number, fast: number, passing: number[]
 /** 疏運的準備：temp 是臨時班表，沒有時用預設的 */
 export function surge(e: SurgeEvent, p: Plan, temp?: Plan) {
   const id = eventPeriod(e), usual = eventPlan(p, e), plan = temp ?? usual, r = evaluate(lineOf(id), levelOf(id), plan, PARAMS);
-  return prepare(lineAt(e.hour), e, plan, r, level.fleet, temp && { plan: usual });
+  if (temp) return prepare(lineAt(e.hour), timed(prepare(lineAt(e.hour), e, usual, evaluate(lineOf(id), levelOf(id), usual, PARAMS), level.fleet)), plan, r, level.fleet, { plan: usual });
+  const b = prepare(lineAt(e.hour), e, plan, r, level.fleet);
+  return { ...b, event: timed(b) };
 }

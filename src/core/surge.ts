@@ -106,6 +106,25 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
   return { event, line, plan, reserve: Math.max(0, fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses };
 }
 
+/** 整場人潮提早或延後幾秒 */
+const later = (e: SurgeEvent, by: number): SurgeEvent => ({ ...e, shift: undefined, end: e.end + by, waves: e.waves.map((w) => ({ ...w, from: w.from + by, peak: w.peak + by, to: w.to + by })) });
+/**
+ * 選定散場時刻，讓不同的平常班表遇到差不多的難度。只依平常班表決定，臨時班表沿用同一個時刻，所以改臨時班表的好處不會被抵銷。
+ * 回傳的事件不能再調一次。
+ */
+export function timed(b: SurgeBase): SurgeEvent {
+  const s = b.event.shift;
+  if (!s) return b.event;
+  let low = Infinity, pick = b.event;
+  for (let k = s.from; k <= s.to; k++) {
+    const event = later(b.event, k * 60), o = simulate({ ...b, event }, []);
+    // 不派車就過得去的時刻最不適合；都過得去時，選月台最擠的
+    const off = o.fail ? Math.abs((o.excess * 5) / 60 - s.over) + Math.abs(k) : 1e9 - o.worst.people;
+    if (off < low) { low = off; pick = event; }
+  }
+  return pick;
+}
+
 /** 各停放處停幾列；沒有指定的都在機廠 */
 export type Parking = Record<string, number>;
 export function park(b: SurgeBase, want: Parking = b.event.park): Parking {
@@ -235,11 +254,11 @@ export function nudge(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t:
 }
 /** 班表換過之後，把停放位置與排好的車搬過來：盡量維持原來的到站時刻，排不進去的才拿掉 */
 export function reapply(b: SurgeBase, old: SurgeBase, parking: Parking, xs: Dispatch[]): { parking: Parking; xs: Dispatch[]; lost: number } {
-  const p = park(b, parking), out: Dispatch[] = [];
+  const p = park(b, parking), out: Dispatch[] = [], by = b.event.waves[0].from - old.event.waves[0].from; // 散場時刻變了，跟著移動
   for (const x of xs) {
     const o = { ...orderOf(x), as: b.services.some((s) => s.id === x.as) ? x.as : undefined };
     if (remaining(p, out, o.yard) <= 0) { const y = b.yards.find((v) => remaining(p, out, v.id) > 0); if (!y) continue; o.yard = y.id; }
-    const arr = callOf(old, x).arr, y = arriveAt(b, p, out, o, arr, arr - x.t, BOARD);
+    const arr = callOf(old, x).arr, y = arriveAt(b, p, out, o, arr + by, arr - x.t, BOARD);
     if (y && !jam(b, p, [...out, y])) out.push(y);
   }
   return { parking: p, xs: out, lost: xs.length - out.length };
@@ -282,6 +301,7 @@ export interface Outcome {
   fail: ({ kind: 'platform' | 'late' } & Moment) | null;
   worst: Moment; // 月台最多人的時刻
   clear: number | null; // 載完的時刻
+  clears: { i: number; t: number }[]; // 各站月台清空的時刻
   grade: 0 | 1 | 2 | 3;
   trips: Trip[];
   /** 到 t 為止的等車人數，stuck 是其中上不了前一班車的人 */
@@ -291,6 +311,11 @@ export interface Outcome {
   used: number; // 載完之前出動了幾組，含臨時班表多用的車
   moved: number; // 預備車載走的散場旅客
   excess: number; // 整段時間超過上限的程度，失敗後也繼續算，用來比較兩種派法
+}
+
+/** 目前最擠的散場站 */
+export function crowdest(b: SurgeBase, o: Pick<Outcome, 'platform'>, t: number) {
+  return places(b.event).map((i) => ({ i, v: o.platform(i, t) })).reduce((p, q) => (q.v > p.v ? q : p));
 }
 
 export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
@@ -368,11 +393,12 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
     if (v <= e.limit) delete since[i];
     else { since[i] ??= t; if (t - since[i] >= e.grace) over = { i, t, people: v }; }
   }
-  const done = from.flatMap((i) => DIRS.filter((d) => go[di(d)][i] > 0.02).map((d) => ({ i, t: calls[di(d)][i].find((c) => c.dep >= Math.max(...e.waves.filter((w) => w.i === i).map((w) => w.to)) && c.left < 30)?.dep ?? Infinity }))).reduce((p, q) => (q.t > p.t ? q : p));
+  const emptied = from.flatMap((i) => DIRS.filter((d) => go[di(d)][i] > 0.02).map((d) => ({ i, t: calls[di(d)][i].find((c) => c.dep >= Math.max(...e.waves.filter((w) => w.i === i).map((w) => w.to)) && c.left < 30)?.dep ?? Infinity }))), done = emptied.reduce((p, q) => (q.t > p.t ? q : p));
+  const clears = from.map((i) => ({ i, t: Math.max(...emptied.filter((q) => q.i === i).map((q) => q.t)) })).filter((q) => Number.isFinite(q.t));
   const fail: Outcome['fail'] = over ? { kind: 'platform', ...over } : done.t > e.end ? { kind: 'late', i: done.i, t: e.end, people: platform(done.i, e.end) } : null;
   const used = b.added + xs.filter((x) => gone(x, Number.isFinite(done.t) ? done.t : e.end)).length;
   return {
-    used, fail, worst, excess, clear: Number.isFinite(done.t) ? done.t : null, trips, waiting, platform,
+    used, fail, worst, excess, clear: Number.isFinite(done.t) ? done.t : null, clears, trips, waiting, platform,
     grade: fail ? 0 : used <= e.best ? 3 : used <= e.good ? 2 : 1,
     moved: trips.filter((t) => t.extra).reduce((a, t) => a + t.carried, 0),
   };
@@ -382,7 +408,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
 export function suggest(b: SurgeBase, step = 240): { parking: Parking; xs: Dispatch[] } {
   const score = (o: Outcome) => (o.fail ? 1e9 : 0) + o.excess + (o.clear ?? HOUR * 2) + o.worst.people;
   const need = (l: Order[]) => l.reduce<Parking>((a, x) => ({ ...a, [x.yard]: (a[x.yard] ?? 0) + 1 }), {});
-  const room = (y: Yard) => (y.busy ? 0 : Math.min(y.cap, b.reserve)), at = places(b.event);
+  const room = (y: Yard) => (y.busy ? 0 : Math.min(y.cap, b.reserve)), at = places(b.event), late = Math.max(50 * 60, ...b.event.waves.map((w) => w.to - 2 * 60)); // 最晚幾點到站還有用
   let xs: Dispatch[] = [], now = simulate(b, xs);
   while (now.fail && xs.length < Math.min(most(b), 5)) {
     let low = Infinity, pick: Dispatch | null = null;
@@ -390,9 +416,9 @@ export function suggest(b: SurgeBase, step = 240): { parking: Parking; xs: Dispa
       if (xs.filter((x) => x.yard === y.id).length >= room(y)) continue;
       for (const dir of b.event.dirs) for (const from of at) {
         if (!b.event.block && y.kind === 'tail' && (dir > 0 ? y.at !== 0 : y.at === 0)) continue; // 從另一端開來太遠
-        for (let t = openAt(b.event, 0); t < Math.min(b.event.end, 45 * 60); t += step) {
+        for (let t = openAt(b.event, 0); t < Math.min(b.event.end, late - 5 * 60); t += step) {
           const o = { yard: y.id, from, dir, as: plain(b, dir) }, p = need([...xs, o]), x = fit(b, p, xs, o, t, t);
-          if (!x || callOf(b, x).arr > 50 * 60 || jam(b, p, [...xs, x])) continue;
+          if (!x || callOf(b, x).arr > late || jam(b, p, [...xs, x])) continue;
           const v = score(simulate(b, [...xs, x]));
           if (v < low) { low = v; pick = x; }
         }
