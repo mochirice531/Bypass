@@ -46,7 +46,7 @@ export const HINTS: Hint[] = [
   { id: 'goals', target: 'goals', title: '新要求，順序不限', more: '點開看是誰提的、還差多少', ready: (n) => calm(n) && n.best >= 7 && n.mode !== 'route' },
   { id: 'works', target: 'section', title: '點兩站之間，增建軌道', more: '快車走外側，慢車不必停下來等', mode: 'hard', idle: 2, ready: (n) => calm(n) && n.tools.has('works') },
   { id: 'gear', target: 'section', title: '點兩站之間，蓋袋狀軌', more: '列車能在這裡掉頭，也能停預備車', mode: 'hard', ready: (n) => calm(n) && n.tools.has('gear') },
-  { id: 'platform', target: 'loop', title: '這站能改建成多月台', more: '快慢車同時開門，走到對面就能換車', mode: 'hard', ready: (n) => calm(n) && n.tools.has('platform') && n.loops > 0 },
+  { id: 'platform', target: 'loop', title: '這站能改建成多月台', more: '快慢車能同時停靠；旁邊加橫渡線，還能快速掉頭', mode: 'hard', ready: (n) => calm(n) && n.tools.has('platform') && n.loops > 0 },
   { id: 'dwell', target: 'dwell', title: '停幾秒，也能自己決定', more: '停得短比較快，太短會來不及上下車', mode: 'system', ready: (n) => calm(n) && n.tools.has('dwell') },
 ];
 /** 已經開放、可以在選單重看的提示。只有疏運中才看得到的不列 */

@@ -268,14 +268,17 @@ export function App() {
   // ---- 疏運 ----
   const target = pop?.kind === 'surge' ? ALL_EVENTS.find((e) => e.id === pop.id)! : null;
   const job = ev?.base.event ?? target, own = job && !job.block ? temps[job.id] : undefined, jobAt: PeriodId = job ? eventPeriod(job) : 'am';
+  /** 快車每站都停會撞線的那份平常班表：疏運時就照平常的停靠站，平常開得了的班表一定進得了疏運 */
+  const [strict, setStrict] = useState<Plan | null>(null), asIs = strict === plan;
   /** 這件疏運當時的班表；快車預設每站都停，預備車才排得進去 */
-  const usual = useMemo(() => (job ? eventPlan(plan, job) : null), [job, plan]);
+  const usual = useMemo(() => (job ? (asIs ? planAt(plan, eventPeriod(job)) : eventPlan(plan, job)) : null), [job, plan, asIs]);
   /** 臨時班表用目前的硬體。平常班表已經刪掉的車種跟著拿掉；起訖站改過的，以平常班表為準 */
   const temp = useMemo((): Plan | null => own ? { hardware: plan.hardware, services: own.flatMap((s) => { const v = usual!.services.find((x) => x.id === s.id); return !v ? [] : v.from === s.from && v.to === s.to ? { ...s, name: v.name, color: v.color } : v; }) } : null, [own, plan, usual]);
-  const trial = useEvaluation(temp ?? usual, jobAt), used0 = trial.current, busy = trial.pending;
+  const trial = useEvaluation(temp ?? usual, jobAt), daily0 = asIs && !temp && job ? day.fresh(jobAt) : null, used0 = daily0 ?? trial.current, busy = !daily0 && trial.pending;
   const check = useMemo(() => (used0 && !busy ? judge(lineOf(jobAt), levelOf(jobAt), used0.plan, used0.result) : null), [used0, busy, jobAt]);
   /** 臨時班表不要求小站的旅行時間，其他規則和平常相同 */
   const halt = check?.blocked && check.blocked !== 'local' ? check.message : null;
+  useEffect(() => { if (job && !job.block && !temp && !busy && halt && !asIs) setStrict(plan); }, [job, temp, busy, halt, asIs, plan]);
   const ready = useMemo(() => (job && used0 && check && !halt ? prepare(lineAt(job.hour), job, used0.plan, used0.result, level.fleet, temp && usual ? { plan: usual } : undefined) : null), [job, used0, check, halt]); // eslint-disable-line react-hooks/exhaustive-deps
   const base0 = target ? ready : null;
   useEffect(() => { if (ev?.phase === 'plan' && ready && ready !== ev.base) rebase(ready); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -424,7 +427,7 @@ export function App() {
           {table && ev ? <>
             <LineView {...{ line, theme, dir: ev.base.event.dirs[0], width }} room={tall - 230} mode="system" plan={temp ?? usual!} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={STOPS} inner strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={tapTemp} />
             <div className="panel">
-              <p className="hint">這份班表只用在這次疏運，平常班表不變。點車站加入或取消停靠，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')}。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && '疏運時快車預設每站都停，預備車才排得進去。'}</p>
+              <p className="hint">這份班表只用在這次疏運，平常班表不變。點車站加入或取消停靠，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')}。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && (asIs ? '這份班表讓快車每站都停會撞線，所以照平常的停靠站。' : '疏運時快車預設每站都停，預備車才排得進去。')}</p>
               <p className="sum"><span>預備車 <b>{halt || busy ? '—' : `${ev.base.reserve} 組`}</b></span><span>比平常多開 <b>{halt || busy ? '—' : `${ev.base.added} 組`}</b></span><span className="mute">少開的車會變成預備車；多開的車算進出動組數。</span>{temp && <button className="link" onClick={resetTemp}>改回預設</button>}</p>
               <ServicePanel {...{ line, plan: temp ?? usual!, shown: used0, tools, edit: editTemp, selected, timing }} onSelect={setSelected} onTiming={setTiming} daily={usual!} />
             </div>
@@ -437,7 +440,7 @@ export function App() {
               <LineKey plan={part.plan} joins={joinsOf(part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />
               {problems.slice(0, 3).map((p, k) => <span key={k}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}
               {r!.conflicts.length > here && <button className="link" onClick={() => setDir(-dir as Dir)}>反方向還有 {r!.conflicts.length - here} 處</button>}
-              {here > 0 && <span className="mute">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可改用袋狀軌或機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</span>}
+              {here > 0 && <span className="mute">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</span>}
             </div>
             <Diagram line={line} shown={part} dir={dir} width={width} />
           </> : <LineView {...{ theme, mode, dir, width, showCrowd }} line={cur} plan={partPlan} shown={view1} flow={folk ? counts : null} room={tall - (mode === 'system' ? (width > 1680 ? 100 + 53 * Math.min(4, plan.services.length) : 76 + 44 * Math.min(4, plan.services.length)) : mode === 'hard' ? (tools.has('works') ? 190 : 110) : 0)} onPick={open} onToggleStop={tapStop} strip={tools.has('dwell') && mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={tools} airy={still}
@@ -451,7 +454,7 @@ export function App() {
           {!ev && !diagram && mode === 'hard' && <div className="panel"><Funds spent={spent} total={trust} />
             {tools.has('works') && <LongTrains plan={plan} left={left} onToggle={toggleLong} />}
             {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
-            <p className="hint">{tools.has('gear') ? <><b>正線方向固定，不能在正線上掉頭。</b>掉頭要用袋狀軌、待避線加道岔、機廠或端點站。<br />點車站設置待避線，點兩站之間設置{tools.has('works') ? '增建軌道、' : ''}道岔與袋狀軌。位置為示意。</> : <>點車站設置待避線，慢車可以在那裡等通過的快車先走。{tools.has('works') && '點兩站之間增建軌道。'}</>}</p></div>}
+            <p className="hint">{tools.has('gear') ? <><b>正線方向固定，不能在正線上掉頭。</b>掉頭要用袋狀軌、機廠、端點站{tools.has('platform') && '，或旁邊有橫渡線的多月台'}。<br />點車站設置待避線，點兩站之間設置{tools.has('works') ? '增建軌道、' : ''}{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}。位置為示意。</> : <>點車站設置待避線，慢車可以在那裡等通過的快車先走。{tools.has('works') && '點兩站之間增建軌道。'}</>}</p></div>}
         </div>
       </main>
 
@@ -538,7 +541,7 @@ export function App() {
           {replayable(now).map((h) => <button key={h.id} className="opt" onClick={() => { setPop(null); if (still && ['trust', 'goals'].includes(h.target)) setMode('system'); showHint(h); }}><b>{h.title}</b><small>{h.more}</small></button>)}
           {!replayable(now).length && <p className="mute">達成第一個目標後，這裡會出現可以重看的提示。</p>}
         </>}
-        {pop.kind === 'surge' && <SurgeCard base={base0} record={records[pop.id]} blocked={!amNew || busy ? '正在計算班表。' : blocked.am || blocked[jobAt] ? '目前的平常班表還不能開，先把它修好。' : halt ? `上次的臨時班表現在不能開：${halt}` : null} onStart={enter} onReset={temp ? resetTemp : null} />}
+        {pop.kind === 'surge' && <SurgeCard wide={tools.has('platform')} base={base0} record={records[pop.id]} blocked={!amNew || busy ? '正在計算班表。' : blocked.am || blocked[jobAt] ? '目前的平常班表還不能開，先把它修好。' : halt ? (temp ? `上次的臨時班表現在不能開：${halt}` : '正在計算班表。') : null} onStart={enter} onReset={temp ? resetTemp : null} />}
         {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={ALL_EVENTS.filter((e) => e.place === pop.i && records[e.id]).map((e) => `${e.name} ${starText(records[e.id].grade)}`)} {...{ tools, left }} shown={part} far={levelOf(period.id).far.label} site={still ? undefined : sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => togglePassing(pop.i)} onPlatform={() => togglePlatform(pop.i)} />)}
         {pop.kind === 'gear' && <SectionGear {...{ line, plan, tools, left }} i={pop.i} onSet={(v) => setPoints(pop.i, v)} onQuad={() => toggleQuad(pop.i)} />}
         {pop.kind === 'dwell' && partPlan.services[pop.service] && <DwellInfo i={pop.i} service={partPlan.services[pop.service]} shown={part} onSet={(at, v) => setDwell(partPlan.services[pop.service].id, at, v)} onAuto={() => autoDwell(partPlan.services[pop.service].id, pop.i)} />}
@@ -723,8 +726,15 @@ function SectionInfo({ i, dir, od, service, crowd }: { i: number; dir: Dir; od: 
 function Popover({ rect, label, board, onClose, children }: { rect: DOMRect; label: string; board?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null), [pos, setPos] = useState({ left: -999, top: 0 });
   useLayoutEffect(() => {
-    const w = ref.current!.offsetWidth, h = ref.current!.offsetHeight;
-    setPos({ left: Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)), top: rect.bottom + 8 + h > innerHeight ? Math.max(8, rect.top - h - 8) : rect.bottom + 8 });
+    const el = ref.current!, place = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      setPos({ left: Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)), top: rect.bottom + 8 + h > innerHeight ? Math.max(8, rect.top - h - 8) : rect.bottom + 8 });
+    };
+    place();
+    // 內容晚一點才算好時會變高，要重新放，按鈕才不會掉到畫面外
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [rect]);
   useEffect(() => { ref.current?.focus(); }, [rect]);
   return <div className={`pop ${board ? 'board' : ''}`} ref={ref} role="dialog" aria-label={label} tabIndex={-1} style={pos}>{!board && <button className="close" aria-label="關閉" onClick={onClose}><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>}{children}</div>;

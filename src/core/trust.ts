@@ -14,7 +14,7 @@ export const money = (v: number) => `${v} ${FUND.unit}`;
 export const STAR_PAY = [0, 1, 1, 2];
 export const COST = {
   passing: 1, // 【待避線的基本費用】
-  crossover: 1, // 【道岔的基本費用】
+  crossover: 1, // 【橫渡線的基本費用】
   siding: 3, // 【袋狀軌的基本費用】
   platform: 2, // 【待避線改建成多月台再加的費用】
   quad: 2, // 【每一區間增建軌道的基本費用】

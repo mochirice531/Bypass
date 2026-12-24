@@ -72,6 +72,27 @@ describe('疏運時的側線', () => {
     expect(hidden).toBeGreaterThan(0);
   }, 30000);
 
+  it('散場站是有橫渡線的多月台時，機廠的預備車開到那裡當場掉頭，不擋到別的車', () => {
+    const wide = (p: Plan): Plan => gear({ ...p, hardware: { ...p.hardware, passing: [16, 13], platform: [13] } }, { 13: 'x' }), base = plan([svc('short', { perHour: 2 }), svc('full'), svc('express')], [16]);
+    const trip = (p: Plan) => { const q = prepare(line, EVENTS[2], p, run(p).r, level.fleet), k = park(q, {}), y = fit(q, k, [], { yard: 'd22', from: 13, dir: 1 }, 600, 600, false, 100); return { q, k, y }; };
+    const { q, k, y } = trip(wide(base));
+    expect(y!.legs.map((l) => l.train.run.at(-1)!.i)).toEqual([13, 27]);
+    const a = y!.legs[0].train.run.at(-1)!.arr, z = y!.legs[1].train.run[0].dep, far = trip(base).y;
+    expect(z - a).toBeGreaterThanOrEqual(PARAMS.quickTurn);
+    if (far) expect(far.legs[1].train.run.find((c) => c.i === 13)!.arr).toBeGreaterThan(z + 900); // 沒有時要繞遠路
+    expect(y!.rest.filter((u) => u.at === 13).map((u) => u.kind).sort()).toEqual(['cross', 'loop']);
+    const s = new SurgeScene(q, simulate(q, [y!]), k, [y!]);
+    s.advance(a - 60);
+    let before = trackPoses(s, 48).filter((v) => v.tag === 1);
+    for (let t = a - 59; t < z + 120; t++) {
+      s.advance(1);
+      const now = trackPoses(s, 48).filter((v) => v.tag === 1);
+      expect(now).toHaveLength(1);
+      expect(Math.hypot((now[0].x - before[0].x) * 48 + now[0].dx - before[0].dx, (now[0].lane - before[0].lane) * 15)).toBeLessThan(6);
+      before = now;
+    }
+  }, 30000);
+
   it('散場站停久一點排不開時，會縮短停車時間，不讓平常的列車撞在一起', () => {
     for (const p of [plan([svc('short', { perHour: 6 }), svc('full')]), plan([svc('short'), svc('full'), svc('express')], [17, 24])]) for (const e of EVENTS) {
       const b = prepare(line, e, p, run(p).r, level.fleet);

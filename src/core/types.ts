@@ -49,7 +49,7 @@ export interface Service {
   dwell?: Record<number, number>;
 }
 
-/** 道岔方向照畫面上的形狀；siding 是袋狀軌 */
+/** 橫渡線方向照畫面上的形狀；siding 是袋狀軌 */
 export type Points = '/' | '\\' | 'x' | 'siding';
 
 export interface Hardware {
@@ -80,6 +80,7 @@ export interface Train {
   service: number; // Plan.services 的索引
   dir: Dir;
   run: Stop[]; // 依行進順序
+  alt?: boolean; // 在交叉橫渡線旁掉頭時，改走另一股
   fast?: boolean; // 走增建的軌道
 }
 

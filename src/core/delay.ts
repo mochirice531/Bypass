@@ -1,5 +1,5 @@
 import type { Dir, Line, Plan, Train } from './types.ts';
-import { turnAt } from './hardware.ts';
+import { backAt, turnAt } from './hardware.ts';
 import { HOUR, type Params } from './params.ts';
 import { rotate } from './rotation.ts';
 import { dwellAt, stopsAt, tracksOf } from './schedule.ts';
@@ -16,7 +16,7 @@ const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
  * 班表每小時重複，所以算出來的也是每小時重複的班表，延誤要在一小時內消化完；消化不完時回傳 null。
  */
 export function delayed(line: Line, plan: Plan, trains: Train[], block: Block, p: Params): Train[] | null {
-  const tracks = tracksOf(plan, null, new Set()), links = rotate(trains, p);
+  const tracks = tracksOf(plan, null, new Set()), links = rotate(line, plan, trains, p);
   /** 變數是 [第幾班車, 第幾站] 發車時晚了幾秒；每條規則是「後者至少晚：前者晚的秒數 − 餘裕」 */
   const late = trains.map((t) => new Array<number>(t.run.length - 1).fill(0));
   const rules: { k: number; r: number; j: number; q: number; slack: number }[] = [];
@@ -28,7 +28,7 @@ export function delayed(line: Line, plan: Plan, trains: Train[], block: Block, p
       if (!Number.isInteger(i) && dep === arr) rule(k, r - 1, k, r, 0);
     }
     const { next, wait } = links[k];
-    if (next !== null) rule(next, 0, k, t.run.length - 2, wait - p.turnback);
+    if (next !== null) rule(next, 0, k, t.run.length - 2, wait - backAt(line, plan.hardware, t.run.at(-1)!.i, t.dir, p));
   });
   // 同一段軌道上的前後車
   const sections = new Map<string, { k: number; r: number }[]>();

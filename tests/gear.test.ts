@@ -6,13 +6,14 @@ import { shortDwells } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { n, only, svc, plan, gear, run } from './helpers.ts';
 
-describe('道岔、袋狀軌與機廠', () => {
-  const hw = (points: Record<number, Points>, passing: number[] = [], depot: number[] = []) => ({ points, passing, platform: [], quad: [], long: false, depot });
-  it('正線上不能掉頭，只有道岔也不行', () => {
+describe('橫渡線、袋狀軌與機廠', () => {
+  const hw = (points: Record<number, Points>, wide: number[] = [], depot: number[] = []) => ({ points, passing: wide, platform: wide, quad: [], long: false, depot });
+  it('正線上不能掉頭，只有橫渡線也不行', () => {
     for (const side of ['to', 'from'] as const) {
       expect(turnAt(line, hw({}), 10, side)).toBeNull();
       expect(turnAt(line, hw({ 9: 'x', 10: 'x' }), 10, side)).toBeNull();
-      expect(turnAt(line, hw({}, [10]), 10, side)).toBeNull(); // 待避線沒有道岔就回不到對向
+      expect(turnAt(line, hw({}, [10]), 10, side)).toBeNull(); // 多月台沒有橫渡線就回不到對向
+      expect(turnAt(line, { ...hw({ 9: 'x', 10: 'x' }, [10]), platform: [] }, 10, side)).toBeNull(); // 只有待避線，加上橫渡線也不行
     }
   });
   it('側線、機廠與端點站可以掉頭', () => {
@@ -23,7 +24,7 @@ describe('道岔、袋狀軌與機廠', () => {
     expect(turnAt(line, hw({ [n - 2]: 'x' }), n - 1, 'to')).toEqual({ kind: 'free' });
     expect(turnAt(line, hw({}), n - 1, 'to')).toBeNull();
   });
-  it('道岔方向決定穿越哪一股正線', () => {
+  it('橫渡線方向決定穿越哪一股正線', () => {
     const cross = (p: Points, side: 'to' | 'from') => { const t = turnAt(line, hw({ [side === 'to' ? 9 : 10]: p }, [10]), 10, side); return t?.kind === 'loop' ? t.cross : null; };
     for (const side of ['to', 'from'] as const) { expect(cross('/', side)).toBe('opp'); expect(cross('\\', side)).toBe('same'); }
     const blocked = (side: 'to' | 'from') => (side === 'to' ? 1 : -1) * (cross('x', side) === 'same' ? 1 : -1);
@@ -53,10 +54,25 @@ describe('道岔、袋狀軌與機廠', () => {
     expect(run(p).v.blocked).toBe('turn');
     expect(run(gear(p, { 24: 'siding' })).r.noTurn).toHaveLength(0);
   });
-  it('在待避線掉頭會穿越正線擋到車，改用袋狀軌就沒有', () => {
+  const wide = (p: Plan, ...at: number[]): Plan => ({ ...p, hardware: { ...p.hardware, passing: [...new Set([...p.hardware.passing, ...at])], platform: at } });
+  it('在多月台掉頭會穿越正線擋到車，改用袋狀軌就沒有', () => {
     const s = [svc('full', { perHour: 24, auto: false }), svc('short', { perHour: 4, to: 15, auto: false })]; // 固定時刻，不讓系統避開
-    expect(run(gear(plan(s, [15]), { 14: '/' })).r.conflicts.some((c) => c.kind === 'turn')).toBe(true);
+    expect(run(gear(wide(plan(s), 15), { 14: '/' })).r.conflicts.some((c) => c.kind === 'turn')).toBe(true);
     expect(run(gear(plan(s), { 15: 'siding' })).r.conflicts.some((c) => c.kind === 'turn')).toBe(false);
+  });
+  it('在多月台掉頭比袋狀軌快：同一站折返可以少用一組車；兩種都有時用多月台，袋狀軌空出來', () => {
+    const s = [svc('full'), svc('short', { to: 19 }), svc('express')], base = plan(s, [16]);
+    const slow = run(gear(base, { 19: 'siding' })).r, quick = run(gear(wide(base, 19), { 18: 'x' })).r;
+    for (const r of [slow, quick]) { expect(r.noTurn).toEqual([]); expect(r.conflicts).toEqual([]); }
+    expect(quick.fleet).toBe(slow.fleet - 1);
+    expect(turnAt(line, hw({ 9: '/', 10: 'siding' }, [10]), 10, 'to')?.kind).toBe('loop');
+    const mine = quick.trains.filter((t) => t.service === 1 && t.dir > 0).map((t) => t.run.at(-1)!.arr), back = quick.trains.filter((t) => t.service === 1 && t.dir < 0).map((t) => t.run[0].dep);
+    for (const a of mine) expect(Math.min(...back.map((d) => (((d - a) % 3600) + 3600) % 3600).filter((v) => v >= PARAMS.quickTurn))).toBeLessThan(3600);
+  });
+  it('交叉橫渡線每班車各選空著的那股，比單向的更排得開', () => {
+    const p = wide(plan([svc('full'), svc('short', { to: 19 }), svc('express')], [16]), 19), n = (k: Points) => run(gear(p, { 18: k })).r.conflicts.length;
+    expect(n('x')).toBe(0);
+    expect(Math.min(n('/'), n('\\'))).toBeGreaterThan(0);
   });
   it('袋狀軌可供慢車避讓，人數仍守恆', () => {
     const e = svc('express', { perHour: 2, skip: only(0, 2, 4, 7, 8, 9, 10, 11, 12, 15, 18, 21, 27) });

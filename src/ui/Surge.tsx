@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SurgeEvent } from '../data/events.ts';
 import { arrived, callOf, fullOf, gone, HOLD, most, openAt, people, places, remaining, soonest, usual, type Dispatch, type Outcome, type SurgeBase, type Yard } from '../core/surge.ts';
+import { turnAt } from '../core/hardware.ts';
 import { HOUR } from '../core/params.ts';
 import type { Dir } from '../core/types.ts';
 import { norm } from '../core/timetable.ts';
@@ -48,7 +49,14 @@ function AlertCard({ base, blocked, record, onStart }: { base: SurgeBase; blocke
 }
 
 /** 出發前看得到的情報：人潮何時來、有幾組預備車，全部公開 */
-export function SurgeCard({ base, blocked, record, onStart, onReset }: { base: SurgeBase | null; blocked: string | null; record?: Record1; onStart: () => void; /** 有上次的臨時班表時，可以改回平常班表 */ onReset: (() => void) | null }) {
+/** 往兩個方向散場的站：機廠的預備車只順路載一邊，另一邊要能在這裡掉頭 */
+function TurnTip({ b }: { b: SurgeBase }) {
+  const { event: e, line: l, plan } = b, i = e.place, depot = plan.hardware.depot[0];
+  if (e.dirs.length < 2 || depot === undefined || depot === i) return null;
+  const north = depot > i, k = north ? i : i - 1, way = l.stations[north ? l.stations.length - 1 : 0].name, ok = turnAt(l, plan.hardware, i, north ? 'from' : 'to')?.kind === 'loop';
+  return <p className="tip"><small>{ok ? `機廠的預備車能在${spot(b, i)}掉頭，載往${way}的人。` : `${spot(b, i)}改建成多月台，並在${l.stations[k].name}─${l.stations[k + 1].name}加橫渡線，機廠的預備車就能在此掉頭，載往${way}的人。`}</small></p>;
+}
+export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /** 多月台與橫渡線已開放 */ wide: boolean; base: SurgeBase | null; blocked: string | null; record?: Record1; onStart: () => void; /** 有上次的臨時班表時，可以改回平常班表 */ onReset: (() => void) | null }) {
   const reset = onReset && <button className="link" onClick={onReset}>改回平常班表</button>;
   if (!base) return <p>{blocked ?? '正在計算班表。'} {reset}</p>;
   const { event: e } = base, short = base.reserve < e.best;
@@ -61,6 +69,7 @@ export function SurgeCard({ base, blocked, record, onStart, onReset }: { base: S
     <div className="row tight"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div>
     <div className="row tight"><span>可用的預備車</span><b className={short ? 'warn' : ''}>{base.reserve} 組</b></div>
     {onReset && <div className="row tight"><span>沿用上次的臨時班表</span>{reset}</div>}
+    {wide && <TurnTip b={base} />}
     <Tiers event={e} got={record?.grade ?? 0} />
     {record && <div className="row tight"><span>最佳成績</span><b>用 {record.used} 組</b></div>}
     <div className="row"><small>{blocked ?? (short ? '預備車有點少。進去後可以用臨時班表少開幾班，多留預備車。' : '先排好預備車再開始。臨時班表只用在這次，平常班表不受影響。')}</small><button className="txt on" disabled={!!blocked} onClick={onStart}>準備疏運</button></div>

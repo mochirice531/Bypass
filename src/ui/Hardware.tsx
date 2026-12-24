@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react';
 import type { Line, Plan, Points } from '../core/types.ts';
-import { turnAt } from '../core/hardware.ts';
+import { turnAt, turnTime } from '../core/hardware.ts';
+import { PARAMS } from '../core/params.ts';
 import { COST, FUND, money, price, type Price, type Work } from '../core/trust.ts';
 import type { Tool } from '../core/unlock.ts';
 import { level } from '../data/level.ts';
 import { Coin } from './icons.tsx';
 import { Pic, type Picture } from './Pictures.tsx';
 
-const TURN = { free: '不擋正線', siding: '袋狀軌', loop: '待避線' };
+const TURN = { free: '不擋正線', siding: '袋狀軌', loop: '多月台' };
+
+/** 掉頭要幾分鐘 */
+const QUICK = `${turnTime('loop', PARAMS) / 60} 分鐘`, SLOW = `${PARAMS.turnback / 60} 分鐘`;
 
 const OPTIONS: { id: Points; name: string; /** 圖示下的短名 */ tag: string }[] = [
-  { id: '/', name: '右上道岔', tag: '右上' }, { id: '\\', name: '右下道岔', tag: '右下' }, { id: 'x', name: '交叉道岔', tag: '交叉' }, { id: 'siding', name: '袋狀軌', tag: '袋狀軌' },
+  { id: '/', name: '右上橫渡線', tag: '右上' }, { id: '\\', name: '右下橫渡線', tag: '右下' }, { id: 'x', name: '交叉橫渡線', tag: '交叉' }, { id: 'siding', name: '袋狀軌', tag: '袋狀軌' },
 ];
 
 /** 為什麼是這個價錢：在基本費用上加多少 */
@@ -35,13 +39,13 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
   // 這裡的設備讓哪些終點能掉頭
   const does = ([['to', high, now === 'siding' ? i : i + 1], ['from', low, now === 'siding' ? i + 1 : i]] as const).map(([side, way, at]) => {
     const ok = now && turnAt(line, hw, at, side);
-    return { text: `往${way}的車，終點${n(at)}`, ok: Boolean(ok), note: ok ? TURN[ok.kind] : `${n(at)}還要有待避線` };
+    return { text: `往${way}的車，終點${n(at)}`, ok: Boolean(ok), note: ok ? TURN[ok.kind] : `${n(at)}還不是多月台` };
   });
   const NOTE: Record<string, string> = {
-    '/': '進站前切到對向的待避線，穿越時擋住對向來車約 1 分鐘。',
-    '\\': '停進原方向的待避線，離站時才切過去，擋住後方來車約 1 分鐘。',
-    x: '兩種走法都行，自動選不擋尖峰方向的一種。',
-    siding: '掉頭不擋正線。只停得下一列，要等下一班車開走才空出來。沒有車在這裡掉頭時，慢車也能進來讓車。',
+    '/': `停在多月台的車 ${QUICK}就能掉頭。進站前切到對向的外側軌道，擋住對向來車約 1 分鐘。`,
+    '\\': `停在多月台的車 ${QUICK}就能掉頭。先停進原方向的外側軌道，離站時才切過去，擋住後方來車約 1 分鐘。`,
+    x: `停在多月台的車 ${QUICK}就能掉頭。兩種走法都行，每班車自動走空著的那股，最不容易撞線。`,
+    siding: `掉頭要 ${SLOW}，但不擋正線。只停得下一列，要等下一班車開走才空出來。沒有車在這裡掉頭時，慢車也能進來讓車。`,
   };
   const quad = price(line, 'quad', i), wide = hw.quad.includes(i);
   return <>
@@ -49,7 +53,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
     <Why p={tools.has('gear') ? price(line, 'siding', i) : quad} />
     {tools.has('gear') && <>
       <div className="gear" role="group" aria-label="區間設備">
-        {OPTIONS.map((o) => { const on = o.id === now, no = !on && lack(o.id) > 0, c = cost(o.id); return (
+        {OPTIONS.filter((o) => o.id === 'siding' || o.id === now || tools.has('platform')).map((o) => { const on = o.id === now, no = !on && lack(o.id) > 0, c = cost(o.id); return (
           <button key={o.name} aria-label={`${o.name}${c ? `，${money(c)}` : '，不佔額度'}`} title={no ? `${o.name}：還差 ${money(lack(o.id))}` : o.name} aria-pressed={on} disabled={no} onClick={() => onSet(o.id)}>
             <Pic kind={o.id} /><b>{o.tag}</b><small>{on ? '使用中' : c ? money(c) : '不佔額度'}</small>
           </button>); })}
@@ -58,7 +62,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
         <b>{OPTIONS.find((o) => o.id === now)!.name}</b>
         <ul className="turns">{does.map((t) => <li key={t.text}><span>{t.text}</span><b className={t.ok ? '' : 'mute'}>{t.ok ? `可掉頭・${t.note}` : t.note}</b></li>)}</ul>
         <div className="row"><small>{NOTE[now]}</small><button className="txt quiet" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
-      </> : <small>正線方向固定，不能掉頭。袋狀軌可以掉頭，道岔要搭配待避線或端點站。</small>}
+      </> : <small>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</small>}
     </>}
     {tools.has('works') && <>{tools.has('gear') && <hr />}
       <Item pic="quad" name="增建軌道" on={wide} action={<Build on={wide} cost={quad.total} left={left} name="增建軌道" onClick={onQuad} />}>快車走外側兩股，連續兩段以上才有效</Item>
@@ -66,18 +70,18 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
   </>;
 }
 
-/** 沒開放袋狀軌與道岔時，不顯示掉頭相關的資訊 */
+/** 沒開放袋狀軌時，不顯示掉頭相關的資訊 */
 export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPlatform }: { line: Line; plan: Plan; i: number; tools: Set<Tool>; left: number; /** 每小時有幾次快慢車同時停靠 */ meets: number | null; onPassing: () => void; onPlatform: () => void }) {
   const hw = plan.hardware, end = line.stations.length - 1, simple = !tools.has('gear');
-  const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side), origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
+  const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side), near: side === 'to' ? i - 1 : i, origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
   const depot = hw.depot.includes(i), has = hw.passing.includes(i), wide = hw.platform.includes(i), p = price(line, 'passing', i);
   return <>
-    <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" onClick={onPassing} />}>慢車等候，讓通過的快車先走{simple ? '' : '。加上道岔能掉頭'}</Item>
-    {tools.has('platform') && has && <Item pic="platform" name="多月台" on={wide} action={<Build on={wide} cost={COST.platform} left={left} name="多月台" words={['改建', '改回']} onClick={onPlatform} />}>停靠的快車也能超車，旅客在對面換車。疏運時能多停一會</Item>}
+    <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" onClick={onPassing} />}>慢車等候，讓通過的快車先走</Item>
+    {tools.has('platform') && has && <Item pic="platform" name="多月台" on={wide} action={<Build on={wide} cost={COST.platform} left={left} name="多月台" words={['改建', '改回']} onClick={onPlatform} />}>停靠的快車也能超車，旅客在對面換車。旁邊有橫渡線時，{QUICK}就能掉頭</Item>}
     {wide && meets !== null && <div className="row"><span>快慢車在此接續</span><b>{meets ? `每小時 ${meets} 次` : '目前沒有'}</b></div>}
     {depot && <div className="row"><span>機廠<small>列車可以在這裡掉頭，能停多列，也不擋正線</small></span><b>既有</b></div>}
-    {(!simple || depot) && <ul className="turns">{ends.map((e) => <li key={e.way}><span>往{e.way}的車以此為終點</span><b className={e.turn ? '' : 'mute'}>{e.turn ? `可掉頭・${depot ? '機廠' : TURN[e.turn.kind]}` : '不能掉頭'}</b></li>)}</ul>}
-    {!simple && <small>道岔與袋狀軌請點兩站之間。</small>}
+    {(!simple || depot) && <ul className="turns">{ends.map((e) => <li key={e.way}><span>往{e.way}的車以此為終點</span><b className={e.turn ? '' : 'mute'}>{e.turn ? `可掉頭・${depot ? '機廠' : TURN[e.turn.kind]}` : wide && hw.points[e.near] !== 'siding' ? `還缺${line.stations[e.near].name}─${line.stations[e.near + 1].name}的橫渡線` : '不能掉頭'}</b></li>)}</ul>}
+    {!simple && <small>{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}請點兩站之間。</small>}
   </>;
 }
 

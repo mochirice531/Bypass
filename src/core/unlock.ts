@@ -7,8 +7,8 @@ export const UNLOCKS: { at?: number; surges?: number; tool: Tool; name: string; 
   { at: 4, tool: 'surge', name: '疏運', use: '省下的預備車派得上用場了。點路線圖上的黃色圓鈕開始。' },
   { at: 5, tool: 'day', name: '各時段的班距', use: '傍晚可以另外設定多久一班，停靠站與軌道仍全天共用。' },
   { at: 7, tool: 'works', name: '增建軌道與加長列車', use: '新的要求出現了，靠班表做不到時就動工。' },
-  { surges: 1, tool: 'gear', name: '袋狀軌與道岔', use: '讓列車能在中途掉頭，也能停放預備車。' },
-  { surges: 2, tool: 'platform', name: '多月台', use: '快車和慢車同時停靠，走到對面就能換車。' },
+  { surges: 1, tool: 'gear', name: '袋狀軌', use: '讓列車能在中途掉頭，也能停放預備車。' },
+  { surges: 2, tool: 'platform', name: '多月台與橫渡線', use: '快慢車同時停靠，走到對面就能換車。旁邊加上橫渡線，列車在月台就能掉頭。' },
   { surges: 3, tool: 'dwell', name: '停車時間', use: '自己決定每種車在每一站停幾秒。' },
 ];
 const open = (u: (typeof UNLOCKS)[number], best: number, surges: number) => best >= (u.at ?? Infinity) || surges >= (u.surges ?? Infinity);

@@ -26,7 +26,7 @@ export function conflictNote(line: Line, plan: Plan, result: Result, c: Conflict
     case 'platform': return say(`前車還在月台，差 ${c.short} 秒`);
     case 'turn': return say(`${sv(c.a).name}掉頭，擋 ${c.short} 秒`);
     case 'siding': return say('袋狀軌已有車');
-    case 'loop': return say('待避線已有車');
+    case 'loop': return say('外側軌道已有車');
     case 'stay': return say('掉頭後沒有班次可接');
     case 'empty': return say('側線裡沒有車可開');
   }

@@ -22,7 +22,7 @@ export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir
       : c.kind === 'siding' ? `${where}的袋狀軌同時有兩班車，重疊 ${c.short} 秒`
       : c.kind === 'stay' ? `${a.name}在${name(c.at)}掉頭後沒有班次可接，一直佔著側線`
       : c.kind === 'empty' ? `${a.name}從${name(c.at)}開出，但側線裡沒有車`
-      : c.kind === 'loop' ? `${name(c.at)}的待避線同時有兩班車，重疊 ${c.short} 秒`
+      : c.kind === 'loop' ? `${name(c.at)}的外側軌道同時有兩班車，重疊 ${c.short} 秒`
       : `${name(c.to)}：前車還在月台，差 ${c.short} 秒`;
     const key = `${c.kind}${c.at}${a.id < b.id ? a.id + b.id : b.id + a.id}`, g = groups.get(key);
     if (g) g.count++; else groups.set(key, { text, count: 1 });

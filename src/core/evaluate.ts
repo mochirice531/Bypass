@@ -126,7 +126,7 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
 
 function run(line: Line, level: Level, plan: Plan, p: Params): Result {
   const trains = buildTrains(line, plan, p);
-  return { trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity, ...serve(line, level, plan, trains, p) };
+  return { trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(line, plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity, ...serve(line, level, plan, trains, p) };
 }
 
 /** 同一批列車換成另一小時的旅客：時刻與撞線不變，只重算人數。用來畫一整天的擁擠曲線 */

@@ -14,6 +14,7 @@ export const PARAMS = {
   capacity: 1680, // 【每列車定員】
   longer: 4 / 3, // 【加長後的定員倍數】6 節改成 8 節
   turnback: 300, // 【終點折返時間】秒
+  quickTurn: 180, // 【月台折返時間】秒，在多月台直接掉頭，不必開進袋狀軌
   sidingClear: 45, // 【發車前幾秒離開袋狀軌】開到月台讓旅客上車
   crossTime: 60, // 【掉頭時穿越正線的時間】秒
   maxHold: 420, // 【最長待避時間】秒

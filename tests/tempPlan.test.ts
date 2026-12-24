@@ -24,7 +24,7 @@ describe('臨時班表', () => {
     expect(less.added).toBe(0);
     expect(less.reserve).toBeGreaterThan(same.reserve + 2);
     const r = run(swap).r;
-    expect(addedBy(swap, r, day)).toBeGreaterThanOrEqual(3);
+    expect(addedBy(line, swap, r, day)).toBeGreaterThanOrEqual(3);
     expect(r.fleet).toBeLessThanOrEqual(level.fleet);
   }, 30000);
   it('多開的車算進出動組數，所以只改班距拿不到 2 顆星以上', () => {

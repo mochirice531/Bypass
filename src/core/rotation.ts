@@ -1,4 +1,5 @@
-import type { Dir, Train } from './types.ts';
+import type { Dir, Line, Plan, Train } from './types.ts';
+import { backAt } from './hardware.ts';
 import { HOUR, type Params } from './params.ts';
 
 /**
@@ -10,7 +11,7 @@ export interface Link { next: number | null; wait: number }
 
 const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
 
-export function rotate(trains: Train[], p: Params): Link[] {
+export function rotate(line: Line, plan: Plan, trains: Train[], p: Params): Link[] {
   const out: Link[] = trains.map(() => ({ next: null, wait: 0 }));
   const groups = new Map<string, { a: number[]; d: number[] }>();
   const at = (i: number, dir: Dir) => { const key = `${i}:${dir}`; if (!groups.has(key)) groups.set(key, { a: [], d: [] }); return groups.get(key)!; };
@@ -21,17 +22,18 @@ export function rotate(trains: Train[], p: Params): Link[] {
   const arr = (k: number) => trains[k].run.at(-1)!.arr, dep = (k: number) => trains[k].run[0].dep;
   for (const { a, d } of groups.values()) {
     if (!a.length || !d.length) continue;
+    const back = backAt(line, plan.hardware, trains[a[0]].run.at(-1)!.i, trains[a[0]].dir, p);
     a.sort((x, y) => mod(arr(x)) - mod(arr(y))); d.sort((x, y) => mod(dep(x)) - mod(dep(y)));
     const n = d.length, gap = (x: number, j: number) => mod(dep(d[((j % n) + n) % n])) + Math.floor(j / n) * HOUR - mod(arr(x));
     if (a.length === n) {
       // 班數相同：找最小的共同位移，讓每一班都來得及掉頭
       let s = -n;
-      while (a.some((x, i) => gap(x, i + s) < p.turnback)) s++;
+      while (a.some((x, i) => gap(x, i + s) < back)) s++;
       a.forEach((x, i) => (out[x] = { next: d[(((i + s) % n) + n) % n], wait: gap(x, i + s) }));
       continue;
     }
     // 班數不同：等最短的先配，配不到的由畫面以外的回送處理
-    const pairs = a.flatMap((x) => d.map((v) => ({ x, v, wait: p.turnback + mod(dep(v) - arr(x) - p.turnback) }))).sort((q, z) => q.wait - z.wait), used = new Set<number>(), done = new Set<number>();
+    const pairs = a.flatMap((x) => d.map((v) => ({ x, v, wait: back + mod(dep(v) - arr(x) - back) }))).sort((q, z) => q.wait - z.wait), used = new Set<number>(), done = new Set<number>();
     for (const q of pairs) if (!done.has(q.x) && !used.has(q.v)) { done.add(q.x); used.add(q.v); out[q.x] = { next: q.v, wait: q.wait }; }
   }
   return out;

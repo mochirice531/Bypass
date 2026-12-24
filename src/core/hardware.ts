@@ -6,14 +6,15 @@ import { dwellAt } from './schedule.ts';
 /**
  * 正線規則：
  * 1. 每股正線的行駛方向固定，載客列車不逆向行駛，也不在正線上掉頭。
- * 2. 掉頭只能在正線以外的軌道：袋狀軌、待避線、機廠，或路線的端點站。
- * 3. 從待避線掉頭後要換到對向正線，靠進站側的道岔短暫穿越正線。
+ * 2. 掉頭只能在正線以外的軌道：袋狀軌、多月台、機廠，或路線的端點站。
+ * 3. 在多月台掉頭要換到對向正線，靠進站側的橫渡線短暫穿越正線。比袋狀軌快，但會擋到別的車。
+ *    單純的待避線只用來讓車，不能掉頭。
  * 其他限制都由這幾條推導，不另外規定哪些站可以掉頭。
  */
 export type Turn =
   | { kind: 'free' } // 機廠或端點站
   | { kind: 'siding'; section: number } // 過站後駛入袋狀軌
-  | { kind: 'loop'; cross: 'opp' | 'same' }; // 待避線；進站時穿越對向，或離站時穿越原方向
+  | { kind: 'loop'; cross: 'opp' | 'same' }; // 多月台的外側軌道；進站時穿越對向，或離站時穿越原方向
 
 /** 上方軌道往站號遞減方向，下方往遞增方向 */
 export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' | 'to'): Turn | null {
@@ -21,12 +22,28 @@ export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' |
   const beyondAt = side === 'to' ? station : station - 1, approach = hw.points[side === 'to' ? station - 1 : station];
   const crossover = approach === '/' || approach === '\\' || approach === 'x';
   if (station === (side === 'to' ? line.stations.length - 1 : 0)) return crossover ? { kind: 'free' } : null;
-  if (hw.points[beyondAt] === 'siding') return { kind: 'siding', section: beyondAt };
-  // 「/」在進站前切到對向的待避線；「\」停進自己的待避線，離站時才切過去；「x」兩種都行，選不擋尖峰方向的
+  // 兩種都有時用多月台：掉頭較快，袋狀軌也空出來停車
+  // 「/」在進站前切到對向的外側軌道；「\」停進自己的外側軌道，離站時才切過去；「x」兩種都行，先選不擋尖峰方向的，排班時再逐班換成空著的那股（Train.alt）
   const dir = side === 'to' ? 1 : -1;
-  if (hw.passing.includes(station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== (line.first ?? line.peakDir)) ? 'same' : 'opp' };
+  if (hw.platform.includes(station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== (line.first ?? line.peakDir)) ? 'same' : 'opp' };
+  if (hw.points[beyondAt] === 'siding') return { kind: 'siding', section: beyondAt };
   return null;
 }
+
+/** 這班車到終點後怎麼掉頭 */
+export function turnOf(line: Line, hw: Hardware, t: Train): Turn | null {
+  const turn = turnAt(line, hw, t.run.at(-1)!.i, t.dir > 0 ? 'to' : 'from');
+  return turn?.kind === 'loop' && t.alt ? { kind: 'loop', cross: turn.cross === 'opp' ? 'same' : 'opp' } : turn;
+}
+/** 在交叉橫渡線旁的多月台掉頭，兩種走法都行 */
+export const flexible = (line: Line, hw: Hardware, t: Train) => { const i = t.run.at(-1)!.i; return hw.points[t.dir > 0 ? i - 1 : i] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from')?.kind === 'loop'; };
+/** 這班車可以選的走法，預設的排第一 */
+export const ways = (line: Line, hw: Hardware, t: Train): Train[] => (flexible(line, hw, t) ? [t, { ...t, alt: !t.alt }] : [t]);
+
+/** 掉頭要幾秒：在多月台直接換方向，比開進袋狀軌快 */
+export const turnTime = (kind: string | undefined, p: Params) => (kind === 'loop' ? Math.min(p.turnback, p.quickTurn) : p.turnback);
+/** 往 dir 的車到了這一站，掉頭要幾秒 */
+export const backAt = (line: Line, hw: Hardware, station: number, dir: Dir, p: Params) => turnTime(turnAt(line, hw, station, dir > 0 ? 'to' : 'from')?.kind, p);
 
 /** 中途哪些站能當終點（to）或起點（from）；不含路線兩端 */
 export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line.stations.map((_, i) => i).slice(1, -1).filter((i) => turnAt(line, hw, i, side));
@@ -39,13 +56,13 @@ export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s
 export interface Use { train: number; kind: 'siding' | 'loop' | 'cross'; at: number; start: number; end: number; dir: Dir; turn: boolean }
 
 /** wait：到終點後幾秒開下一班；側線要佔用到那時候。還不知道接哪一班時，用最短的折返時間 */
-export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Params, wait = p.turnback): Use[] {
+export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Params, wait = backAt(line, plan.hardware, t.run.at(-1)!.i, t.dir, p)): Use[] {
   const out: Use[] = [], s = plan.services[t.service], last = t.run.at(-1)!;
   t.run.forEach((r, k) => {
     if (!Number.isInteger(r.i)) { if (r.dep > r.arr) out.push({ train, kind: 'siding', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false }); }
     else if (k > 0 && r !== last && r.stops && plan.hardware.passing.includes(r.i) && r.dep - r.arr > dwellAt(s, r.i, p)) out.push({ train, kind: 'loop', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false });
   });
-  const turn = turnAt(line, plan.hardware, last.i, t.dir > 0 ? 'to' : 'from'), end = last.arr + wait, other = -t.dir as Dir;
+  const turn = turnOf(line, plan.hardware, t), end = last.arr + wait, other = -t.dir as Dir;
   if (turn?.kind === 'siding') out.push({ train, kind: 'siding', at: turn.section + 0.5, start: last.arr, end: end - p.sidingClear, dir: t.dir, turn: true });
   if (turn?.kind === 'loop') {
     const opp = turn.cross === 'opp';

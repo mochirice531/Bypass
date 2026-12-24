@@ -1,6 +1,5 @@
 import type { Dir } from './types.ts';
-import { PARAMS } from './params.ts';
-import { carPos, fullness, TURN, type Car, type Turning } from './live.ts';
+import { backOf, carPos, fullness, TURN, type Car, type Turning } from './live.ts';
 import type { Stage } from './scene.ts';
 
 /** 軌道圖的尺寸（像素），畫軌道與畫列車共用 */
@@ -9,7 +8,7 @@ export const TRACK = {
   loop: 11, // 待避線到正線的距離
   loopHalf: 20, ramp: 7, // 待避線半長、斜坡長
   siding: 12, // 袋狀軌離車站多遠開始
-  cross: 8, // 道岔半寬
+  cross: 8, // 橫渡線半寬
   depot: { x: 16, y: 36 }, // 機廠的出入線：同時接上下兩條正線，x 是離車站多遠
   quad: 13, // 增建的軌道離車站多遠開始
   tail: 30, // 端點站尾軌的長度
@@ -41,7 +40,7 @@ function outer(quad: number[], x: number, step: number) {
   return !quad.includes(k) ? 0 : Math.min(quad.includes(k - 1) ? 1 : edge(d), quad.includes(k + 1) ? 1 : edge(step - d));
 }
 
-/** step：兩站之間的像素寬度，用來對準畫面上的道岔與斜坡 */
+/** step：兩站之間的像素寬度，用來對準畫面上的橫渡線與斜坡 */
 export function carPose(c: Car, time: number, step: number): Pose {
   const { ride, from, cross } = c, { dir, run } = ride, x = carPos(c, time), first = run[0].i, last = run.at(-1)!.i;
   const past = (center: number) => ramp(((x - center) * dir * step + TRACK.cross + 2) / (2 * TRACK.cross + 4));
@@ -94,7 +93,7 @@ export function turnPose(t: Turning, time: number, step: number): Pose {
   const into = t.into ?? ride.into;
   if (into && pose.spin >= 0.5) { pose.color = into.color; pose.id = into.id; } // 轉向後換成下一個系統的顏色
   if (t.born !== undefined) { pose.alpha *= ramp((time - t.born) / TURN.fade); pose.color = into?.color ?? pose.color; }
-  const off = gone ?? (leave === null ? at + PARAMS.turnback : null);
+  const off = gone ?? (leave === null ? at + backOf(t) : null);
   if (off !== null && turn?.kind !== 'depot') {
     const q = ramp((time - off) / TURN.out);
     // 端點站的車開進尾軌再離開畫面
