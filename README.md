@@ -60,7 +60,7 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 
 這是**測試版本**，還在找人試玩，內容隨時會改。名稱 bypass 是開發代號。進度存在你自己的瀏覽器裡，換裝置前可以從設定匯出。
 
-玩到卡住、覺得無聊，或發現哪裡怪怪的，都歡迎到 [Issues](https://github.com/mochirice531/Bypass/issues) 告訴我。
+試玩後請填[回饋表](https://mochirice531.github.io/Bypass/feedback.html)：第一次玩完填第一部分，再玩一次後填第二部分。發現哪裡怪怪的，也歡迎到 [Issues](https://github.com/mochirice531/Bypass/issues) 告訴我。
 
 - [玩法說明](玩法說明.md)：每種工具與任務的細節
 - [開發說明](開發說明.md)：在自己的電腦執行、測試與程式結構

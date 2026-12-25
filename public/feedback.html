@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>bypass 試玩回饋表</title>
+<style>
+:root{--ink:#111;--mute:#5C5C5C;--rule:#DADADA;--soft:#F6F4F0;--sign:#2B2B2B;--pick:#F9D616}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.65 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;color:var(--ink);background:#fff}
+header,main{max-width:680px;margin:0 auto;padding:0 20px}
+header{padding-top:40px}
+h1{font-size:30px;line-height:1.25;font-weight:800}
+header p{margin-top:10px;color:var(--mute)}
+a{color:inherit}
+nav{display:grid;grid-template-columns:1fr 1fr;margin:26px 0 34px;background:var(--sign);color:#fff}
+nav button{padding:12px 16px;text-align:left;font-weight:700;color:inherit;line-height:1.35}
+nav small{display:block;font-weight:400;font-size:13px}
+nav [aria-current=step]{background:var(--pick);color:#111}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+button:disabled{cursor:not-allowed;color:#FFFFFFA6}
+:focus-visible{outline:3px solid #0A5BD3;outline-offset:2px}
+section>p{margin-bottom:26px;color:var(--mute)}
+h2{font-size:22px;font-weight:800}
+fieldset{border:0;padding:0;margin:0 0 32px;min-width:0}
+legend,.q{display:block;padding:0;margin-bottom:8px;font-weight:700}
+legend small,.q small{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+.opts{display:grid;gap:4px}
+.opts label{display:flex;gap:10px;align-items:center;min-height:44px;padding:6px 12px;background:var(--soft);cursor:pointer}
+.opts label:has(:checked){background:var(--pick)}
+.opts input{width:18px;height:18px;flex:none;accent-color:#111}
+.scale{grid-template-columns:repeat(5,1fr)}
+.scale label{justify-content:center;gap:7px;padding:6px 2px}
+.ends{display:flex;justify-content:space-between;margin-top:4px;font-size:14px;color:var(--mute)}
+textarea,input[type=text]{display:block;width:100%;padding:10px 12px;border:1px solid #8A8A8A;background:#fff;border-radius:2px}
+textarea{min-height:88px;resize:vertical}
+.go{min-height:52px;padding:10px 26px;background:var(--pick);font-weight:800;font-size:18px}
+.sub{min-height:44px;padding:8px 18px;background:var(--soft);font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.miss{color:#C00024;font-weight:700}
+#out{min-height:200px;font-size:14px}
+footer{max-width:680px;margin:40px auto 0;padding:18px 20px 40px;font-size:14px;color:var(--mute)}
+[hidden]{display:none!important}
+@media(max-width:480px){header{padding-top:26px}h1{font-size:26px}nav button{padding:10px 12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>bypass 試玩回饋表</h1>
+  <p>分成兩部分，中間要再玩一次。照實寫就好，覺得無聊或看不懂的地方最有幫助。<a href="./">開啟遊戲</a></p>
+  <nav aria-label="填寫進度"><button type="button" data-go="1">第一部分<small>第一次玩完就填</small></button><button type="button" data-go="2">第二部分<small>再玩一次之後填</small></button></nav>
+</header>
+<main id="main"></main>
+<footer>答案只存在你的瀏覽器裡，不會自動傳出去。填完後要複製，貼給找你試玩的人。</footer>
+<noscript>這份表單需要開啟 JavaScript。</noscript>
+<script>
+// 題目：one 單選、many 複選、scale 1 到 5 分、text 自由填寫；must 是必答
+const ENDS = '1 是完全不同意，5 是非常同意';
+const PARTS = [
+  { title: '第一部分：第一次玩完', intro: '玩到你想停為止，不必破關。停下來後先填這裡，再去查說明或問別人。', items: [
+    { id: 'name', type: 'line', q: '怎麼稱呼你？', note: '可以不填' },
+    { id: 'device', type: 'one', q: '你用什麼玩？', must: 1, opts: ['電腦', '手機', '平板'] },
+    { id: 'rail', type: 'one', q: '你平常對鐵路或捷運有多熟？', must: 1, opts: ['只是搭車', '有興趣，懂一些', '很熟，看得懂運行圖'] },
+    { id: 'time', type: 'one', q: '第一次玩了多久？', must: 1, opts: ['不到 5 分鐘', '5 到 15 分鐘', '15 到 30 分鐘', '超過 30 分鐘'] },
+    { id: 'far', type: 'one', q: '玩到哪裡停下來？', must: 1, opts: ['還沒加開區間車', '加開了區間車', '加開了快車', '蓋了待避線', '開始了第一件疏運', '完成第一件疏運，新手教學結束', '新手教學後還繼續玩'] },
+    { id: 'stop', type: 'text', q: '為什麼在那裡停下來？', must: 1 },
+    { id: 'what', type: 'text', q: '用一句話告訴朋友，這個遊戲在玩什麼？', must: 1 },
+    { id: 'lost', type: 'many', q: '哪些地方讓你看不懂，或不知道要按哪裡？', note: '可以選很多個', opts: ['混雜率的數字', '加開區間車', '用 ＋ 和 − 改班距', '加開快車', '撞線是什麼意思', '在軌道上蓋待避線', '少開車、留預備車', '疏運任務', '都看得懂'] },
+    { id: 'lostmore', type: 'text', q: '當時你以為要怎麼做？後來怎麼解決？' },
+    { id: 'hint', type: 'scale', q: '照亮按鈕的提示，讓我知道下一步要做什麼。', must: 1 },
+    { id: 'fun1', type: 'scale', q: '第一次玩的時候，我覺得好玩。', must: 1 },
+    { id: 'best', type: 'text', q: '哪一刻最有成就感，或最有趣？沒有的話就寫沒有。', must: 1 },
+    { id: 'dull', type: 'text', q: '哪一段最無聊，或最煩？' },
+    { id: 'bug1', type: 'text', q: '有遇到畫面怪怪的、按了沒反應的狀況嗎？', note: '寫下當時在做什麼' },
+  ] },
+  { title: '第二部分：再玩一次之後', intro: '請先填完第一部分，再回去玩一次，玩多久都可以。最好隔一天，沒空的話休息一下再玩也行。', items: [
+    { id: 'gap', type: 'one', q: '離第一次玩隔了多久？', must: 1, opts: ['同一天', '隔 1 天', '隔 2 到 6 天', '一星期以上'] },
+    { id: 'did', type: 'many', q: '這次做了什麼？', note: '可以選很多個', must: 1, opts: ['繼續上次的進度', '重做疏運，想拿更多顆星', '玩其他臺北路線', '玩阪急神戸線', '挑戰城市事件', '重新開始'] },
+    { id: 'time2', type: 'one', q: '這次玩了多久？', must: 1, opts: ['不到 5 分鐘', '5 到 15 分鐘', '15 到 30 分鐘', '超過 30 分鐘'] },
+    { id: 'recall', type: 'scale', q: '不看提示，我也記得各個功能在哪裡。', must: 1 },
+    { id: 'forgot', type: 'text', q: '有哪個功能忘了在哪裡，或忘了怎麼用？' },
+    { id: 'plan', type: 'text', q: '這次排班表的想法，和第一次有什麼不同？', must: 1 },
+    { id: 'mine', type: 'scale', q: '班表是我自己想出來的，不是照提示按出來的。', must: 1 },
+    { id: 'hard', type: 'one', q: '這次的難度如何？', must: 1, opts: ['太簡單', '剛好', '有點難，但想再試', '太難，想放棄'] },
+    { id: 'fun2', type: 'scale', q: '第二次玩的時候，我覺得好玩。', must: 1 },
+    { id: 'more', type: 'one', q: '如果沒有人拜託你，你會再打開它嗎？', must: 1, opts: ['會', '也許', '不會'] },
+    { id: 'why', type: 'text', q: '會或不會的原因是什麼？', must: 1 },
+    { id: 'one', type: 'text', q: '如果只能改一個地方，你會改什麼？', must: 1 },
+    { id: 'bug2', type: 'text', q: '這次有遇到怪怪的狀況嗎？', note: '寫下當時在做什麼' },
+  ] },
+];
+const KEY = 'bypass-feedback', main = document.getElementById('main');
+let data = { part: 1, done: [], a: {} };
+try { const old = JSON.parse(localStorage.getItem(KEY)); if (old && old.a && Array.isArray(old.done)) data = old; } catch { /* 讀不到就從空白開始 */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* 無痕視窗存不了，仍可填完複製 */ } };
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const has = (v) => (Array.isArray(v) ? v.length > 0 : !!(v && v.trim()));
+const report = (upTo) => ['bypass 試玩回饋', ...PARTS.slice(0, upTo).flatMap((p) => ['', `【${p.title}】`, ...p.items.flatMap((x) => {
+  const v = data.a[x.id]; return ['', x.q, `→ ${has(v) ? (Array.isArray(v) ? v.join('、') : v.trim() + (x.type === 'scale' ? ' / 5' : '')) : '（沒填）'}`]; })])].join('\n');
+
+function field(x) {
+  const set = (v) => { data.a[x.id] = v; save(); }, now = data.a[x.id], note = [x.must ? '' : '選填', x.type === 'scale' ? ENDS : x.note || ''].filter(Boolean).filter((t, i, l) => !(t === '選填' && l[1] === '可以不填')).join('，');
+  const title = [x.q, ...(note ? [el('small', { textContent: note })] : [])];
+  if (x.type === 'text' || x.type === 'line') {
+    const input = el(x.type === 'text' ? 'textarea' : 'input', { id: x.id, value: now || '', oninput: (e) => set(e.target.value) });
+    if (x.type === 'line') input.type = 'text';
+    return el('fieldset', { id: `f-${x.id}` }, el('label', { className: 'q', htmlFor: x.id }, ...title), input);
+  }
+  const many = x.type === 'many', opts = x.type === 'scale' ? ['1', '2', '3', '4', '5'] : x.opts;
+  const box = el('div', { className: `opts ${x.type === 'scale' ? 'scale' : ''}` }, ...opts.map((o) => el('label', {}, el('input', { type: many ? 'checkbox' : 'radio', name: x.id, value: o, checked: many ? (now || []).includes(o) : now === o,
+    onchange: () => set(many ? [...box.querySelectorAll(':checked')].map((e) => e.value) : o) }), o)));
+  return el('fieldset', { id: `f-${x.id}` }, el('legend', {}, ...title), box);
+}
+
+function finished(n) {
+  const text = report(n), out = el('textarea', { id: 'out', readOnly: true, value: text }), said = el('p', { role: 'status' });
+  out.setAttribute('aria-label', '你的回饋');
+  const copy = async () => { try { await navigator.clipboard.writeText(text); said.textContent = '已複製，貼給找你試玩的人就完成了。'; } catch { out.focus(); out.select(); said.textContent = '瀏覽器不讓網頁複製，文字已經選好，請自己按複製。'; } };
+  const file = () => { const a = el('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), download: 'bypass-回饋.txt' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  return el('section', {}, el('h2', { tabIndex: -1, textContent: n === 1 ? '第一部分填好了' : '兩部分都填好了，謝謝你' }),
+    el('p', { textContent: n === 1 ? '先把答案複製傳出去，再回去玩一次。玩完後用同一個瀏覽器打開這一頁，按「第二部分」。' : '下面是兩部分的全部答案。複製後貼給找你試玩的人。' }),
+    el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', textContent: '複製答案', onclick: copy }), el('button', { type: 'button', className: 'sub', textContent: '存成文字檔', onclick: file }),
+      el('button', { type: 'button', className: 'sub', textContent: '回去修改', onclick: () => { data.done = data.done.filter((d) => d !== n); show(n); } })),
+    said, out, ...(n === 1 ? [el('div', { className: 'acts' }, el('button', { type: 'button', className: 'sub', textContent: '我又玩了一次，填第二部分', onclick: () => show(2) }))] : []));
+}
+
+function show(n, focus = true) {
+  data.part = n; save();
+  document.querySelectorAll('nav button').forEach((b) => { const k = +b.dataset.go; b.disabled = k === 2 && !data.done.includes(1); if (k === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  const p = PARTS[n - 1];
+  if (data.done.includes(n)) main.replaceChildren(finished(n));
+  else {
+    const miss = el('p', { className: 'miss', role: 'alert' });
+    main.replaceChildren(el('section', {}, el('h2', { tabIndex: -1, textContent: p.title }), el('p', { textContent: p.intro }), ...p.items.map(field), miss,
+      el('div', { className: 'acts' }, el('button', { type: 'button', className: 'go', textContent: '填好了', onclick: () => {
+        const left = p.items.filter((x) => x.must && !has(data.a[x.id]));
+        if (left.length) { const f = document.getElementById(`f-${left[0].id}`); f.append(miss); miss.textContent = `還有 ${left.length} 題沒填，先填這一題。`; f.scrollIntoView({ block: 'center' }); f.querySelector('input,textarea').focus({ preventScroll: true }); return; }
+        data.done = [...new Set([...data.done, n])]; show(n);
+      } }))));
+  }
+  if (focus) { scrollTo(0, 0); main.querySelector('h2').focus(); }
+}
+document.querySelectorAll('nav button').forEach((b) => { b.onclick = () => show(+b.dataset.go); });
+show(data.part === 2 && data.done.includes(1) ? 2 : 1, false);
+</script>
+</body>
+</html>
