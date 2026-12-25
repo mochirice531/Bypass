@@ -1,10 +1,11 @@
-# 推送到 main 後建置遊戲，放到 GitHub Pages。儲存庫的 Settings → Pages → Source 要選「GitHub Actions」
+# 推送到 main 後建置遊戲，放到 GitHub Pages
 name: 發布測試版
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -28,5 +29,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+      # Settings → Pages → Source 是「Deploy from a branch」時，GitHub 也會把沒建置的原始碼放上去，後完成的會蓋掉先完成的，
+      # 所以等它跑完再發布。改選「GitHub Actions」後就沒有那個流程，這一步會自動略過
+      - name: 等 GitHub 內建的 Pages 流程跑完
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" --jq '[.workflow_runs[] | select(.path | startswith("dynamic/pages"))] | if length == 0 then "none" elif all(.status == "completed") then "done" else "wait" end' || echo wait)
+            echo "$s"
+            if [ "$s" = done ] || { [ "$s" = none ] && [ "$i" -ge 4 ]; }; then break; fi
+            sleep 5
+          done
       - id: page
         uses: actions/deploy-pages@v5
