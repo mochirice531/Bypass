@@ -26,6 +26,7 @@ const EVENT: Record<string, ReactNode> = {
   typhoon: <><circle className="solid" r="4" /><path d="M-6 1C-6.500 -5 -2 -9.500 7 -9M6 -1C6.500 5 2 9.500 -7 9" /></>,
   riverside: <><path d="M0 -6.500V-10.500M-3 -4L-6.500 -7.500M3 -4L6.500 -7.500M-4 0H-9M4 0H9" /><path d="M-10 5Q-7.500 2.500 -5 5T0 5T5 5T10 5M-7.500 9.500Q-5 7 -2.500 9.500T2.500 9.500T7.500 9.500" /></>,
   opening: <><path d="M-6 10V-9.500" /><path className="solid" d="M-6 -9.500H8L4.500 -5L8 -.5H-6z" /></>,
+  xmas: <><path className="solid" d="M0 -10.500L5 -4H2.800L7 2H3.800L8.500 7.500H-8.500L-3.800 2H-7L-2.800 -4H-5z" /><path d="M0 7.500V10.500" /></>,
   breakdown: <><path d="M0 -9L10 8H-10z" /><path d="M0 -3V2.500M0 5.300V5.400" /></>,
 };
 export const EventIcon = ({ id }: { id: string }) => <g className="event-icon">{EVENT[id]}</g>;

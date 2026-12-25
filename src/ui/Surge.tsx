@@ -53,11 +53,13 @@ function TurnTip({ b }: { b: SurgeBase }) {
 export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /** 多月台與橫渡線已開放 */ wide: boolean; base: SurgeBase | null; blocked: string | null; record?: Record1; onStart: () => void; /** 有上次的臨時班表時，可以改回平常班表 */ onReset: (() => void) | null }) {
   const reset = onReset && <button className="link" onClick={onReset}>改回平常班表</button>;
   if (!base) return <p>{blocked ?? '正在計算班表。'} {reset}</p>;
-  const { event: e } = base, short = base.reserve < e.best;
+  const { event: e } = base, short = base.reserve < e.best, cut = e.cut;
   if (e.block) return <AlertCard {...{ base, blocked, record, onStart }} />;
   return <>
-    <h2>{e.name}</h2><div className="mute">{spot(base, e.place)}　{eventClock(e, 0)} 到 {eventClock(e, e.end)}</div>
+    <h2>{e.name}</h2><div className="mute">{cut && '緊急事件　'}{spot(base, e.place)}　{eventClock(e, 0)} 到 {eventClock(e, e.end)}</div>
     <p className="story">{e.story}</p>
+    {cut && <div className="row tight"><span>不通的區段</span><b>{spot(base, 0)}到{spot(base, cut.i)}</b></div>}
+    {e.shut && <><div className="row tight"><span>關閉的車站</span><b>{e.shut.name}</b></div><p className="story">{e.shut.moves}。</p></>}
     {places(e).map((i) => <div key={i} className="row tight"><span>{spot(base, i)}</span><b>{fmt(people(e, i))} 人</b></div>)}
     <hr />
     <div className="row tight"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div>
@@ -66,7 +68,7 @@ export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /
     {wide && <TurnTip b={base} />}
     <Tiers event={e} got={record?.grade ?? 0} />
     {record && <div className="row tight"><span>最佳成績</span><b>用 {record.used} 組</b></div>}
-    <div className="row"><small>{blocked ?? (short ? '預備車有點少。進去後可以用臨時班表少開幾班，多留預備車。' : '先排好預備車再開始。臨時班表只用在這次，平常班表不受影響。')}</small><button className="txt on" disabled={!!blocked} onClick={onStart}>準備疏運</button></div>
+    <div className="row"><small>{blocked ?? (cut ? `${short ? '預備車有點少，傍晚的班次少開一點，就能多留幾組。' : '傍晚省下的車就是預備車。'}這時照颱風的班表行駛，${spot(base, cut.i)}是起點。` : short ? '預備車有點少。進去後可以用臨時班表少開幾班，多留預備車。' : '先排好預備車再開始。臨時班表只用在這次，平常班表不受影響。')}</small><button className="txt on" disabled={!!blocked} onClick={onStart}>準備疏運</button></div>
   </>;
 }
 
@@ -286,10 +288,10 @@ export function advice(b: SurgeBase, xs: Dispatch[], o: Outcome) {
     if (empty && empty.peak < 170) return `第 ${empty.k} 組最擠時只有 ${Math.round(empty.peak)}%，太早到了。把它往右拖，等月台人多一點。`;
     if (e.block && !xs.length) return refuge(b).length ? '故障後要派預備車。先停在故障點前方的袋狀軌，才趕得到。' : `預備車趕不到。先在${spot(b, e.place)}到${spot(b, e.block.i)}之間蓋一條袋狀軌，把預備車停進去。`;
     if (spare > 0 && xs.length < most(b)) return `還有 ${spare} 組預備車沒派。`;
-    if (b.reserve <= e.best) return `只有 ${b.reserve} 組預備車。用臨時班表少開幾班區間車，就能多留幾組。`;
+    if (b.reserve <= e.best) return e.cut ? `只有 ${b.reserve} 組預備車。回平常班表，把傍晚的班次少開一點，就能多留幾組。` : `只有 ${b.reserve} 組預備車。用臨時班表少開幾班區間車，就能多留幾組。`;
     return `把一組車移到 ${eventClock(e, o.fail.t - e.grace)} 之前到站，別的組可以晚一點。`;
   }
   if (o.grade === 3) return '';
   if (e.block) return `用 ${e.best} 組以內就有 3 顆星。等月台人更多時再派，一組就夠。`;
-  return empty ? `用 ${e.best} 組以內就有 3 顆星。第 ${empty.k} 組只載了 ${near(empty.carried)} 人，試著省下它。省不掉時，用臨時班表讓${spot(b, e.place)}多停幾班車也有用。` : '';
+  return empty ? `用 ${e.best} 組以內就有 3 顆星。第 ${empty.k} 組只載了 ${near(empty.carried)} 人，試著省下它。${e.cut ? '' : `省不掉時，用臨時班表讓${spot(b, e.place)}多停幾班車也有用。`}` : '';
 }

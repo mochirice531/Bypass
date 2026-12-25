@@ -1,0 +1,34 @@
+import { hankyu, taipeiMetro, type Theme } from '../theme.ts';
+import { ORDER } from './lines/index.ts';
+import { systemOf, type LineId, type SystemId } from './network.ts';
+
+/** 一個鐵路系統：有哪些路線、長什麼樣子、怎麼介紹自己。進度各存一份，額度也不互通 */
+export interface System {
+  id: SystemId;
+  name: string; /** 畫面上的短名 */ short: string; en: string;
+  /** 和別的系統哪裡不同，一句話 */ about: string;
+  /** 路線依畫面由上到下的順序；沒有做好的也列出來 */ order: LineId[];
+  /** 路網圖上先畫的在下面 */ draw: LineId[];
+  /** 第一次玩從哪一條開始 */ first: LineId;
+  /** 那一條是一步一步的新手教學 */ tutorial?: true;
+  /** 【完成這個系統要幾件城市事件】 */ finale: number;
+  done: string;
+  /** 選擇系統的頁面：資料來源與聲明 */ foot: string; own: string;
+  theme: Theme;
+}
+export const SYSTEMS: Record<SystemId, System> = {
+  taipei: {
+    id: 'taipei', name: '臺北捷運', short: '臺北', en: 'Taipei Metro', about: '人都往市中心擠。車要開多密、在哪裡折返？',
+    order: ORDER.taipei, draw: ['LG', 'Y', 'BR', 'O', 'G', 'BL', 'R'], first: 'R', tutorial: true, finale: 2,
+    done: '五條線都排好了，兩件城市事件也撐過去了。',
+    foot: '客流取自臺北捷運公開資料，路網圖為自行繪製的示意圖。', own: '非臺北捷運官方作品。', theme: taipeiMetro,
+  },
+  hankyu: {
+    id: 'hankyu', name: '阪急電鐵', short: '阪急', en: 'Hankyu Railway', about: '同一條軌道上有七種車。停哪些站，決定人會搭哪一班。',
+    order: ['KB', 'TZ', 'KT'], draw: ['KT', 'TZ', 'KB'], first: 'KB', finale: 0,
+    done: '神戸線排好了。宝塚線與京都線還在準備。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非阪急電鐵官方作品。', theme: hankyu,
+  },
+};
+export const SYSTEM_IDS = Object.keys(SYSTEMS) as SystemId[];
+export const systemFor = (id: LineId) => SYSTEMS[systemOf(id)];

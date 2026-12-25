@@ -7,6 +7,7 @@ import { taipeiMetro as theme } from './theme.ts';
 import { Clock, RateButton } from './ui/Chrome.tsx';
 import { setPlaying, useClock, usePlaying, useTime } from './ui/clock.ts';
 import { ArrowIcon, ClockIcon, Say, Stars } from './ui/icons.tsx';
+import { LineContext } from './ui/line.ts';
 import { PlatformView } from './ui/Platform.tsx';
 import { eventClock, near, RunText, SurgePanel } from './ui/Surge.tsx';
 import { fmt } from './ui/text.ts';
@@ -43,7 +44,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     return () => removeEventListener('keydown', key);
   }, [j, acts, playing]);
   const sum = j && jointOutcome(e, j.parts), used = j ? allOf(j.parts) : 0, grade = j?.phase === 'done' && sum ? (j.helped ? Math.min(1, sum.grade) : sum.grade) : 0;
-  return <div className="app joint" style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
+  return <div className="app joint" data-ink={j && !desk && LINES[j.sides[j.at].id]!.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
     <header>
       <span className="logos" aria-hidden="true">{e.lines.map((id) => <Code key={id} id={id} />)}</span>
       <span className="names"><h1>{e.name}</h1><small>城市事件</small></span>
@@ -59,8 +60,8 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
       <div className="stage" style={{ '--w': `${size.width}px` } as React.CSSProperties}>
         {!j ? <p className="wait" role="status">{halt ?? '正在計算兩條線的班表。'}</p>
           : desk ? <Desk {...{ e, j, acts }} />
-            : <><PlatformView key={`${j.at}${j.round}`} ev={view!} width={size.width} room={size.tall - (j.bound[j.at] ? 356 : 300)} />
-              <div className="panel"><Heading j={j} acts={acts} /><SurgePanel key={j.at} ev={view!} acts={acts} width={size.width} /></div></>}
+            : <LineContext value={LINES[j.sides[j.at].id]!}><PlatformView key={`${j.at}${j.round}`} ev={view!} width={size.width} room={size.tall - (j.bound[j.at] ? 356 : 300)} />
+              <div className="panel"><Heading j={j} acts={acts} /><SurgePanel key={j.at} ev={view!} acts={acts} width={size.width} /></div></LineContext>}
       </div>
     </main>
     {j && <Status {...{ e, j, acts, refs, grade, got, reward, onLeave }} />}
@@ -74,7 +75,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
 
 /** 分車頁：兩邊的人潮畫在同一條時間軸上，比較哪一邊急，再分預備車 */
 function Desk({ e, j, acts }: { e: JointEvent; j: Joint; acts: JointActs }) {
-  const { parts, sides, pool } = j, { limit } = parts[0].base.event, top = Math.max(...sides.map((s) => flow(s.base).max)), cap = Math.min(2 * limit, Math.max(1.3 * limit, ...sides.map((s) => peakOf(s.base, s.alone)))), end = parts[0].base.event.end, spare = sides[0].saved + sides[1].saved;
+  const { parts, sides, pool } = j, { limit } = parts[0].base.event, top = Math.max(...sides.map((s) => flow(s.base).max)), cap = Math.min(2 * limit, Math.max(1.3 * limit, ...sides.map((s) => peakOf(s.base, s.alone)))), end = parts[0].base.event.end, spare = sides[0].saved + sides[1].saved, shut = parts[0].base.event.shut;
   // 上一次演到哪裡：任何一邊失敗就結束
   const last = j.ghost[0] ? Math.min(end, ...j.ghost.map((g) => g?.fail?.t ?? end)) : 0;
   const by = (k: 0 | 1, n: 1 | -1) => acts.split((k ? -n : n) as 1 | -1);
@@ -87,6 +88,7 @@ function Desk({ e, j, acts }: { e: JointEvent; j: Joint; acts: JointActs }) {
       <div className="cars" aria-hidden="true">{Array.from({ length: pool }, (_, k) => <i key={k} style={{ background: LINES[sides[k < parts[0].base.reserve ? 0 : 1].id]!.color }} />)}</div>
     </div>
     <p className="why">兩條線平常省下 {sides[0].saved}＋{sides[1].saved}＝{spare} 組。其他車站今晚也很忙，每 {e.per} 組只能抽 1 組，所以有 <b>{pool} 組</b>可以分。{pool < e.good && '平常的夜間班次少開一點，就能多抽幾組。'}</p>
+    {shut && <p className="why"><b>{shut.name}關閉。</b>{shut.moves}。</p>}
     <div className="legend"><span><i className="wave" />湧入的人潮</span><span><i className="trace" />不派車時，最擠的月台</span>{last > 0 && <span><i className="trace old" />上一次</span>}<span><i className="cap" />月台上限 {fmt(parts[0].base.event.limit)} 人</span></div>
     {SIDES.map((k) => <Forecast key={k} side={sides[k]} part={parts[k]} ghost={j.ghost[k]} last={last} top={top} cap={cap} onOpen={() => acts.look(k)} />)}
     <div className="scale" aria-hidden="true"><div>{Array.from({ length: Math.floor(end / 600) + 1 }, (_, m) => <em key={m} style={{ left: `${((m * 600) / end) * 100}%` }}>{eventClock(parts[0].base.event, m * 600)}</em>)}</div></div>

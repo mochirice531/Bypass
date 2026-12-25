@@ -8,18 +8,21 @@ import { seats } from '../core/params.ts';
 import { Feed } from './Surge.tsx';
 import type { Surge } from './useSurge.ts';
 import { current, jumps, subscribe } from './clock.ts';
+import { useLine, useTheme } from './line.ts';
 
 /**
  * 疏運進行中的月台，由上往下看。上方軌道往站號小的方向，下方往站號大的方向，和軌道圖一致。
  * 人數與列車都取自疏運的計算結果；這裡只決定每個人站在哪裡、怎麼走。
  */
 const PER = 15; // 【一個人形代表幾人】
-const DOORS = 4; // 【每節車廂的門】
+const TRAIN = { cars: 6, doors: 4 }; // 【一列幾節、每節一側幾個門】路線可以自己設定
 const WALK = 3.2; // 【步行速度】每遊戲秒幾像素
 const RUN = 0.03; // 【離目標越遠走越快】每遊戲秒補上多少比例
 const NEAR = 0.7; // 【接近上限】月台人數達上限的幾成時提醒
-const FONT = '"Noto Sans TC Variable","Noto Sans TC",sans-serif';
-const DIRS: Dir[] = [-1, 1];
+const FONT = '"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif';
+/** 上下兩側軌道各往哪個方向；靠左行駛的系統相反 */
+const RIGHT: Dir[] = [-1, 1], LEFT: Dir[] = [1, -1];
+const useDirs = () => (useTheme().keep === 'left' ? LEFT : RIGHT);
 
 interface Body { x: number; y: number; a: number; /** 站位的小偏移 */ jx: number; jy: number }
 /** 正在上車或離開的人，走到目標就消失 */
@@ -34,22 +37,22 @@ const fmt = (v: number) => v.toLocaleString('en-US');
 
 export function PlatformView({ ev, width, room }: { ev: Surge; width: number; room: number }) {
   const { base } = ev, { event: e, line } = base, all = useMemo(() => places(e).sort((a, b) => a - b), [e]);
-  const [at, setAt] = useState(e.place);
-  const lists = useMemo(() => { const trips = scene()?.trips ?? []; return DIRS.map((d) => visits(base, trips, at, d)); }, [base, ev.out, at]);
+  const [at, setAt] = useState(e.place), DIRS = useDirs(), [top, low] = DIRS;
+  const lists = useMemo(() => { const trips = scene()?.trips ?? []; return DIRS.map((d) => visits(base, trips, at, d)); }, [base, ev.out, at, DIRS]);
   const H = Math.round(Math.max(150, Math.min(430, room - 64, Math.max(200, width * 0.18))));
   /** 這個方向的終點；有支線時不只一個 */
-  const ends = (d: Dir) => (d > 0 ? leavesOf(line).filter((i) => i === at || linked(line, at, i)) : [0]), way = (d: Dir) => ends(d).map((i) => line.stations[i].name).join('・');
+  const ends = (d: Dir) => (d > 0 ? leavesOf(line).filter((i) => i === at || linked(line, at, i)) : [e.cut?.i ?? 0]), way = (d: Dir) => ends(d).map((i) => line.stations[i].name).join('・');
   return <div className="platform">
     <div className="edge">
       <span className="mini stops" role="group" aria-label="看哪一站的月台">{all.map((i) => <button key={i} aria-pressed={i === at} onClick={() => setAt(i)}>{line.stations[i].name}<Count i={i} limit={e.limit} /></button>)}</span>
       <span className="mute cap">上限 {fmt(e.limit)} 人</span>
-      <Bound dir={-1} name={way(-1)} here={ends(-1).includes(at)} list={lists[0]} />
+      <Bound dir={top} name={way(top)} here={ends(top).includes(at)} list={lists[0]} />
     </div>
     <Floor {...{ ev, at, lists, H }} W={width} />
     <div className="edge">
       <span className="mute cap">一個人形約 {PER} 人，<b>黑色是上不了前一班車的人</b>。</span>
       <Feed ev={ev} />
-      <Bound dir={1} name={way(1)} here={ends(1).includes(at)} list={lists[1]} />
+      <Bound dir={low} name={way(low)} here={ends(low).includes(at)} list={lists[1]} />
     </div>
   </div>;
 }
@@ -72,17 +75,17 @@ function Bound({ dir, name, here, list }: { dir: Dir; name: string; here: boolea
 }
 
 function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][]; W: number; H: number }) {
-  const ref = useRef<HTMLCanvasElement>(null), { base } = ev, { event: e, plan } = base;
+  const ref = useRef<HTMLCanvasElement>(null), DIRS = useDirs(), { cars: CARS, doors: DOOR } = useLine().train ?? TRAIN, { base } = ev, { event: e, plan } = base;
   const latest = useRef(lists); latest.current = lists;
   const sides = useRef<Side[]>([]);
   useEffect(() => {
     const c = ref.current!, g = c.getContext('2d')!, r = devicePixelRatio || 1;
     c.width = Math.round(W * r); c.height = Math.round(H * r);
     // ---- 版面：中間是島式月台，靠月台的軌道停車，外側軌道讓別的車通過 ----
-    const cars = plan.hardware.long ? 8 : 6, outer = hasOuter(base, at), far = plan.hardware.platform.includes(at), rim = far ? 9 : 0;
+    const cars = plan.hardware.long ? 8 : CARS, outer = hasOuter(base, at), far = plan.hardware.platform.includes(at), rim = far ? 9 : 0;
     const band = Math.max(20, Math.min(42, H * (outer ? 0.135 : 0.17))), tracks = band * (outer ? 2 : 1), top = rim + tracks + 5, bottom = H - rim - tracks - 5, deep = bottom - top;
     const long = Math.min(W * 0.7, 1150), car = long / cars, gap = Math.max(1.5, car * 0.03), x0 = (W - long) / 2, wide = band - 8, span = W / 2 + long / 2 + 90, apart = Math.min(span - 10, long + 150);
-    const doors = Array.from({ length: cars * DOORS }, (_, k) => x0 + Math.floor(k / DOORS) * car + ((k % DOORS) + 0.5) * (car / DOORS)), pitch = car / DOORS;
+    const doors = Array.from({ length: cars * DOOR }, (_, k) => x0 + Math.floor(k / DOOR) * car + ((k % DOOR) + 0.5) * (car / DOOR)), pitch = car / DOOR;
     const abreast = pitch >= 34 ? 3 : 2, cell = Math.min(16, pitch / (abreast + 0.35)), R = cell * 0.41, slim = Math.max(6, W * 0.012);
     const floor0 = Math.max(slim, x0 - W * 0.115), floor1 = W - floor0, stairs = [floor0 + (x0 - floor0) * 0.42, floor1 - (x0 - floor0) * 0.42], stairW = Math.min(64, (x0 - floor0) * 0.62), stairH = Math.min(deep * 0.44, 52);
     const railY = (k: number, out: boolean) => (k ? H - rim - (out ? band / 2 : tracks - band / 2) : rim + (out ? band / 2 : tracks - band / 2));
@@ -165,10 +168,10 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
       // ---- 列車 ----
       const open = [false, false];
       for (const k of [0, 1]) for (const { v: x, at: p } of here[k]) {
-        const m = k ? 1 : -1, y = railY(k, x.outer), left = x0 + p * m, on = aboard(x, t), full = Math.min(1, on / fullOf(base)), color = x.service.color, still = x.stops && t >= x.arr && t <= x.dep;
+        const m = DIRS[k], fore = m > 0, /** 月台在軌道的哪一側 */ below = k ? 1 : -1, y = railY(k, x.outer), left = x0 + p * m, on = aboard(x, t), full = Math.min(1, on / fullOf(base)), color = x.service.color, still = x.stops && t >= x.arr && t <= x.dep;
         if (still && !x.outer) open[k] = true;
         for (let n = 0; n < cars; n++) {
-          const cx = left + n * car + gap / 2, cw = car - gap, head = k ? n === cars - 1 : n === 0, rr = Math.min(9, wide * 0.35);
+          const cx = left + n * car + gap / 2, cw = car - gap, head = fore ? n === cars - 1 : n === 0, rr = Math.min(9, wide * 0.35);
           if (cx > W || cx + cw < 0) continue;
           const [a, b] = [n === 0 ? rr : 2, n === cars - 1 ? rr : 2];
           g.beginPath(); g.roundRect(cx, y - wide / 2, cw, wide, [a, b, b, a]); g.fillStyle = '#fff'; g.fill();
@@ -178,13 +181,13 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
           for (let j = 0; j < count; j++) { const z = spots[n][j], u = cx + 5 + ((z % cols) + 0.5) * ((cw - 10) / cols) + (hash(j + n * 50) - 0.5) * 1.6, w2 = y + ((Math.floor(z / cols) + 0.5) / lines - 0.5) * (wide - 8) + (hash(j + n * 50 + 9) - 0.5) * 1.2; g.moveTo(u + 1.9, w2); g.arc(u, w2, 1.9, 0, 7); }
           g.fill();
           g.beginPath(); g.roundRect(cx, y - wide / 2, cw, wide, [a, b, b, a]); g.lineWidth = 3; g.strokeStyle = color; g.stroke();
-          if (head) { g.fillStyle = color; g.fillRect(k ? cx + cw - 7 : cx + 2, y - wide / 2 + 3, 5, wide - 6); }
-          if (still && (!x.outer || far)) for (let d = 0; d < DOORS; d++) { const u = left + n * car + (d + 0.5) * pitch, dw = Math.min(12, pitch * 0.42); g.fillStyle = '#fff'; g.fillRect(u - dw / 2, y - (x.outer ? -m : m) * (wide / 2) - 2.5, dw, 5); }
+          if (head) { g.fillStyle = color; g.fillRect(fore ? cx + cw - 7 : cx + 2, y - wide / 2 + 3, 5, wide - 6); }
+          if (still && (!x.outer || far)) for (let d = 0; d < DOOR; d++) { const u = left + n * car + (d + 0.5) * pitch, dw = Math.min(12, pitch * 0.42); g.fillStyle = '#fff'; g.fillRect(u - dw / 2, y - (x.outer ? -below : below) * (wide / 2) - 2.5, dw, 5); }
         }
         // 車尾寫系統與擁擠程度，車頭標第幾組
-        const back = k ? left - 8 : left + long + 8;
-        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = k ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / seats(plan.hardware)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
-        if (x.tag) { const u = k ? left + long + 14 : left - 14; g.beginPath(); g.arc(u, y, 10, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.font = `700 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(x.tag), u, y + 1); }
+        const back = fore ? left - 8 : left + long + 8;
+        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = fore ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / seats(plan.hardware)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
+        if (x.tag) { const u = fore ? left + long + 14 : left - 14; g.beginPath(); g.arc(u, y, 10, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.font = `700 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(x.tag), u, y + 1); }
       }
 
       // ---- 月台門與人 ----
@@ -207,6 +210,6 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
     };
     draw();
     return subscribe(draw);
-  }, [W, H, at, base, e, plan, ev.round]);
+  }, [W, H, at, base, e, plan, ev.round, DIRS]);
   return <canvas ref={ref} style={{ width: W, height: H }} role="img" aria-label={`${base.line.stations[at].name}月台，由上往下看`} />;
 }

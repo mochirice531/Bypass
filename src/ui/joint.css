@@ -28,7 +28,7 @@
 .heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;font-variant-numeric:tabular-nums}
 .heading>b{font-size:var(--t-lead)}
 .heading button,.heading span{display:flex;align-items:baseline;gap:8px;min-height:40px;padding:0 14px;line-height:40px;background:var(--soft);font-weight:700;white-space:nowrap}
-.heading button[aria-pressed=true]{background:var(--board);color:#111}
+.heading button[aria-pressed=true]{background:var(--pick);color:var(--on-pick)}
 .heading small{font-size:12px;font-weight:500;color:var(--mute)}
 .heading button[aria-pressed=true] small{color:inherit}
 

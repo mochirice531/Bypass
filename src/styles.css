@@ -1,7 +1,7 @@
 :root{--ink:#111;--paper:#fff;--mute:#5C5C5C;--rule:#DADADA;--fill:#ECE9E3;--soft:#F6F4F0;--in:#427C13;--out:#D00028;--transfer:#3BA3DC;--r:2px;
   /* 文字只有五種角色：大數字、標題、重點、內文、說明 */
   --t-num:26px;--t-title:17px;--t-lead:15px;--t-body:13px;--t-note:12px;
-  font-family:"Noto Sans TC Variable","Noto Sans TC",sans-serif;font-size:var(--t-body);line-height:1.5;color:var(--ink);background:var(--paper);accent-color:var(--ink)}
+  font-family:"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif;font-size:var(--t-body);line-height:1.5;color:var(--ink);background:var(--paper);accent-color:var(--ink)}
 ::selection{background:var(--board,#F9D616);color:#111}
 *{box-sizing:border-box;margin:0}
 button,select,input,output{font:inherit;color:inherit}
@@ -21,7 +21,7 @@ h1{font-size:19px;font-weight:700;line-height:1.25}
 .sign::before{left:15%}.sign::after{right:15%}
 .sign button{display:flex;align-items:center;gap:8px;height:48px;padding:0 13px 0 11px;border-radius:1px;color:#fff;text-align:left;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap}
 .sign small{display:block;font-size:12px;font-weight:400}
-.sign button[aria-pressed=true]{background:var(--board);color:#111}
+.sign button[aria-pressed=true]{background:var(--pick);color:var(--on-pick)}
 .arrow{width:16px;height:25px;margin-left:5px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:square;transition:transform .3s ease-out}
 .sign [aria-pressed=true] .arrow{transform:rotate(180deg)}
 .sign :focus-visible{outline-color:#8CC2FF;outline-offset:-4px}
@@ -89,6 +89,8 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .stars{display:inline-flex;gap:1px;vertical-align:-2px}
 .stars svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linejoin:round;opacity:.5}
 .goals .stars svg:not(.on){display:none}.goals.tier>span::before{display:none}.goals .stars svg.on{stroke:none}
+/* 黃色與橘色的頁尾上，黃星星看不見，改用文字的顏色 */
+[data-ink=dark] .goals .stars svg.on{fill:var(--on-line)}
 .stars svg.on{fill:var(--board);stroke:#111;opacity:1}
 .coin{width:17px;height:17px;flex:none;fill:none;stroke:#111;stroke-width:1.5;stroke-linecap:round;vertical-align:-3.5px}
 .coin circle{fill:var(--board)}
@@ -260,7 +262,7 @@ dd button::after{content:"";position:absolute;inset:-7px -9px}
 .mark text{font-size:12px;font-weight:700}
 .mark circle{fill:var(--board);transition:r .12s ease-out}
 .event-icon{fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.event-icon .solid{fill:#111;stroke:none}
-.mark.alarm circle{fill:var(--out)}.mark.alarm .event-icon{stroke:#fff}
+
 .mark.done rect{fill:var(--fill)}
 .star{fill:#fff}.star.on{fill:#111}
 .mark.site rect{fill:#111}
@@ -381,6 +383,7 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .led div{display:flex;align-items:center;gap:8px;min-height:24px}.led i{flex:none;width:9px;height:9px;border-radius:50%}.led span{flex:1}.pop .led small{display:inline;margin-left:8px;font-size:12px;color:#FFFC}.led b{font-size:var(--t-lead);color:#FFC46B}
 .plate-links{display:flex;flex-wrap:wrap;gap:4px 14px;padding:0 0 6px}.plate-links span{display:flex;align-items:center;gap:6px}
 .chip{display:grid;place-items:center;min-width:24px;height:18px;padding:0 4px;border-radius:2px;font-size:12px;font-style:normal;font-weight:700;line-height:1}
+.chip.ring{box-sizing:border-box;width:26px;height:26px;min-width:0;padding:0;border:3px solid currentColor;border-radius:50%;background:#fff;font-size:10.5px;font-weight:800}
 .xfer{padding:0 6px;background:var(--transfer);color:#111}
 .plate .fact{margin-top:6px;padding-top:8px;border-top:1px solid var(--rule)}.pop .fact small{display:block;margin:0}
 .join rect{fill:#fff;stroke:#111;stroke-width:2}

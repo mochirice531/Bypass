@@ -51,6 +51,8 @@ export interface Service {
   id: string;
   name: string;
   color: string;
+  /** 顏色相同的車種用花紋分辨：中央白線、白點 */
+  pattern?: 'stripe' | 'dot';
   from: number; // 站索引，from < to；有支線時 from 要在 to 的上游
   to: number;
   skip: number[];

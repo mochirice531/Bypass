@@ -1,4 +1,4 @@
-import type { Dir } from '../core/types.ts';
+import type { Dir, Service } from '../core/types.ts';
 
 /**
  * 疏運事件。人數與門檻都是假設值，調整後要重跑 npm test，
@@ -31,6 +31,10 @@ export interface SurgeEvent {
   /** 緊急事件：往 dir 的車在這段時間不能從 i 站開出。發生後才能派車，最多派 orders 組 */
   block?: { i: number; dir: Dir; from: number; to: number };
   orders?: number; // 【指令次數】
+  /** 緊急事件：編號小於 i 的車站整晚沒有車，改開這份固定的班表。預備車仍是玩家平常省下的組數 */
+  cut?: { i: number; services: Service[]; /** 為什麼不能通車，寫在注意事項 */ why: string };
+  /** 因為管制而關閉的車站，可能在別條線上。waves 已經是改走之後的人潮；own 是這條線自己的站關閉時，列車過站不停、平常旅客改去的鄰站 */
+  shut?: { name: string; /** 人改去哪裡，一句話 */ moves: string; own?: { i: number; near: [number, number][] } };
   best: number; // 出動幾組以內是 3 顆星
   good: number; // 出動幾組以內是 2 顆星
   /**
@@ -39,3 +43,5 @@ export interface SurgeEvent {
    */
   shift?: { from: number; to: number; over: number };
 }
+/** 突然發生的事：照當時的班表行駛，不能另排臨時班表 */
+export const sudden = (e: SurgeEvent) => !!(e.block || e.cut);

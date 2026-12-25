@@ -43,7 +43,10 @@ function NowLayer({ W, H, y0, y1, trains, x, y, color }: { W: number; H: number;
 
 /** 線的樣子：快車粗、區間車虛線，只看深淺也分得出來 */
 const dash = (s: Service) => (s.id.startsWith('short') ? '9 3.5' : undefined);
-export const LineKey = ({ plan, joins }: { plan: Plan; /** 有沒有能緩急接續的站 */ joins?: boolean }) => <span className="linekey">{plan.services.map((s) => <span key={s.id}><svg viewBox="0 0 34 8" aria-hidden="true"><path d="M0 4h34" stroke={s.color} strokeWidth={s.skip.length ? 3.2 : 1.8} strokeDasharray={dash(s)} /></svg>{s.name}</span>)}{joins && <span className="join"><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="6" y="1" width="22" height="10" rx="5" /></svg>緩急接續</span>}</span>;
+/** 同色的快車靠花紋分辨：直條紋是中間留白的雙線，白點是一串白點。疊在同一條線上 */
+const thick = (s: Service) => (s.pattern ? 4.6 : s.skip.length ? 3.2 : 1.8);
+const marks = (s: Service) => (s.pattern === 'stripe' ? { stroke: '#fff', strokeWidth: 1.8 } : s.pattern === 'dot' ? { stroke: '#fff', strokeWidth: 2.6, strokeDasharray: '0.1 7', strokeLinecap: 'round' as const } : null);
+export const LineKey = ({ plan, joins }: { plan: Plan; /** 有沒有能緩急接續的站 */ joins?: boolean }) => <span className="linekey">{plan.services.map((s) => <span key={s.id}><svg viewBox="0 0 34 8" aria-hidden="true"><path d="M0 4h34" stroke={s.color} strokeWidth={thick(s)} strokeDasharray={dash(s)} />{marks(s) && <path d="M3 4h31" {...marks(s)} />}</svg>{s.name}</span>)}{joins && <span className="join"><svg viewBox="0 0 34 12" aria-hidden="true"><rect x="6" y="1" width="22" height="10" rx="5" /></svg>緩急接續</span>}</span>;
 
 /** 緩急接續：多月台，或兩側都增建軌道的站，兩班車同時開門的時段 */
 export const joinsOf = (line: Line, { hardware: { platform, quad } }: Plan, trains: Train[]) =>
@@ -82,16 +85,16 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props)
       <g clipPath="url(#plot)" fill="none" strokeLinejoin="round">
         {trains.map((t, k) => {
           const s = plan.services[t.service], shift = Math.floor(t.run[0].dep / HOUR), last = Math.floor(t.run.at(-1)!.arr / HOUR);
-          return Array.from({ length: last - shift + 1 }, (_, c) => (
-            <path key={`${k}-${c}`} stroke={s.color} strokeWidth={s.skip.length ? 3.2 : 1.8} strokeDasharray={dash(s)}
-              d={t.run.map((r, q) => {
+          return Array.from({ length: last - shift + 1 }, (_, c) => {
+            const d = t.run.map((r, q) => {
                 const x = (v: number) => X(v - (shift + c) * HOUR).toFixed(1), y = Y(kmAt(r.i)).toFixed(1), here = `${x(r.arr)} ${y}L${x(r.dep)} ${y}`, near = t.run[q - 1];
                 const cut = near && starts.length > 0 && piece(near.i - 1) !== piece(r.i - 1); // 進出支線：線從重複標的分岔站接續
                 if (!cut) return `${q ? 'L' : 'M'}${here}`;
                 const yf = Y(base[Math.max(piece(near.i - 1), piece(r.i - 1))]).toFixed(1), out = near.i > r.i;
                 return out ? `L${x(r.arr)} ${yf}M${here}` : `M${x(near.dep)} ${yf}L${here}`;
-              }).join('')} />
-          ));
+              }).join(''), mark = marks(s);
+            return <g key={`${k}-${c}`}><path stroke={s.color} strokeWidth={thick(s)} strokeDasharray={dash(s)} d={d} />{mark && <path {...mark} d={d} />}</g>;
+          });
         })}
       </g>
       {joins.map((m, k) => {

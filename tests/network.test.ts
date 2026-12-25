@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JOINTS, NETWORK, SIZE, jointAt, labelAt, parentOf, pointAt, sectionPath, tagsOf, TAG, type LineId } from '../src/data/network.ts';
+import { JOINTS, NETWORK, SIZE as SIZES, jointAt, labelAt, nameOver, parentOf, pointAt, sectionPath, systemOf, tagsOf, SHORT, TAG, type LineId, type SystemId } from '../src/data/network.ts';
 
 // 站名與客流資料相同；「大橋頭站」與分辨兩座板橋的前綴不算
 const NAMES: Record<LineId, string> = {
@@ -10,29 +10,33 @@ const NAMES: Record<LineId, string> = {
   BR: '動物園 木柵 萬芳社區 萬芳醫院 辛亥 麟光 六張犁 科技大樓 大安 忠孝復興 南京復興 中山國中 松山機場 大直 劍南路 西湖 港墘 文德 內湖 大湖公園 葫洲 東湖 南港軟體園區 南港展覽館',
   Y: '大坪林 十四張 秀朗橋 景平 景安 中和 橋和 中原 板新 板橋 新埔民生 頭前庄 幸福 新北產業園區',
   LG: '中正紀念堂 植物園 廈安 加蚋 永和永平國小 中和 連城錦和 中和高中 莒光',
+  KB: '大阪梅田 中津 十三 神崎川 園田 塚口 武庫之荘 西宮北口 夙川 芦屋川 岡本 御影 六甲 王子公園 春日野道 神戸三宮',
+  TZ: '大阪梅田 中津 十三 三国 庄内 服部天神 曽根 岡町 豊中 蛍池 石橋阪大前 池田 川西能勢口 雲雀丘花屋敷 山本 中山観音 売布神社 清荒神 宝塚',
+  KT: '大阪梅田 十三 南方 崇禅寺 淡路 上新庄 相川 正雀 摂津市 南茨木 茨木市 総持寺 富田 高槻市 上牧 水無瀬 大山崎 西山天王山 長岡天神 西向日 東向日 洛西口 桂 西京極 西院 大宮 烏丸 京都河原町',
 };
-const COUNT: Record<LineId, number> = { R: 29, BL: 23, G: 20, O: 26, BR: 24, Y: 14, LG: 9 };
-const ids = Object.keys(NETWORK) as LineId[];
+const COUNT: Record<LineId, number> = { R: 29, BL: 23, G: 20, O: 26, BR: 24, Y: 14, LG: 9, KB: 16, TZ: 19, KT: 28 };
 type P = [number, number];
+for (const sys of ['taipei', 'hankyu'] as SystemId[]) {
+const ids = (Object.keys(NETWORK) as LineId[]).filter((id) => systemOf(id) === sys), SIZE = SIZES[sys], /** 並排的路線之間 */ APART = sys === 'hankyu' ? 14 : 16;
 const pieces = ids.flatMap((id) => NETWORK[id].stations.slice(1).flatMap((_, k) => { const p = sectionPath(NETWORK[id], k); return p.slice(1).map((b, i) => ({ id, k, a: p[i], b })); }));
 /** 點到線段的距離 */
 const away = ([x, y]: P, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(a[0] + t * u - x, a[1] + t * v - y); };
 const turn = (a: P, b: P, c: P) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
-describe('路網圖', () => {
+describe(`路網圖 ${sys}`, () => {
   it('站數、站名與分岔', () => {
     for (const id of ids) { expect(NETWORK[id].names).toEqual(NAMES[id].split(' ')); expect(NETWORK[id].stations).toHaveLength(COUNT[id]); expect(NETWORK[id].id).toBe(id); }
-    expect(ids.map((id) => [id, NETWORK[id].parent]).filter(([, p]) => p)).toEqual([['R', { 28: 21 }], ['G', { 19: 16 }], ['O', { 21: 11 }]]);
-    expect(parentOf(NETWORK.O, 21)).toBe(11); expect(parentOf(NETWORK.O, 22)).toBe(21);
+    expect(ids.map((id) => [id, NETWORK[id].parent]).filter(([, p]) => p)).toEqual(sys === 'taipei' ? [['R', { 28: 21 }], ['G', { 19: 16 }], ['O', { 21: 11 }]] : []);
+    if (sys === 'taipei') { expect(parentOf(NETWORK.O, 21)).toBe(11); expect(parentOf(NETWORK.O, 22)).toBe(21); }
   });
   it('線條只走水平、垂直與 45 度，沒有急轉彎', () => {
     for (const { id, k, a, b } of pieces) { const u = Math.abs(a[0] - b[0]), v = Math.abs(a[1] - b[1]); expect(u + v, `${id} ${k}`).toBeGreaterThan(0); expect(u === 0 || v === 0 || u === v, `${id} ${k} ${a} ${b}`).toBe(true); }
     for (const id of ids) NETWORK[id].stations.slice(1).forEach((_, k) => { const p = sectionPath(NETWORK[id], k), q = [...p]; if (parentOf(NETWORK[id], k + 1) > 0) { const e = sectionPath(NETWORK[id], parentOf(NETWORK[id], k + 1) - 1); q.unshift(e[e.length - 2]); }
       for (let i = 2; i < q.length; i++) { const dot = (q[i - 1][0] - q[i - 2][0]) * (q[i][0] - q[i - 1][0]) + (q[i - 1][1] - q[i - 2][1]) * (q[i][1] - q[i - 1][1]); if (k + 1 !== 28 || id !== 'R') expect(dot, `${id} ${k}`).toBeGreaterThanOrEqual(0); } });
   });
-  it('站距在 26 到 105 之間，都在畫布內', () => {
+  it('站距在 26 到 105 之間（京都線不停中津，梅田到十三較長），都在畫布內', () => {
     for (const id of ids) NETWORK[id].stations.forEach((s, i) => {
-      if (i) { const p = sectionPath(NETWORK[id], i - 1), d = p.slice(1).reduce((n, b, j) => n + Math.hypot(b[0] - p[j][0], b[1] - p[j][1]), 0); expect(d, `${id} ${i}`).toBeGreaterThanOrEqual(26); expect(d, `${id} ${i}`).toBeLessThanOrEqual(105); }
+      if (i) { const p = sectionPath(NETWORK[id], i - 1), d = p.slice(1).reduce((n, b, j) => n + Math.hypot(b[0] - p[j][0], b[1] - p[j][1]), 0); expect(d, `${id} ${i}`).toBeGreaterThanOrEqual(26); expect(d, `${id} ${i}`).toBeLessThanOrEqual(sys === 'hankyu' ? 120 : 105); }
       expect(s.x).toBeGreaterThan(30); expect(s.x).toBeLessThan(SIZE.w - 30); expect(s.y).toBeGreaterThan(30); expect(s.y).toBeLessThan(SIZE.h - 30);
     });
   });
@@ -41,8 +45,8 @@ describe('路網圖', () => {
     all.forEach((a, m) => all.slice(m + 1).forEach((b) => { const j = jointAt(a.id, a.i); if (j && j === jointAt(b.id, b.i)) return; expect(Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y), `${a.id}${a.i} ${b.id}${b.i}`).toBeGreaterThanOrEqual(26); }));
   });
   it('轉乘站', () => {
-    const at = JOINTS.map((j) => [...new Set(j.ids.map(([id, i]) => NETWORK[id].names[i]))].join('、') + ' ' + j.ids.map(([id]) => id).sort().join());
-    expect(at.sort()).toEqual(['中和 LG,Y', '中山 G,R', '中正紀念堂 G,LG,R', '古亭 G,O', '台北車站 BL,R', '南京復興 BR,G', '南港展覽館 BL,BR', '大安 BR,R', '大坪林 G,Y', '忠孝復興 BL,BR', '忠孝新生 BL,O', '新埔、新埔民生 BL,Y', '景安 O,Y', '東門 O,R', '松江南京 G,O', '板橋 BL,Y', '民權西路 O,R', '西門 BL,G', '頭前庄 O,Y'].sort());
+    const at = JOINTS.filter((j) => systemOf(j.ids[0][0]) === sys).map((j) => [...new Set(j.ids.map(([id, i]) => NETWORK[id].names[i]))].join('、') + ' ' + j.ids.map(([id]) => id).sort().join());
+    expect(at.sort()).toEqual((sys === 'hankyu' ? ['大阪梅田 KB,KT,TZ', '中津 KB,TZ', '十三 KB,KT,TZ'] : ['中和 LG,Y', '中山 G,R', '中正紀念堂 G,LG,R', '古亭 G,O', '台北車站 BL,R', '南京復興 BR,G', '南港展覽館 BL,BR', '大安 BR,R', '大坪林 G,Y', '忠孝復興 BL,BR', '忠孝新生 BL,O', '新埔、新埔民生 BL,Y', '景安 O,Y', '東門 O,R', '松江南京 G,O', '板橋 BL,Y', '民權西路 O,R', '西門 BL,G', '頭前庄 O,Y']).sort());
   });
   it('不同路線不重疊；交會處不壓到別條線的車站，也不壓到自己', () => {
     pieces.forEach((p, m) => pieces.slice(m + 1).forEach((q) => {
@@ -50,11 +54,11 @@ describe('路網圖', () => {
       if (same) { const ax = p.a[0] !== p.b[0] ? 0 : 1, s = [p.a[ax], p.b[ax]].sort((x, y) => x - y), t = [q.a[ax], q.b[ax]].sort((x, y) => x - y); expect(Math.min(s[1], t[1]) - Math.max(s[0], t[0]), `${p.id}${p.k} ${q.id}${q.k}`).toBeLessThanOrEqual(0); }
       if (p.id === q.id && turn(p.a, p.b, q.a) * turn(p.a, p.b, q.b) < 0) expect(turn(q.a, q.b, p.a) * turn(q.a, q.b, p.b), `${p.id}${p.k} ${q.k}`).toBeGreaterThanOrEqual(0);
     }));
-    for (const id of ids) NETWORK[id].stations.forEach((s, i) => { const j = jointAt(id, i); for (const p of pieces) if (p.id !== id && !j?.ids.some(([o]) => o === p.id)) expect(away([s.x, s.y], p.a, p.b), `${id}${i} ${p.id}${p.k}`).toBeGreaterThanOrEqual(16); });
+    for (const id of ids) NETWORK[id].stations.forEach((s, i) => { const j = jointAt(id, i); for (const p of pieces) if (p.id !== id && !j?.ids.some(([o]) => o === p.id)) expect(away([s.x, s.y], p.a, p.b), `${id}${i} ${p.id}${p.k}`).toBeGreaterThanOrEqual(APART); });
   });
   it('站名不重疊，也不壓到車站、路線與代號牌', () => {
     const labels = ids.flatMap((id) => NETWORK[id].names.map((name, i) => ({ id, i, name, ...labelAt(id, i).box }))).filter((a, m, l) => !l.slice(0, m).some((b) => b.name === a.name && jointAt(a.id, a.i) && jointAt(a.id, a.i) === jointAt(b.id, b.i)));
-    const tags = ids.flatMap((id) => tagsOf(id).map((t) => ({ id, i: -1 - t.i, name: '牌', x: t.x - TAG / 2, y: t.y - TAG / 2, w: TAG, h: TAG })));
+    const tags = ids.flatMap((id) => tagsOf(id).map((t) => ({ id, i: -1 - t.i, name: '牌', x: t.x - TAG / 2, y: t.y - TAG / 2 - (systemOf(id) === 'hankyu' && nameOver(id, t) ? SHORT : 0), w: TAG, h: TAG + (systemOf(id) === 'hankyu' ? SHORT : 0) })));
     const bad: string[] = [];
     labels.forEach((a, m) => {
       const n = `${a.id} ${a.name}`;
@@ -64,7 +68,7 @@ describe('路網圖', () => {
       // 沿著路線取樣，字框要離開線條
       for (const p of pieces) { const len = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]); for (let d = 0; d <= len; d += 2) { const x = p.a[0] + (p.b[0] - p.a[0]) * d / len, y = p.a[1] + (p.b[1] - p.a[1]) * d / len; if (Math.hypot(Math.max(a.x - x, 0, x - a.x - a.w), Math.max(a.y - y, 0, y - a.y - a.h)) < 5.5) { bad.push(`${n} × ${p.id}${p.k} 路線`); break; } } }
     });
-    for (const t of tags) if (t.x < 4 || t.y < 4 || t.x + TAG > SIZE.w - 4 || t.y + TAG > SIZE.h - 4) bad.push(`${t.id} 牌超出畫布`);
+    for (const t of tags) if (t.x < 4 || t.y < 4 || t.x + TAG > SIZE.w - 4 || t.y + t.h > SIZE.h - 4) bad.push(`${t.id} 牌超出畫布`);
     tags.forEach((a, m) => tags.slice(m + 1).forEach((b) => { if (Math.abs(a.x - b.x) < TAG && Math.abs(a.y - b.y) < TAG) bad.push(`${a.id} 牌 × ${b.id} 牌`); }));
     expect([...new Set(bad)]).toEqual([]);
   });
@@ -78,3 +82,4 @@ describe('路網圖', () => {
     }); }
   });
 });
+}

@@ -1,5 +1,5 @@
 /** 可以轉乘的路線：代號與代表色。沒有把握的代表色用灰色 */
-export interface Link { code: string; name: string; color: string; ink: string }
+export interface Link { code: string; name: string; color: string; ink: string; /** 圓形的路線標（阪急） */ ring?: true }
 export const L = {
   R: { code: 'R', name: '淡水信義線', color: '#E3002C', ink: '#fff' },
   BR: { code: 'BR', name: '文湖線', color: '#C48C31', ink: '#fff' },

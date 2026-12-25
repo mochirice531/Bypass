@@ -1,14 +1,25 @@
-/** 每個鐵路系統一份主題。加入新系統時新增一份，不改元件。 */
+/** 每個鐵路系統一份主題。加入新系統時新增一份，不改元件。依據寫在「系統風格製作原則.md」 */
 export interface Theme {
   id: string;
+  /** 吊掛燈箱、告示牌的顏色也放在這裡。--board 是遊戲自己的訊號黃，各系統相同 */
   vars: Record<`--${string}`, string>;
-  labelAngle: number;
-  /** 吊掛燈箱與告示牌的顏色也放在 vars */
-  stationBox: { w: number; h: number; r: number; stroke: number };
+  /** 站名怎麼排：斜排幾度，或直排 */ labels: number | 'upright';
+  /** 路線檢視的車站。end：端點站填滿路線色 */ stationBox: { w: number; h: number; r: number; stroke: number; end: boolean };
+  /** 運行系統檢視怎麼標停車：黑色長條與白點，或蓋住色帶的白色站框 */ stops: 'pill' | 'frame';
+  /** 列車靠哪一側行駛。日本靠左，軌道圖的上下兩股對調 */ keep: 'right' | 'left';
+  /** 路線檢視的兩端要不要放路線代號牌 */ endTag: boolean;
+  /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu';
 }
 export const taipeiMetro: Theme = {
-  id: 'taipei-metro',
-  vars: { '--line': '#E3002C', '--on-line': '#FFFFFF', '--sign': '#333333', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
-  labelAngle: -45,
-  stationBox: { w: 27, h: 32, r: 6, stroke: 3 },
+  id: 'taipei-metro', sign: 'taipei',
+  vars: { '--line': '#E3002C', '--on-line': '#FFFFFF', '--sign': '#333333', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 27, h: 32, r: 6, stroke: 3, end: true }, stops: 'pill', keep: 'right', endTag: true,
+};
+/** 主選單與選擇系統的頁面：不屬於任何系統，只用黑白與遊戲自己的訊號黃 */
+export const PLAIN: Theme['vars'] = { '--line': '#111111', '--on-line': '#FFFFFF', '--sign': '#222222', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' };
+/** 深色的導引牌、栗紅色的車身。線色與栗紅色沒有官方數值，是近似值 */
+export const hankyu: Theme = {
+  id: 'hankyu', sign: 'hankyu',
+  vars: { '--line': '#0068B7', '--on-line': '#FFFFFF', '--sign': '#20232F', '--pick': '#6A2233', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: 'upright', stationBox: { w: 34, h: 34, r: 17, stroke: 3.5, end: false }, stops: 'frame', keep: 'left', endTag: false,
 };

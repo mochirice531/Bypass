@@ -22,7 +22,7 @@ const EXTRAS: Partial<Record<LineId, Way[]>> = {
 };
 const say = (w: Way) => JSON.stringify(w);
 
-for (const id of ORDER) {
+for (const id of Object.values(ORDER).flat()) {
   const def = LINES[id], ways = WAYS[id];
   if (!def) continue;
   describe(def.line.name, () => {

@@ -6,19 +6,22 @@ import { BOARD, fit, park, people, places, prepare, remaining, simulate, suggest
 import type { Plan } from '../src/core/types.ts';
 import type { LineDef } from '../src/data/line.ts';
 import type { SurgeEvent } from '../src/data/events.ts';
+import { evaluatePeriod } from '../src/core/day.ts';
+import { prepareCut } from '../src/core/cut.ts';
 import { LINES, ORDER } from '../src/data/lines/index.ts';
 import { runText } from '../src/ui/runText.ts';
 import { make, WAYS } from './ways.ts';
 
 /** 事件發生在哪個時段，就用那個時段的班表 */
 const surge = (def: LineDef, e: SurgeEvent, p: Plan): SurgeBase => {
+  if (e.cut) { const { base, halt } = prepareCut(def, e, p, evaluatePeriod(def, p, eventPeriod(e), evaluatePeriod(def, p, 'am'))); expect(halt).toBeNull(); return base!; }
   const t = eventPeriod(e), plan = eventPlan(p, e), line = def.lineOf(t), r = evaluate(line, def.levelOf(t), plan, line.params ?? PARAMS);
   const b = prepare(def.lineAt(e.hour), e, plan, r, def.level.fleet);
   return { ...b, event: timed(b) };
 };
 
 // 淡水信義線的事件另外有更仔細的測試（surge.*.test.ts）
-for (const id of ORDER.filter((x) => x !== 'R')) for (const event of LINES[id]?.surges ?? []) {
+for (const id of Object.values(ORDER).flat().filter((x) => x !== 'R')) for (const event of LINES[id]?.surges ?? []) {
   const def = LINES[id]!, ways = WAYS[id]!;
   describe(`${def.line.name}：${event.name}`, () => {
     /** 開局、第 2 級的每一種、最後一級的班表 */

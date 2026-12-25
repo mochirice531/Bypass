@@ -6,7 +6,7 @@ import { paramsOf } from '../core/params.ts';
 import { COST, FUND, money, price, type Price, type Work } from '../core/trust.ts';
 import type { Tool } from '../core/unlock.ts';
 import { Coin } from './icons.tsx';
-import { useLine } from './line.ts';
+import { useLine, useTheme } from './line.ts';
 import { Pic, type Picture } from './Pictures.tsx';
 
 const TURN = { free: '不擋正線', siding: '袋狀軌', loop: '多月台' };
@@ -32,8 +32,12 @@ const Item = ({ pic, name, on, why, children, action }: { pic: Picture; name: st
   <div className={`work ${on ? 'on' : ''}`}><Pic kind={pic} /><b>{name}{on && <em>已完成</em>}</b>{action}<div>{why && <Why p={why} />}<small>{children}</small></div></div>
 );
 
+/** 靠左行駛時，同一種橫渡線畫出來上下相反 */
+const flip = (o: Points): Points => (o === '/' ? '\\' : o === '\\' ? '/' : o);
+const nameOf = (o: Points, left: boolean) => OPTIONS.find((v) => v.id === (left ? flip(o) : o))!;
+
 export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { line: Line; plan: Plan; i: number; tools: Set<Tool>; /** 還能用的額度 */ left: number; onSet: (v: Points | null) => void; onQuad: () => void }) {
-  const { QUICK, SLOW } = minutes(line), hw = plan.hardware, start = useLine().level.start.hardware, now = hw.points[i] ?? null, n = (k: number) => line.stations[k].name, up = parentOf(line, i + 1);
+  const lefty = useTheme().keep === 'left', { QUICK, SLOW } = minutes(line), hw = plan.hardware, start = useLine().level.start.hardware, now = hw.points[i] ?? null, n = (k: number) => line.stations[k].name, up = parentOf(line, i + 1);
   const high = n(farEnd(line, i + 1, 1)), low = n(0);
   const kind = (o: Points | null): Work | null => (o === null ? null : o === 'siding' ? 'siding' : 'crossover'), cost = (o: Points | null) => { const k = kind(o); return !k || kind(start.points[i] ?? null) === k ? 0 : price(line, k, i).total; };
   const lack = (o: Points | null) => cost(o) - cost(now) - left;
@@ -54,13 +58,13 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
     <Why p={tools.has('gear') ? price(line, 'siding', i) : quad} />
     {tools.has('gear') && <>
       <div className="gear" role="group" aria-label="區間設備">
-        {OPTIONS.filter((o) => o.id === 'siding' || o.id === now || tools.has('platform')).map((o) => { const on = o.id === now, no = !on && lack(o.id) > 0, c = cost(o.id); return (
-          <button key={o.name} aria-label={`${o.name}${c ? `，${money(c)}` : '，不佔額度'}`} title={no ? `${o.name}：還差 ${money(lack(o.id))}` : o.name} aria-pressed={on} disabled={no} onClick={() => onSet(o.id)}>
-            <Pic kind={o.id} /><b>{o.tag}</b><small>{on ? '使用中' : c ? money(c) : '不佔額度'}</small>
+        {OPTIONS.filter((o) => o.id === 'siding' || o.id === now || tools.has('platform')).map((o) => { const on = o.id === now, no = !on && lack(o.id) > 0, c = cost(o.id), look = nameOf(o.id, lefty); return (
+          <button key={o.name} aria-label={`${look.name}${c ? `，${money(c)}` : '，不佔額度'}`} title={no ? `${look.name}：還差 ${money(lack(o.id))}` : look.name} aria-pressed={on} disabled={no} onClick={() => onSet(o.id)}>
+            <Pic kind={look.id} /><b>{look.tag}</b><small>{on ? '使用中' : c ? money(c) : '不佔額度'}</small>
           </button>); })}
       </div>
       {now ? <>
-        <b>{OPTIONS.find((o) => o.id === now)!.name}</b>
+        <b>{nameOf(now, lefty).name}</b>
         <ul className="turns">{does.map((t) => <li key={t.text}><span>{t.text}</span><b className={t.ok ? '' : 'mute'}>{t.ok ? `可掉頭・${t.note}` : t.note}</b></li>)}</ul>
         <div className="row"><small>{NOTE[now]}</small><button className="txt quiet" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
       </> : <small>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</small>}

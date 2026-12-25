@@ -4,7 +4,7 @@ import type { SurgeEvent } from '../data/events.ts';
 import { evaluate, reload } from './evaluate.ts';
 import { paramsOf } from './params.ts';
 import { perHour } from './timetable.ts';
-import type { Dir, Plan, Result, Service } from './types.ts';
+import type { Dir, Line, Plan, Result, Service } from './types.ts';
 
 /** 某個車種在這個時段每小時幾班；沒有另外設定時是 undefined，表示沿用早尖峰 */
 export const ownRate = (p: Plan, id: PeriodId, service: string): number | undefined => (id === 'am' ? undefined : p.times?.[id]?.[service]);
@@ -59,8 +59,22 @@ export const crowdOf = (r: Pick<Result, 'up' | 'down'>) => Math.max(0, ...[r.up,
 /** 疏運用哪個時段的班表。疏運時快車預設每站都停：快慢車混跑時，慢速的預備車幾乎排不進去；緊急事件來得突然，照平常的班表 */
 export const eventPeriod = (e: SurgeEvent): PeriodId => periodAt(e.hour).id;
 export function eventPlan(p: Plan, e: SurgeEvent): Plan {
+  if (e.cut) return { hardware: p.hardware, services: e.cut.services };
   const own = planAt(p, eventPeriod(e));
+  if (e.shut?.own) { const { i } = e.shut.own; return { ...own, services: own.services.map((s) => ({ ...s, skip: s.from < i && i < s.to ? [i] : [] })) }; }
   return e.block || !own.services.some((s) => s.skip.length) ? own : { ...own, services: own.services.map((s) => (s.skip.length ? { ...s, skip: [] } : s)) };
+}
+
+/** 事件當時的路線：沒有車的那一段，起點和終點在那裡的旅客都不來搭；關閉的車站，旅客改用鄰站 */
+export function eventLine(line: Line, { cut, shut }: SurgeEvent): Line {
+  if (shut?.own) {
+    const { i, near } = shut.own, move = (l: number[]) => l.map((v, k) => (k === i ? 0 : v + l[i] * (near.find(([q]) => q === k)?.[1] ?? 0)));
+    const od = line.od!.map(move), rows = od.map((r, o) => r.map((v, q) => (o === i || o === q ? 0 : v + od[i][q] * (near.find(([k]) => k === o)?.[1] ?? 0))));
+    return { ...line, id: `${line.id}-shut${i}`, od: rows, ...(line.homes && { homes: { live: move(line.homes.live), work: move(line.homes.work) } }) };
+  }
+  if (!cut) return line;
+  const on = (i: number) => +(i >= cut.i), keep = (l: number[]) => l.map((v, i) => v * on(i));
+  return { ...line, id: `${line.id}-cut`, od: line.od!.map((r, i) => keep(r).map((v) => v * on(i))), ...(line.homes && { homes: { live: keep(line.homes.live), work: keep(line.homes.work) } }) };
 }
 
 /** 一整天要算的一格：時段的代表小時，或時段裡的其他小時 */
@@ -70,5 +84,5 @@ export const slotOf = (hour: number): Slot => { const p = periodAt(hour); return
 export function slotKey(p: Plan, slot: Slot): string {
   const id = typeof slot === 'string' ? slot : periodAt(slot).id, own = id === 'am' ? undefined : p.times?.[id];
   const rates = p.services.map((s) => `${own?.[s.id] ?? ''}`);
-  return `${slot}|${rates.some((v) => v) ? rates.join() : ''}|${JSON.stringify([p.hardware, p.services.map(({ name: _, color: __, ...s }) => s)])}`;
+  return `${slot}|${rates.some((v) => v) ? rates.join() : ''}|${JSON.stringify([p.hardware, p.services.map(({ name: _, color: __, pattern: ___, ...s }) => s)])}`;
 }

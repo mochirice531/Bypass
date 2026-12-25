@@ -98,12 +98,12 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
   }
   const { services, trains } = made, links = rotate(line, { ...plan, services }, trains, pace);
   const uses = trains.flatMap((t, k) => usesOf(line, { ...plan, services }, t, k, p, links[k].next === null ? undefined : links[k].wait));
-  const yards: Yard[] = [
+  const yards = ([
     { id: 't0', kind: 'tail', at: 0, cap: TAIL, busy: false },
     ...plan.hardware.depot.map((i): Yard => ({ id: `d${i}`, kind: 'depot', at: i, cap: event.cap?.[`d${i}`] ?? Infinity, busy: false })),
     ...leavesOf(line).map((i): Yard => ({ id: `t${i}`, kind: 'tail', at: i, cap: TAIL, busy: false })),
     ...Object.entries(plan.hardware.points).filter(([, v]) => v === 'siding').map(([k]): Yard => ({ id: `s${k}`, kind: 'siding', at: Number(k) + 0.5, cap: 1, busy: uses.some((u) => u.at === Number(k) + 0.5) })),
-  ];
+  ] as Yard[]).filter((y) => y.at >= (event.cut?.i ?? 0));
   return { event, line, plan, reserve: Math.max(0, fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses };
 }
 
@@ -140,7 +140,7 @@ export const remaining = (p: Parking, xs: Order[], yard: string) => (p[yard] ?? 
 
 /** 每站都停、開到底的系統：預備車預設照它行駛，顏色也相同 */
 export function plain(b: SurgeBase, dir: Dir) {
-  return b.services.find((s) => !s.skip.length && (dir > 0 ? isLeaf(b.line, s.to) : s.from === 0) && places(b.event).every((i) => stopsAt(s, i, b.line)))?.id;
+  return b.services.find((s) => s.skip.every((i) => i === b.event.shut?.own?.i) && (dir > 0 ? isLeaf(b.line, s.to) : s.from === 0) && places(b.event).every((i) => stopsAt(s, i, b.line)))?.id;
 }
 /** 建議的派法：散場站在前方就直接開過去，否則掉頭；從第一個散場站開始載客 */
 export function usual(b: SurgeBase, yard: string): Order {
@@ -176,7 +176,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
   const stay = plan.hardware.platform.includes(o.from) ? Math.min(o.hold ?? 0, HOLD.max) : 0;
   /** 從 a 開到終點，載客站之前都不停 */
   const serve = (a: number): Service => ({
-    ...service(a, end, every.filter((i) => ahead(line, i, o.from, o.dir) || (!!sys && i !== o.from && !stopsAt(sys, i, line))), sys ? `extra-${sys.id}` : 'extra'),
+    ...service(a, end, every.filter((i) => ahead(line, i, o.from, o.dir) || i === b.event.shut?.own?.i || (!!sys && i !== o.from && !stopsAt(sys, i, line))), sys ? `extra-${sys.id}` : 'extra'),
     ...(sys && { name: `預備車（${sys.name}）`, color: sys.color }), dwell: { ...dwell, [o.from]: b.event.dwell + stay },
   });
   /** 這段時間能不能停進袋狀軌：裡面沒有預備車，也沒有別的車要用 */
@@ -203,7 +203,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
     // 有橫渡線的多月台：開到散場站當場掉頭
     ...plan.hardware.platform.filter((i) => before(i, o.from) && ahead(line, i, y.at, o.dir) && turnAt(line, plan.hardware, i, o.dir > 0 ? 'from' : 'to', y.at)?.kind === 'loop').map((i) => ({ at: i, siding: null })),
     // 端點站。預備車只掉頭一次，所以停放處和載客站要在它的同一個方向上
-    ...(o.dir > 0 ? [0] : leavesOf(line)).filter((i) => before(i, o.from) && before(i, y.at)).map((i) => ({ at: i, siding: null })),
+    ...(o.dir > 0 ? [0] : leavesOf(line)).filter((i) => i >= (b.event.cut?.i ?? 0) && before(i, o.from) && before(i, y.at)).map((i) => ({ at: i, siding: null })),
   ].sort((q, z) => hops(line, q.at, y.at) - hops(line, z.at, y.at));
   const away = -o.dir as Dir;
   for (const q of spots) {

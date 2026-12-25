@@ -13,6 +13,18 @@ export const make = (def: LineDef, { run, hw, pm }: Way): Plan => {
 };
 /** 每一級的解法，彼此的車種比例、折返地點或設備不同 */
 export const WAYS: Partial<Record<LineId, Way[][]>> = {
+  KB: (() => {
+    /** 兩種快車加上短程普通，或加上普通。早尖峰全部開普通也不擠，只是太慢 */
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    const a = of(['express', 6], ['express-r', 6], ['short', 12]), b = of(['express-s', 8], ['express-q', 8], ['short', 8]), c = of(['express', 6], ['express-q', 6], ['short', 12]), d = of(['express', 6], ['express-q', 6], ['full', 6], ['short', 6]), slow = of(['full', 24]);
+    return [
+      [of(['express-q', 8], ['full', 4], ['short', 12])(), of(['express-s', 8], ['express-q', 4], ['short', 10])(), slow()],
+      [a(), b(), c(), d(), slow()],
+      [a(), b(), c(), d()],
+      [a(), b(), c()],
+      [a({ short: 6 }), c({ 'express-q': 4, short: 8 }), b({ 'express-s': 6, 'express-q': 4 })],
+    ];
+  })(),
   G: (() => {
     const at = (to: number, f: number, s: number, pm?: Record<string, number>): Way => ({ run: [['short', s, { to }], ['full', f]], hw: to === 11 ? {} : { points: { [to]: 'siding' } }, pm });
     return [

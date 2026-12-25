@@ -1,3 +1,4 @@
+import { nearOf, wavesOf, type Closing, type Crowd } from './closing.ts';
 import type { SurgeEvent, Wave } from './events.ts';
 import type { LineId } from './line.ts';
 
@@ -25,23 +26,31 @@ const wave = (people: number, [from, peak, to]: [number, number, number], share:
 const RULE = { hour: 0, end: 70 * M, limit: 5000, grace: 240, dwell: 75, background: 1, perDot: 100, best: 2, good: 3 };
 const R_SHARE: [number, number, number][] = [[2, 0.52, 0], [1, 0.27, 0], [3, 0.21, 1]], BL_SHARE: [number, number, number][] = [[17, 0.53, 0], [16, 0.33, 1], [18, 0.14, 0]];
 
+/** 跨年：台北101/世貿站關閉，人走到前後兩站，也有人多走幾分鐘去搭板南線 */
+const SHUT_101: Closing = { line: 'R', i: 2, name: '台北101/世貿站', to: [['R', 1, 0.4, 4], ['R', 3, 0.4, 5], ['BL', 17, 0.2, 9]] };
+const NEW_YEAR: Crowd[] = [
+  { line: 'R', people: 18000, time: [3, 11, 24], share: R_SHARE }, { line: 'R', people: 13950, time: [32, 41, 54], share: R_SHARE },
+  { line: 'BL', people: 15300, time: [8, 17, 29], share: BL_SHARE }, { line: 'BL', people: 30200, time: [33, 46, 60], share: BL_SHARE },
+];
+const shut101 = { name: SHUT_101.name, moves: '看煙火的人改走到象山與信義安和，也有人走到市政府站搭板南線' };
+
 export const JOINTS_EVENTS: JointEvent[] = [
   {
     id: 'new-year-city', name: '跨年散場', lines: ['R', 'BL'], hour: 0,
-    story: '台北101的煙火一結束，看煙火的人先湧進淡水信義線。市民廣場的晚會晚一點散場，更多人走向板南線。',
+    story: '台北101的煙火一結束，看煙火的人先走。台北101/世貿站太擠，暫時關閉，人分散到附近的車站。市民廣場的晚會晚一點散場，更多人走向板南線。',
     tip: '看每一邊會超過上限幾分鐘。板南線的車比較遠，同樣的分鐘數要多分一倍的車。',
-    source: '人數依 2025 年跨年夜的真實運量改編，先後兩波是遊戲的設計。',
+    source: '人數依 2025 年跨年夜的真實運量改編，先後兩波與關閉車站是遊戲的設計。',
     per: 4, best: 3, good: 5,
     sides: {
       R: {
-        ...RULE, id: 'new-year-city-R', name: '跨年散場', place: 2, dirs: [1], park: { t0: 3 },
-        story: '看煙火的人先到，台北101/世貿最擠。', tip: '第一波馬上就來。預備車停在廣慈/奉天宮站後面，幾分鐘就到。',
-        waves: [...wave(20000, [3, 11, 24], R_SHARE), ...wave(15500, [32, 41, 54], R_SHARE)],
+        ...RULE, id: 'new-year-city-R', name: '跨年散場', place: 1, dirs: [1], park: { t0: 3 }, shut: { ...shut101, own: nearOf('R', SHUT_101)! },
+        story: '看煙火的人先到。台北101/世貿站關閉，都擠到象山與信義安和。', tip: '第一波馬上就來。預備車停在廣慈/奉天宮站後面，幾分鐘就到。',
+        waves: wavesOf('R', NEW_YEAR, SHUT_101),
       },
       BL: {
-        ...RULE, id: 'new-year-city-BL', name: '跨年散場', place: 17, dirs: [-1], park: {},
+        ...RULE, id: 'new-year-city-BL', name: '跨年散場', place: 17, dirs: [-1], park: {}, shut: shut101,
         story: '晚會散場的人比較晚到，但是更多。', tip: '第二波才是最多人的時候。車從昆陽機廠開來，要先排好。',
-        waves: [...wave(18000, [8, 17, 29], BL_SHARE), ...wave(35500, [33, 46, 60], BL_SHARE)],
+        waves: wavesOf('BL', NEW_YEAR, SHUT_101),
       },
     },
   },

@@ -1,6 +1,8 @@
+/** 一個鐵路系統一張路網圖、一份進度。各系統的路線代號不重複 */
+export type SystemId = 'taipei' | 'hankyu';
 /** 路網圖：自行繪製的示意座標，線條只走水平、垂直與 45 度，不照比例。
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
-export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG';
+export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -12,7 +14,10 @@ export interface NetLine {
   /** 區間 k（前一站到第 k+1 站）途中的轉折點 */
   bends: Record<number, [number, number][]>;
 }
-export const SIZE = { w: 1270, h: 1070 };
+export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 } };
+/** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
+const HANKYU: LineId[] = ['KB', 'TZ', 'KT'];
+export const systemOf = (id: LineId): SystemId => (HANKYU.includes(id) ? 'hankyu' : 'taipei');
 
 /** 「x,y,站名位置」是車站；「@x,y」是到下一站之前的轉折；「>n」之後是從第 n 站分出去的支線 */
 function net(id: LineId, names: string, at: string): NetLine {
@@ -43,6 +48,13 @@ export const NETWORK: Record<LineId, NetLine> = {
   // 萬大線第一期，興建中。永和永平國小、連城錦和是改名後的站名
   LG: net('LG', '中正紀念堂 植物園 廈安 加蚋 永和永平國小 中和 連城錦和 中和高中 莒光',
     '530,690,ne 495,725,nw 460,760,nw 425,795,nw @420,800 420,846,w 420,896,se 388,928,se 356,960,se @346,970 310,970,s'),
+  // 阪急：神戸在左、宝塚在左上、京都在右上、大阪梅田在下方，和官方全線圖的方向相同。三條線在梅田到十三之間並排
+  KB: net('KB', '大阪梅田 中津 十三 神崎川 園田 塚口 武庫之荘 西宮北口 夙川 芦屋川 岡本 御影 六甲 王子公園 春日野道 神戸三宮',
+    '744,980,w 744,920,w 744,860,w @744,844 690,790,sw 636,736,sw @620,720 560,720,n 490,720,n 420,720,n 356,720,n @340,720 310,750,nw 270,790,nw 230,830,nw 190,870,nw 150,910,nw 110,950,nw 70,990,nw'),
+  TZ: net('TZ', '大阪梅田 中津 十三 三国 庄内 服部天神 曽根 岡町 豊中 蛍池 石橋阪大前 池田 川西能勢口 雲雀丘花屋敷 山本 中山観音 売布神社 清荒神 宝塚',
+    '758,980,s 758,920,e 758,860,e 758,800,e 758,740,e 758,680,e 758,620,e 758,560,e 758,500,e 758,440,e 758,380,e @758,362 720,324,ne 680,284,ne @660,264 600,264,n 530,264,s 460,264,n 390,264,s 320,264,n 250,264,s'),
+  KT: net('KT', '大阪梅田 十三 南方 崇禅寺 淡路 上新庄 相川 正雀 摂津市 南茨木 茨木市 総持寺 富田 高槻市 上牧 水無瀬 大山崎 西山天王山 長岡天神 西向日 東向日 洛西口 桂 西京極 西院 大宮 烏丸 京都河原町',
+    '772,980,s 772,860,e @772,844 820,796,se 850,766,se 880,736,se 910,706,se 940,676,se 970,646,se 1000,616,se 1030,586,se 1060,556,se 1090,526,se 1120,496,se 1150,466,se @1162,454 1162,426,e 1162,398,e 1162,370,e 1162,342,e 1162,314,e 1162,286,e 1162,258,e 1162,230,e 1162,202,e 1162,174,e 1162,146,e 1162,118,e 1162,90,e 1162,62,e'),
 };
 
 /** 前一站；支線的第一站是分岔站，起點是 -1 */
@@ -69,7 +81,7 @@ export const JOINTS: Joint[] = (() => {
   const all = Object.values(NETWORK).flatMap((l) => l.stations.map((s, i) => ({ s, id: [l.id, i] as [LineId, number] })));
   const groups: (typeof all)[] = [];
   for (const a of all) {
-    const g = groups.find((g) => g.some((b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) <= 14));
+    const g = groups.find((g) => systemOf(g[0].id[0]) === systemOf(a.id[0]) && g.some((b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) <= 14));
     if (g) g.push(a); else groups.push([a]);
   }
   const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
@@ -90,6 +102,9 @@ export function labelAt(id: LineId, i: number) {
 
 /** 路線代號牌的邊長，以及它在端點外側的位置。支線只有一站時不放；端點有三條線交會時也不放 */
 export const TAG = 24;
+/** 圓形的路線標附上線名：車站在圓圈正下方時寫在上面，其他寫在下面，才不會壓到站名。線名佔【SHORT】高 */
+export const SHORT = 14;
+export const nameOver = (id: LineId, t: { y: number; i: number }) => t.y < NETWORK[id].stations[t.i].y - TAG;
 export function tagsOf(id: LineId, d = 32): { x: number; y: number; i: number }[] {
   const l = NETWORK[id], n = l.stations.length, starts = Object.keys(l.parent ?? {}).map(Number);
   const ends = [0, ...[...starts, n].filter((e) => !starts.includes(e - 1)).map((e) => e - 1)];

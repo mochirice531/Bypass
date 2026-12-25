@@ -1,24 +1,28 @@
 import type { LineDef, LineId } from '../data/line.ts';
 import { jointReady } from '../core/joint.ts';
 import { JOINTS_EVENTS, type JointEvent } from '../data/joint.ts';
-import { LINES, ORDER, UNLOCK } from '../data/lines/index.ts';
-import { cityNow, othersTrust, type Summary } from './save.ts';
+import { LINES, UNLOCK } from '../data/lines/index.ts';
+import { cityNow, othersTrust, systemNow, type Summary } from './save.ts';
+
+/** 這個系統做好的路線，由上到下 */
+export const built = () => systemNow().order.filter((id) => LINES[id]);
+/** 這個系統的城市事件 */
+export const joints = () => JOINTS_EVENTS.filter((e) => e.lines.every((id) => built().includes(id)));
 
 /** 還差幾億才能玩；0 表示已經開放 */
 export const lacks = (id: LineId) => Math.max(0, (UNLOCK[id] ?? 0) - (UNLOCK[id] ? othersTrust(id) : 0));
 /** 現在能玩的路線，由上到下 */
-export const playable = () => ORDER.filter((id) => LINES[id] && !lacks(id));
+export const playable = () => built().filter((id) => !lacks(id));
 
 /** 一條線有幾級基本目標、做到幾級 */
 export const goalsOf = (id: LineId) => ({ best: cityNow().lines[id]?.best ?? 0, all: LINES[id]!.course.goals.length });
 export const lineDone = (id: LineId) => { const g = goalsOf(id); return g.best >= g.all; };
 /** 兩條線都達成全部基本目標，城市事件才開放 */
 export const jointOpen = (e: JointEvent) => jointReady(cityNow(), e, (id) => LINES[id]?.course.goals.length);
-/** 開局的路線與兩件城市事件都完成，就是完成臺北 */
-export const OPENING = ORDER.filter((id) => LINES[id] && !UNLOCK[id]);
-export const FINALE = 2; // 【完成一座城市要幾件城市事件】
-export const jointsDone = () => JOINTS_EVENTS.filter((e) => cityNow().joint[e.id]).length;
-export const cityDone = () => OPENING.every(lineDone) && jointsDone() >= FINALE;
+/** 開局的路線與城市事件都完成，就是完成這個系統 */
+export const opening = () => built().filter((id) => !UNLOCK[id]);
+export const jointsDone = () => joints().filter((e) => cityNow().joint[e.id]).length;
+export const cityDone = () => opening().every(lineDone) && jointsDone() >= systemNow().finale;
 
 /** 一條線現在的狀況：多數路線看最擠多少，人少的路線看轉乘要等多久 */
 export function stateOf(def: LineDef, sum?: Summary): { name: string; value: string; bad: boolean } {
@@ -31,15 +35,16 @@ export function stateOf(def: LineDef, sum?: Summary): { name: string; value: str
 const now = (id: LineId) => { const s = stateOf(LINES[id]!, cityNow().lines[id]?.sum); return s.name ? `現在${s.name} ${s.value}` : s.value; };
 /** 這條線增加 pay 億、又（done）剛完成全部目標後，會多開放什麼。要在存檔之前呼叫 */
 export function opens(id: LineId, pay: number, done: boolean): string[] {
-  const lines = ORDER.filter((x) => x !== id && LINES[x] && lacks(x) > 0 && lacks(x) <= pay).map((x) => `新路線：${LINES[x]!.line.name}開放了。`);
-  const joints = done ? JOINTS_EVENTS.filter((e) => e.lines.includes(id) && !cityNow().joint[e.id] && e.lines.every((x) => x === id || lineDone(x))) : [];
-  return [...lines, ...joints.map((e) => `城市事件：${e.name}可以挑戰了。`)];
+  const lines = built().filter((x) => x !== id && lacks(x) > 0 && lacks(x) <= pay).map((x) => `新路線：${LINES[x]!.line.name}開放了。`);
+  const events = done ? joints().filter((e) => e.lines.includes(id) && !cityNow().joint[e.id] && e.lines.every((x) => x === id || lineDone(x))) : [];
+  return [...lines, ...events.map((e) => `城市事件：${e.name}可以挑戰了。`)];
 }
 /** 只推薦一條線，並說明理由：第一次玩、離城市事件最近的、還沒玩過的、最擠的 */
 export function recommend(): { id: LineId; why: string } | null {
   const { lines } = cityNow(), open = playable(), left = open.filter((id) => (lines[id]?.best ?? 0) < LINES[id]!.course.goals.length), peak = (id: LineId) => LINES[id]!.meets ? 0 : lines[id]?.sum?.peak ?? LINES[id]!.opening;
-  if (!Object.keys(lines).length && open.includes('R')) return { id: 'R', why: '第一次玩，從這條開始。' };
-  const near = JOINTS_EVENTS.filter((e) => !cityNow().joint[e.id]).flatMap((e) => e.lines.filter((id) => left.includes(id) && e.lines.every((x) => x === id || lineDone(x))).map((id) => ({ id, why: `再完成這條，就能挑戰城市事件「${e.name}」。` })))[0];
+  const { first, tutorial } = systemNow();
+  if (tutorial && !Object.keys(lines).length && open.includes(first)) return { id: first, why: '第一次玩，從這條開始。' };
+  const near = joints().filter((e) => !cityNow().joint[e.id]).flatMap((e) => e.lines.filter((id) => left.includes(id) && e.lines.every((x) => x === id || lineDone(x))).map((id) => ({ id, why: `再完成這條，就能挑戰城市事件「${e.name}」。` })))[0];
   if (near) return near;
   const fresh = left.filter((id) => !lines[id]).sort((a, b) => peak(b) - peak(a))[0];
   if (fresh) return { id: fresh, why: `還沒玩過，${now(fresh)}。` };

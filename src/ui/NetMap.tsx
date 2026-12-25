@@ -1,8 +1,9 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, parentOf, sectionPath, tagsOf, type LineId } from '../data/network.ts';
+import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, nameOver, parentOf, sectionPath, systemOf, tagsOf, type LineId } from '../data/network.ts';
+import { SYSTEMS } from '../data/systems.ts';
 import './netmap.css';
 
-export const LINE_INFO: Record<LineId, { code: string; name: string; color: string; ink: string }> = {
+export const LINE_INFO: Record<LineId, { code: string; name: string; color: string; ink: string; /** 圓形的路線標：白底，圈與字用線色。每條線代號相同，所以附上短名 */ ring?: string }> = {
   R: { code: 'R', name: '淡水信義線', color: '#E3002C', ink: '#FFFFFF' },
   BL: { code: 'BL', name: '板南線', color: '#0070BD', ink: '#FFFFFF' },
   G: { code: 'G', name: '松山新店線', color: '#008659', ink: '#FFFFFF' },
@@ -11,6 +12,10 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   Y: { code: 'Y', name: '環狀線', color: '#FFDB00', ink: '#111111' },
   // 臺北市的公共藝術文件寫 Pantone 359 C，這是換算後的近似值
   LG: { code: 'LG', name: '萬大線', color: '#A1D884', ink: '#111111' },
+  // 阪急各線的車站編號都以 HK 開頭，路線標是圓圈，用線色分辨。線色沒有官方數值，是近似值
+  KB: { code: 'HK', name: '神戸線', color: '#0068B7', ink: '#FFFFFF', ring: '神戸' },
+  TZ: { code: 'HK', name: '宝塚線', color: '#C74A10', ink: '#FFFFFF', ring: '宝塚' },
+  KT: { code: 'HK', name: '京都線', color: '#00794F', ink: '#FFFFFF', ring: '京都' },
 };
 
 const GREY = '#C2BEB7';
@@ -40,7 +45,6 @@ export function linePath(id: LineId): string {
   return runs.map((r) => smooth(r, 14, ([x, y]) => l.stations.some((s) => s.x === x && s.y === y))).join('');
 }
 
-const DRAW: LineId[] = ['LG', 'Y', 'BR', 'O', 'G', 'BL', 'R'];
 type Mode = 'on' | 'dim' | 'locked' | 'pale';
 
 export interface NetMapProps {
@@ -72,9 +76,10 @@ export interface NetMapProps {
 }
 
 export function NetMap({ lines, locked = [], pale = [], current, chosen, textSize, labels = 'all', onPick, badge, children, trains, opened, className, tagScale = 1 }: NetMapProps) {
+  const system = systemOf(current ?? [...lines, ...locked, ...pale][0] ?? 'R'), size = SIZE[system];
   const tags = (id: LineId) => { const t = tagsOf(id, 20 + 12 * tagScale), one = t[id === 'R' ? 1 : 0]; return { one, all: tagScale < 1.4 ? t : [one] }; };
   const mode = (id: LineId): Mode | null => lines.includes(id) ? (current && id !== current ? 'dim' : 'on') : locked.includes(id) ? 'locked' : pale.includes(id) ? 'pale' : null;
-  const drawn = DRAW.filter(mode).sort((a, b) => rank(a) - rank(b));
+  const drawn = SYSTEMS[system].draw.filter(mode).sort((a, b) => rank(a) - rank(b));
   function rank(id: LineId) { return id === current ? 3 : { on: 2, dim: 2, locked: 1, pale: 0 }[mode(id)!]; }
   const width = (id: LineId) => id === current ? 12 : { on: 8, dim: 5, locked: id === chosen ? 7 : 3.5, pale: 6 }[mode(id)!];
   const color = (id: LineId) => { const c = LINE_INFO[id].color, m = mode(id); return m === 'locked' ? (id === chosen ? '#7A756C' : GREY) : m === 'pale' ? tint(c, .22) : m === 'dim' ? tint(c, .6) : c; };
@@ -99,7 +104,7 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
   }));
 
   return (
-    <svg className={`net${className ? ` ${className}` : ''}`} viewBox={`0 0 ${SIZE.w} ${SIZE.h}`} role={onPick ? 'group' : 'img'} aria-label="路網圖" style={textSize ? { '--label': `${textSize}px` } as CSSProperties : undefined}>
+    <svg className={`net${className ? ` ${className}` : ''}`} viewBox={`0 0 ${size.w} ${size.h}`} role={onPick ? 'group' : 'img'} aria-label="路網圖" style={textSize ? { '--label': `${textSize}px` } as CSSProperties : undefined}>
       {drawn.map((id) => {
         const m = mode(id)!, info = LINE_INFO[id], d = linePath(id), pick = m !== 'pale' ? onPick : undefined, w = width(id);
         const key = (e: KeyboardEvent<SVGGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick?.(id, e.currentTarget); } };
@@ -113,8 +118,11 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
             {pick && <path className="net-hit" d={d} />}
             {tags(id).all.map((t) => (
               <g key={t.i} className={`net-tag ${m}`} transform={`translate(${t.x} ${t.y}) scale(${tagScale})`}>
-                <rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={m === 'dim' ? info.color : color(id)} />
-                <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text>
+                {info.ring ? <><circle className="net-ring" r={TAG / 2 - 1.75} stroke={m === 'dim' ? info.color : color(id)} />
+                  <text className="hk" y="3.8" fill={m === 'pale' ? '#6B675F' : m === 'locked' ? '#333' : info.color}>{info.code}</text>
+                  <text className="net-short" lang="ja" y={nameOver(id, t) ? -TAG / 2 - 4 : TAG / 2 + 12} fill={m === 'pale' ? '#6B675F' : '#111'}>{info.ring}</text></>
+                  : <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={m === 'dim' ? info.color : color(id)} />
+                    <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text></>}
               </g>
             ))}
           </g>

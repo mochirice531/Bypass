@@ -14,7 +14,7 @@ export function runText({ base, out, xs, note, phase, warned }: Pick<Surge, 'bas
   let text = '';
   const many = new Set(e.waves.map((w) => w.i)).size > 1, soon = [...e.waves].sort((a, b) => a.from - b.from), next = soon.find((w) => w.from > t);
   /** 人潮在哪一站、幾分開始；只有一站時不必說站名 */
-  const at = (w: (typeof soon)[number]) => `${eventClock(e, w.from)} ${many ? `${spot(base, w.i)}開始湧入` : '開始散場'}`;
+  const at = (w: (typeof soon)[number]) => `${eventClock(e, w.from)} ${many ? `${spot(base, w.i)}開始湧入` : e.cut ? '第一批人到站' : '開始散場'}`;
   const k = e.block, k1 = k && `${eventClock(e, k.to)} 通車`;
   if (k && phase === 'plan') text = note?.text ?? (xs.length ? `上次派的 ${xs.length} 組還留著，可以調整後再開始。` : `隨時可能故障。先把預備車停到${refuge(base).map((y) => label(base, y)).join('或') || '近一點的地方'}，再按「開始」。`);
   else if (phase === 'plan') text = note?.text ?? (xs.length || base.added ? `排了 ${xs.length} 組${base.added ? `，加上臨時班表多開的，共用 ${xs.length + base.added} 組` : ''}。按「開始」後還是可以暫停、加派或調整。` : `${next && next === soon[0] ? at(next) : '人潮已經開始湧入'}。${e.tip}`);

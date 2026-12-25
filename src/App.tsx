@@ -6,22 +6,30 @@ import { JOINTS_EVENTS } from './data/joint.ts';
 import { forget, Game } from './Game.tsx';
 import { JointGame } from './Joint.tsx';
 import { Money } from './ui/icons.tsx';
-import { taipeiMetro as theme } from './theme.ts';
+import { SYSTEM_IDS } from './data/systems.ts';
+import { systemOf, type SystemId } from './data/network.ts';
+import { PLAIN } from './theme.ts';
 import { openLine } from './ui/clock.ts';
 import { City } from './ui/City.tsx';
 import { LineContext } from './ui/line.ts';
 import { Menu } from './ui/Menu.tsx';
+import { Systems } from './ui/Systems.tsx';
 import './ui/shell.css';
-import { cityNow, keep, keepJoint } from './ui/save.ts';
+import './ui/themes.css';
+import { cityNow, enterSystem, keep, keepJoint, systemNow } from './ui/save.ts';
 
-type Page = { at: 'menu' | 'city' } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
+type Page = { at: 'menu' | 'city' | 'system' } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
 /** 網址指定路線或檢視時直接進遊戲，供測試使用 */
 const first = (): Page => {
+  const joint = JOINTS_EVENTS.find((e) => e.id === query.get('joint'));
+  const sys = joint ? systemOf(joint.lines[0]) : asked && LINES[asked] ? systemOf(asked) : SYSTEM_IDS.find((id) => id === query.get('system'));
+  if (sys) enterSystem(sys);
+  if (query.get('page') === 'system') return { at: 'system' };
   if (query.get('page') === 'city') return { at: 'city' };
-  if (JOINTS_EVENTS.some((e) => e.id === query.get('joint'))) return { at: 'joint', id: query.get('joint')! };
+  if (joint) return { at: 'joint', id: joint.id };
   if (query.get('page') === 'menu' || !(query.has('line') || query.has('view') || query.has('tools') || query.has('fresh'))) return { at: 'menu' };
-  const id = asked && LINES[asked] ? asked : 'R';
+  const id = asked && LINES[asked] ? asked : systemNow().first;
   openLine(LINES[id]!.line.stations.length);
   return { at: 'line', id, round: 0 };
 };
@@ -30,12 +38,16 @@ const first = (): Page => {
 export function App() {
   const [page, setPage] = useState<Page>(first);
   const menu = useCallback(() => setPage({ at: 'menu' }), []), city = useCallback(() => setPage({ at: 'city' }), []);
-  const line = useCallback((id: LineId, focus?: string) => { openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
+  const systems = useCallback(() => setPage({ at: 'system' }), []), enter = useCallback((id: SystemId) => { enterSystem(id); setPage({ at: 'city' }); }, []);
+  const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
   if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
     <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { const { [page.id]: _, ...lines } = cityNow().lines; keep({ lines }); forget(page.id); line(page.id); }} />
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }
-  return <div className="shell" style={theme.vars as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onCity={city} /> : <City onLine={line} onHome={menu} onJoint={(id) => setPage({ at: 'joint', id })} />}</div>;
+  // 還沒選系統的兩頁不套用任何系統的樣式
+  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} /> : <Systems onPick={enter} onBack={menu} />}</div>;
+  const { theme } = systemNow();
+  return <div className="shell" data-sign={theme.sign} style={theme.vars as React.CSSProperties}><City onSystems={systems} onLine={line} onJoint={(id) => setPage({ at: 'joint', id })} /></div>;
 }
 
 /** 城市事件：成績存進整座城市，獎勵只寫比上次多出來的部分 */

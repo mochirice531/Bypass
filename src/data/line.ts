@@ -21,7 +21,8 @@ export interface Level {
   far: { label: string; from: number[]; to: number[] };
   local: { label: string; from: number[]; /** 沒有寫就是任何一站 */ to?: number[]; max: number };
 }
-export type Template = 'full' | 'express' | 'short';
+/** 車種的樣板。full、short、express 每條線都有；其他快車的代號以 express- 開頭 */
+export type Template = 'full' | 'express' | 'short' | `express-${string}`;
 
 /** 一條路線要準備的內容。計算規則全部共用，不寫在這裡 */
 export interface LineSpec {
@@ -39,15 +40,19 @@ export interface LineSpec {
   /** 往站號遞增、遞減方向的說法，例如「往淡水」 */ ways: [string, string];
   level: Level;
   /** 晚尖峰的目標接在早尖峰後面 */ evening: Omit<Level, 'start' | 'fleet' | 'extras'>;
-  templates: Record<Template, Omit<Service, 'id'>>;
+  templates: Record<'full' | 'express' | 'short', Omit<Service, 'id'>> & Record<`express-${string}`, Omit<Service, 'id'>>;
   /** 車種多過樣板時，依序使用的顏色 */ extraColors: string[];
   /** 疏運，依出現順序 */ surges: SurgeEvent[];
   /** 緊急事件；完成 after 件疏運後出現 */ emergency?: SurgeEvent & { after: number };
   /** 新手教學：工具逐步開放，搭配聚光提示。其他路線一開始就有全部工具 */ tutorial?: boolean;
   /** 各站可以轉乘的路線：站名 → 路線 */ links: Record<string, Link[]>;
   /** 車站小知識：站名 → 一句話 */ facts: Record<string, string>;
+  /** 站名的讀音，寫在站名牌上 */ kana?: Record<string, string>;
+  /** 車種的說明：車種名稱 → 一句話。名稱和中文不同的系統才需要 */ terms?: Record<string, string>;
+  /** 軌道與車種和現實有什麼不同，寫在選單下方。沒有寫就是臺北各線共用的說法 */ fiction?: string;
   /** 別線的車何時到站。人少、不會擠的路線改看轉乘要等多久，畫面上取代混雜率 */ meets?: Omit<Meet, 'people'>[];
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
+  /** 月台畫面上的列車：幾節、每節一側幾個門。沒有寫就是臺北的 6 節 4 門 */ train?: { cars: number; doors: number };
 }
 export interface LineDef extends LineSpec {
   /** 早尖峰的路線，也用來查站名、距離與施工額度 */ line: Line;

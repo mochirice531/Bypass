@@ -1,5 +1,5 @@
 /* 路網圖。底色不是白色時，在外層設定 --net-paper */
-.net{display:block;width:100%;height:auto;overflow:visible;font-family:"Noto Sans TC Variable","Noto Sans TC",sans-serif}
+.net{display:block;width:100%;height:auto;overflow:visible;font-family:"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif}
 .net-line>path,.net-joint path{fill:none;stroke-linejoin:round}
 .net-rail{stroke-linecap:round;stroke-width:var(--w);transition:stroke-width .15s ease-out}
 .net-dot{fill:var(--net-paper,#fff)}
@@ -14,6 +14,7 @@
 .net-label.main{font-weight:700}
 .net-label.dim{fill:#5C5C5C;font-weight:400}
 .net-tag text{font-size:14px;font-weight:800;text-anchor:middle}
+.net-ring{fill:#fff;stroke-width:3.5}.net-tag .hk{font-size:10.5px}.net-tag .net-short{font-size:11.5px;font-weight:700;stroke:var(--net-paper,#fff);stroke-width:3px;stroke-linejoin:round;paint-order:stroke}
 .net-joint path{stroke-linecap:round}
 @media(hover:hover){.net-line[role=button]:hover .net-rail{stroke-width:calc(var(--w) + 4px)}}
 @media(prefers-reduced-motion:reduce){.net-rail{transition:none}}

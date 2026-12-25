@@ -3,7 +3,9 @@ import { MAX_SERVICES } from '../core/edit.ts';
 import { earned, STAR_PAY } from '../core/trust.ts';
 import { JOINTS_EVENTS } from '../data/joint.ts';
 import type { LineDef, LineId } from '../data/line.ts';
-import { LINES } from '../data/lines/index.ts';
+import { LINES, ORDER } from '../data/lines/index.ts';
+import { systemOf, type SystemId } from '../data/network.ts';
+import { SYSTEMS, SYSTEM_IDS } from '../data/systems.ts';
 import { PERIODS } from '../data/periods.ts';
 import { linked } from '../core/route.ts';
 import type { Record1 } from './Surge.tsx';
@@ -18,15 +20,18 @@ export interface Progress {
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
 export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number }
-/** 一座城市一份進度，存在這台電腦的瀏覽器裡，也是匯出檔案的內容 */
+/** 一個鐵路系統一份進度，存在這台電腦的瀏覽器裡，也是匯出檔案的內容 */
 export interface CitySave {
-  v: 3; city: 'taipei';
+  v: 3; city: SystemId;
   /** 上次玩的路線 */ last: LineId | null;
   lines: Partial<Record<LineId, Progress>>;
   /** 城市事件的成績 */ joint: Record<string, Record1>;
   /** 出現過的一次性提醒 */ seen: string[];
 }
-const KEY = 'bypass-city';
+/** 臺北沿用原本的位置，舊的進度才接得上 */
+const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu' };
+const LAST = 'bypass-system'; // 上次在哪個系統
+const PLAYED = 'bypass-played'; // 上次玩的路線，不分系統
 /** 只有一條路線時的進度（第 2 版），以及更早每種客流各存一份的第 1 版。只讀取，不刪除 */
 const OLD = { day: 'kuaiman-day', last: 'kuaiman-flow', of: { packed: 'kuaiman-save', am: 'kuaiman-save-am', pm: 'kuaiman-save-pm' } };
 
@@ -40,7 +45,7 @@ const record = (r: unknown) => object(r) && whole(r.grade, 0, 3) && whole(r.used
 /** 班表與設備要符合這條路線：站數、機廠位置 */
 function checks({ line, level }: LineDef) {
   const n = line.stations.length, station = (x: unknown) => whole(x, 0, n - 1), section = (x: unknown) => whole(x, 0, n - 2);
-  const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color)
+  const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
     && station(x.from) && station(x.to) && (x.from as number) < (x.to as number) && linked(line, x.from as number, x.to as number) && list(x.skip, station) && Array.isArray(x.departs) && x.departs.length === 2 && x.departs.every((l) => list(l, second) && l.length <= 40)
     && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))));
   const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && (x as unknown[]).length <= MAX_SERVICES && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
@@ -74,18 +79,21 @@ export function readLine(def: LineDef, x: unknown, old = false): Progress | null
 }
 
 export const EMPTY: CitySave = { v: 3, city: 'taipei', last: null, lines: {}, joint: {}, seen: [] };
+const isSystem = (x: unknown): x is SystemId => SYSTEM_IDS.includes(x as SystemId);
 /** 整座城市的檔案，或只有淡水信義線的舊檔。壞掉的路線略過，其他照常讀進來；全部讀不到才回傳 null */
 export function parse(text: string): CitySave | null {
   let x: unknown;
   try { x = JSON.parse(text); } catch { return null; }
   if (!object(x)) return null;
   if (x.v === 1 || x.v === 2) { const p = readLine(LINES.R!, x, x.v === 1); return p && { ...EMPTY, last: 'R', lines: { R: p } }; }
-  if (x.v !== 3 || !object(x.lines)) return null;
+  // 別的系統的檔案（可能來自更新的版本）不能當成臺北的讀
+  if (x.v !== 3 || !object(x.lines) || (x.city !== undefined && !isSystem(x.city))) return null;
+  const sys = x.city ?? 'taipei', own = (id: unknown): id is LineId => typeof id === 'string' && !!LINES[id as LineId] && systemOf(id as LineId) === sys;
   const lines: CitySave['lines'] = {}, asked = Object.entries(x.lines);
-  for (const [id, v] of asked) { const def = LINES[id as LineId], p = def && readLine(def, v); if (p) lines[id as LineId] = p; }
+  for (const [id, v] of asked) { const p = own(id) && readLine(LINES[id]!, v); if (p) lines[id as LineId] = p; }
   if (asked.length && !Object.keys(lines).length) return null;
   return {
-    ...EMPTY, lines, last: typeof x.last === 'string' && LINES[x.last as LineId] ? (x.last as LineId) : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
+    ...EMPTY, city: sys, lines, last: own(x.last) ? x.last : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
     joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {},
   };
 }
@@ -93,24 +101,57 @@ export function parse(text: string): CitySave | null {
 // 無痕視窗或空間不足時不能存，遊戲照常進行。網址帶 fresh 時不讀也不存，供測試使用
 const saving = typeof location !== 'undefined' && !new URLSearchParams(location.search).has('fresh');
 /** 沒有城市的進度時，帶入舊版淡水信義線的進度；舊檔不刪除 */
-export function load(box: () => Pick<Storage, 'getItem'>): CitySave {
+export function load(box: () => Pick<Storage, 'getItem'>, sys: SystemId = 'taipei'): CitySave {
   try {
-    const old = box(), t = old.getItem(KEY), now = t && parse(t);
-    if (now) return now;
+    const old = box(), t = old.getItem(KEY[sys]), now = t && parse(t);
+    if (now && now.city === sys) return now;
+    if (sys !== 'taipei') return { ...EMPTY, city: sys };
     const last = old.getItem(OLD.last);
     for (const key of [OLD.day, OLD.of[last as keyof typeof OLD.of], ...Object.values(OLD.of)]) { const o = key && old.getItem(key), s = o ? parse(o) : null; if (s) return s; }
   } catch { /* 讀不到就從頭開始 */ }
-  return EMPTY;
+  return { ...EMPTY, city: sys };
 }
-let city = saving ? load(() => localStorage) : EMPTY;
+const recall = (): SystemId => { try { const x = localStorage.getItem(LAST); return isSystem(x) ? x : 'taipei'; } catch { return 'taipei'; } };
+const saves: Partial<Record<SystemId, CitySave>> = {}, read = (id: SystemId) => (saves[id] ??= saving ? load(() => localStorage, id) : { ...EMPTY, city: id });
+let city = read(saving ? recall() : 'taipei');
 export const cityNow = () => city;
+/** 現在在哪個鐵路系統 */
+export const systemNow = () => SYSTEMS[city.city];
+/** 另一個系統的進度，只用來看 */
+export const saveOf = (id: SystemId) => (id === city.city ? city : read(id));
+/** 換到另一個系統。兩邊的進度各自保留 */
+export function enterSystem(id: SystemId) {
+  if (id !== city.city) { saves[city.city] = city; city = read(id); }
+  if (saving) try { localStorage.setItem(LAST, id); } catch { /* 下次從臺北開始 */ }
+}
+/** 檔案會取代它所屬系統的進度。那個系統已經有進度時先問 */
+export const mayAdopt = (s: CitySave) => !Object.keys(saveOf(s.city).lines).length || confirm(`要用檔案裡的進度取代${SYSTEMS[s.city].name}全部路線的進度嗎？其他系統不變。`);
+/** 換成檔案裡的進度，並換到那個系統 */
+export function adopt(s: CitySave) { enterSystem(s.city); if (s.last) note(s.last); return keep(s); }
 /** 改一部分並存檔；存不進去時回傳 false */
 export function keep(patch: Partial<CitySave>): boolean {
   city = { ...city, ...patch };
   if (!saving) return true;
-  try { localStorage.setItem(KEY, JSON.stringify(city)); return true; } catch { return false; }
+  try { localStorage.setItem(KEY[city.city], JSON.stringify(city)); return true; } catch { return false; }
 }
-export const keepLine = (id: LineId, p: Progress) => keep({ last: id, lines: { ...city.lines, [id]: p } });
+export function keepLine(id: LineId, p: Progress) {
+  note(id);
+  return keep({ last: id, lines: { ...city.lines, [id]: p } });
+}
+let played: string | null = null;
+try { if (saving) played = localStorage.getItem(PLAYED); } catch { /* 從各系統的進度推算 */ }
+function note(id: LineId | null) {
+  if (played === id) return;
+  played = id;
+  if (saving && id) try { localStorage.setItem(PLAYED, id); } catch { /* 下次從各系統的進度推算 */ }
+}
+/** 上次玩的路線，給「繼續上次」用。只進去看過、還沒玩的系統不算；沒有記錄時先看目前的系統，再看其他系統 */
+export function lastOf(id: string | null, now: SystemId, of: (id: SystemId) => CitySave): { id: LineId; system: SystemId; best: number } | null {
+  const own = id && LINES[id as LineId] ? [[systemOf(id as LineId), id as LineId] as const] : [], rest = [now, ...SYSTEM_IDS.filter((s) => s !== now)].map((s) => [s, of(s).last] as const);
+  for (const [system, line] of [...own, ...rest]) { const p = line && of(system).lines[line]; if (line && p) return { id: line, system, best: p.best }; }
+  return null;
+}
+export const lastPlayed = () => lastOf(played, city.city, saveOf);
 export const saw = (id: string) => { if (!city.seen.includes(id)) keep({ seen: [...city.seen, id] }); };
 
 /** 這條路線自己的目標與任務拿到的額度 */
@@ -125,12 +166,12 @@ export function keepJoint(id: string, grade: number, used: number) {
   if (!old || grade > old.grade || (grade === old.grade && used < old.used)) keep({ joint: { ...city.joint, [id]: { grade, used } } });
 }
 /** 這條路線以外，其他路線的額度總和。解鎖新路線看這個數字 */
-export const othersTrust = (id: LineId, save = city) => Object.values(LINES).reduce((a, d) => a + (d.id === id ? 0 : fundOf(d, save)), 0);
+export const othersTrust = (id: LineId, save = city) => ORDER[systemOf(id)].reduce((a, x) => a + (x === id ? 0 : fundOf(LINES[x]!, save)), 0);
 
 export function download(s: CitySave) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-  a.download = 'bypass-進度.json';
+  a.download = `bypass-${SYSTEMS[s.city].short}-進度.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }

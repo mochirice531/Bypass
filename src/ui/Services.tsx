@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { above, linked } from '../core/route.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { paramsOf } from '../core/params.ts';
+import { paint } from './text.ts';
 import { MAX_SERVICES, move, NAME_MAX, rename, setEnd } from '../core/edit.ts';
 import { missingTurns, turnAt } from '../core/hardware.ts';
 import type { Tool } from '../core/unlock.ts';
@@ -16,6 +17,8 @@ import { perHour } from '../core/timetable.ts';
 import { Headway, headway, isEven, Timeline } from './Timetable.tsx';
 import { play } from './sound.ts';
 
+/** 排序用：停得越少越前面，區間車在最後 */
+const fast = (s: { skip: number[] }, id: string) => (id === 'short' ? -1 : s.skip.length);
 export type Edit = (fn: (p: Plan) => Plan, replace?: boolean) => void;
 
 /** 點名稱就能改。Enter 或點別處完成，Esc 取消 */
@@ -36,7 +39,8 @@ interface Props {
 
 /** 運行系統的編排：每種車一列。平常班表與疏運的臨時班表共用 */
 export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily }: Props) {
-  const def = useLine(), rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
+  /** 車種多的路線，每種車各一個按鈕 */
+  const def = useLine(), kinds = Object.keys(def.templates).sort((a, b) => fast(def.templates[b as Template], b) - fast(def.templates[a as Template], a)) as Template[], many = kinds.length > 3, rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
   const set = (k: number, patch: Partial<Service>) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
   const drop = (s: Service) => { play('tap'); edit((p) => withoutService(p, s.id)); if (selected === s.id) onSelect(plan.services.find((v) => v.id !== s.id)!.id); };
   const add = (type: Template) => { const { id } = withService(def, plan, type); edit((p) => withService(def, p, type).plan); onSelect(id); };
@@ -69,7 +73,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
               onKeyDown={(e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); edit((p) => { const l = move(p.services, k, k + d); return l === p.services ? p : { ...p, services: l }; }); } }}>
               <svg viewBox="0 0 12 18" aria-hidden="true"><path d="M2 4h8M2 9h8M2 14h8" /></svg>
             </button>
-            <i style={{ background: s.color }} />{daily ? <b>{s.name}</b> : <NameField service={s} onName={(text) => edit((p) => { const services = rename(p.services, s.id, text); return services === p.services ? p : { ...p, services }; })} />}
+            <i style={{ background: paint(s) }} />{daily ? <b>{s.name}</b> : <NameField service={s} onName={(text) => edit((p) => { const services = rename(p.services, s.id, text); return services === p.services ? p : { ...p, services }; })} />}
             {tools.has('stops') && !daily ? <span className="ends">
               <select aria-label={`${s.name}起站`} value={s.from} onChange={(e) => set(k, setEnd(s, 'from', +e.target.value, line))}>{opt('from', (i) => i !== s.to && above(line, i, s.to))}</select>
               <span aria-hidden="true">⇄</span>
@@ -82,12 +86,15 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
           </div>
         );
       })}
-      {off.map((s) => <div key={s.id} className="svc off"><span /><i style={{ background: s.color }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span><span className="mute">這次停開</span><span /><button className="txt" aria-label={`${s.name}恢復行駛`} onClick={() => { play('tap'); edit((p) => ({ ...p, services: daily!.services.flatMap((v) => p.services.find((x) => x.id === v.id) ?? (v.id === s.id ? v : [])) })); }}>恢復行駛</button></div>)}
+      {off.map((s) => <div key={s.id} className="svc off"><span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span><span className="mute">這次停開</span><span /><button className="txt" aria-label={`${s.name}恢復行駛`} onClick={() => { play('tap'); edit((p) => ({ ...p, services: daily!.services.flatMap((v) => p.services.find((x) => x.id === v.id) ?? (v.id === s.id ? v : [])) })); }}>恢復行駛</button></div>)}
       {!daily && plan.services.length < MAX_SERVICES && <div className="bar">
-        <button className="txt" onClick={() => add('short')}>加開區間車</button>
-        {tools.has('express') && <button className="txt" onClick={() => add('express')}>加開快車</button>}
-        {!plan.services.some((s) => s.id.startsWith('full')) && <button className="txt" onClick={() => add('full')}>加開全程車</button>}
+        {many ? <><span className="mute">加開</span>{kinds.filter((t) => !plan.services.some((s) => s.id.replace(/\d+$/, '') === t)).map((t) => { const v = def.templates[t]; return <button key={t} className="txt kind" aria-label={`加開${v.name}`} title={def.terms?.[v.name]} onClick={() => add(t)}><i style={{ background: paint(v) }} />{v.name}</button>; })}</> : <>
+          <button className="txt" onClick={() => add('short')}>加開區間車</button>
+          {tools.has('express') && <button className="txt" onClick={() => add('express')}>加開快車</button>}
+          {!plan.services.some((s) => s.id.startsWith('full')) && <button className="txt" onClick={() => add('full')}>加開全程車</button>}
+        </>}
       </div>}
+      {!daily && def.terms && <details className="terms"><summary>每種車停哪些站</summary><dl>{kinds.map((t) => { const v = def.templates[t]; return <div key={t}><dt><i style={{ background: paint(v) }} /><span lang="ja">{v.name}</span></dt><dd>{def.terms![v.name]}</dd></div>; })}</dl></details>}
     </div>
   );
 }
@@ -99,7 +106,7 @@ export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect }: 
   return <div>{bandOrder(plan).map(({ s }, row) => {
     const own = ownRate(plan, id, s.id), off = own === 0, now: Service = own ? { ...s, departs: perHour(own), auto: true } : s;
     return <div key={s.id} className={`svc ${off ? 'off' : ''} ${s.id === selected ? 'sel' : ''}`} onClick={() => onSelect(s.id)}>
-      <span /><i style={{ background: s.color }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span>
+      <span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span>
       <span className="tt">{off ? <span className="mute">停開</span> : open ? <Headway service={now} hint={row ? undefined : `more-${id}`} onSet={(departs) => set(s, isEven(s) && departs[0].length === s.departs[0].length ? null : departs[0].length)} /> : <span>{headway(now)}</span>}</span>
       <span className="mute">{own === undefined ? '沿用早尖峰' : `早尖峰${headway(s)}`}</span>
       {open && <span className="acts">{own !== undefined && <button className="txt" aria-label={`${s.name}改回沿用早尖峰`} onClick={() => set(s, null)}>改回沿用</button>}{!off && running > 1 && <button className="txt quiet" aria-label={`${s.name}在${here}停開`} onClick={() => set(s, 0)}>停開</button>}</span>}

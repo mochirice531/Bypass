@@ -1,7 +1,7 @@
 import type { LineDef, LineId } from '../data/line.ts';
 import type { JointEvent } from '../data/joint.ts';
 import { idle } from './brief.ts';
-import { evaluatePeriod, eventPeriod, eventPlan, planAt } from './day.ts';
+import { evaluatePeriod, eventLine, eventPeriod, eventPlan, planAt } from './day.ts';
 import { evaluate } from './evaluate.ts';
 import { judge } from './goals.ts';
 import { paramsOf } from './params.ts';
@@ -38,7 +38,7 @@ export function sideHalt(def: LineDef, e: JointEvent, plan: Plan, own: Result): 
 /** own 是平常夜間班表的結果，all 是快車每站都停的結果 */
 export function sideOf(def: LineDef, e: JointEvent, plan: Plan, own: Result, all: Result): Side {
   const event = e.sides[def.id]!, bad = all.conflicts.length > 0 || all.noTurn.length > 0 || all.fleet > def.level.fleet, used = bad ? own : all;
-  const made = prepare(def.lineAt(event.hour), event, bad ? planAt(plan, eventPeriod(event)) : sidePlan(def, e, plan), used, def.level.fleet);
+  const made = prepare(eventLine(def.lineAt(event.hour), event), event, bad ? planAt(plan, eventPeriod(event)) : sidePlan(def, e, plan), used, def.level.fleet);
   const saved = Math.max(0, def.level.fleet - own.fleet);
   /** 停在這裡的車最快幾點到散場站；排不進去是 Infinity */
   const reach = (b: SurgeBase, y: Yard) => { const x = y.busy ? null : soonest(b, { [y.id]: 1 }, [], usual(b, y.id), BOARD); return x ? callOf(b, x).arr : Infinity; };
