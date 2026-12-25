@@ -129,7 +129,8 @@ function timetable(w: World, plans: Two<Plan>, ps: Two<Params>, memo: Memo, roug
   };
   // 只是要估停車秒數時，粗排一次就好
   const now = go(memo.way, rough || undefined);
-  if (now <= memo.bad || (rough && now < Infinity)) return best!.trains;
+  // 上一輪試過各種排法仍剩很多處，是班表本身排不開，停車秒數改變後不必再試一次
+  if (now <= memo.bad || (rough && now < Infinity) || memo.bad > 20) return best!.trains;
   const tried: { way: number; bad: number }[] = [];
   for (let way = 0; way < 4 + SHIFTS; way++) { const bad = go(way, true); if (!bad) { memo.bad = 0; return best!.trains; } tried.push({ way, bad }); }
   tried.sort((x, y) => x.bad - y.bad);
@@ -157,6 +158,7 @@ function serve(w: World, plans: Two<Plan>, trains: Two<Train[]>, ps: Two<Params>
   };
 }
 
+const LAST = 12; // 【停車秒數最多延長幾輪】粗估最多用掉 4 輪；太少會把自動決定的停車時間誤判成不夠
 /** 兩條線一起算。停車秒數不夠就延長再算一次，和 evaluate 相同。from 是沿用的停車秒數，same 是沿用的列車：停車秒數夠用就照同一份時刻行駛 */
 function solve(w: World, own: Two<Plan>, from?: Two<Result['dwell'] | undefined>, same?: Two<Train[]>): Both {
   const ps = paramsFor(w, own), orders = own.map(orderOf), plans = SIDES.map((s) => sorted(own[s], orders[s]));
@@ -176,8 +178,8 @@ function solve(w: World, own: Two<Plan>, from?: Two<Result['dwell'] | undefined>
     // 先粗算，停車秒數夠了才仔細算
     widen();
     if (rough) { rough = short && round < 3; continue; }
-    if (!short || round === 6) { ({ parts, stat } = assign(ROUNDS)); if (round < 6) widen(); }
-    if (!short || round === 6) return { r: SIDES.map((s) => restore(orders[s], { ...inspect(w.lines[s], timed[s], trains[s], ps[s]), ...parts[s] })) as Two<Result>, stat };
+    if (!short || round === LAST) { ({ parts, stat } = assign(ROUNDS)); if (round < LAST) widen(); }
+    if (!short || round === LAST) return { r: SIDES.map((s) => restore(orders[s], { ...inspect(w.lines[s], timed[s], trains[s], ps[s]), ...parts[s] })) as Two<Result>, stat };
   }
 }
 interface Both { r: Two<Result>; stat: LinkStat }

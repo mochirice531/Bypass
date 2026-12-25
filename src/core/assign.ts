@@ -4,7 +4,7 @@ import { ahead, forksOf, linked, meetOf, parentOf, pathOf, stopsAt } from './rou
 
 const SAMPLE = 150; // 每 2.5 分鐘一批旅客
 const KEEP = 9; // 每批旅客最多比較幾種走法
-const CROSS = 8; // 跨兩條線的旅客，最多比較幾種走法
+const CROSS = 16; // 跨兩條線的旅客，最多比較幾種走法。只留 8 種會少算一成多坐直通車的人，16 種和 60 種差 3% 以內
 
 /** 值得換車的站，[車種][車種]：其中一種車不停全部車站時的共同停靠站，或任一種車的起訖站；開往不同支線時，再加上分開前最後一個共同停靠站 */
 const hubsOf = (line: Line, plan: Plan) => plan.services.map((a, x) => plan.services.map((b, y) => {
@@ -244,7 +244,8 @@ function crossing(a: Net, b: Net, at: [number, number], k: [number, number], pai
   const size = all * Math.ceil(HOUR / step), most = size * CROSS, x: Cross = { at, k, G: 0, gO: new Int32Array(size), gQ: new Int32Array(size), gW: new Float64Array(size), gS: new Int32Array(size + 1), fix: new Float64Array(most), legs: new Int32Array(most * 12), secs: new Float64Array(most * 2), stay: new Int32Array(most) };
   const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR, first = new Map<number, Way[]>(), then = new Map<number, Far[]>();
   const sort = <T extends Way>(l: T[]) => l.sort((u, v) => u.arr - v.arr || u.fix - v.fix);
-  const near = (o: number, t0: number) => { const key = o * HOUR + t0; let l = first.get(key); if (!l) first.set(key, (l = sort(a.routes(o, at[0], t0)).slice(0, CROSS))); return l; };
+  const last = (w: Way) => (w.l[3] >= 0 ? w.l[3] : w.l[0]);
+  const near = (o: number, t0: number) => { const key = o * HOUR + t0; let l = first.get(key); if (!l) first.set(key, (l = sort(a.routes(o, at[0], t0)).filter((w, n) => n < CROSS || link.has(last(w))))); return l; };
   /** 第一條線的第 k 班到站後，怎麼到 q。時刻從這班車到站算起 */
   const far = (k: number, q: number) => {
     const key = k * b.n + q, old = then.get(key);
@@ -256,21 +257,25 @@ function crossing(a: Net, b: Net, at: [number, number], k: [number, number], pai
     then.set(key, keep);
     return keep;
   };
-  // 每批旅客只留最早到的幾種走法，照順序插入，不必全部排序
-  const cs: { arr: number; fix: number; f: Way; s: Far }[] = [];
+  // 每批旅客只留最早到的幾種走法，照順序插入，不必全部排序。最早到的直通車另外記住，被擠掉時換掉最後一種
+  interface Pair { arr: number; fix: number; f: Way; s: Far }
+  const cs: Pair[] = [];
   let at0 = 0;
   pairs.forEach((r, o) => r.forEach((v, q) => {
     if (!(v > 0)) return;
     for (let t0 = jitter(o, q); t0 < HOUR; t0 += step) {
       cs.length = 0;
-      for (const f of near(o, t0)) for (const s of far(f.l[3] >= 0 ? f.l[3] : f.l[0], q)) {
+      let ride = null as Pair | null;
+      for (const f of near(o, t0)) for (const s of far(last(f), q)) {
         const arr = f.arr + s.arr, fix = f.fix + s.fix;
+        if (s.stay >= 0 && (!ride || arr < ride.arr || (arr === ride.arr && fix < ride.fix))) ride = { arr, fix, f, s };
         let z = cs.length;
         while (z && (cs[z - 1].arr > arr || (cs[z - 1].arr === arr && cs[z - 1].fix > fix))) z--;
         if (z >= CROSS) continue;
         cs.splice(z, 0, { arr, fix, f, s });
         if (cs.length > CROSS) cs.pop();
       }
+      if (ride && cs.every((c) => c.s.stay < 0)) cs[Math.min(cs.length, CROSS - 1)] = ride;
       for (const { arr, fix, f, s } of cs) {
         x.fix[at0] = fix; x.stay[at0] = s.stay; x.secs[at0 * 2] = f.arr - t0; x.secs[at0 * 2 + 1] = arr - f.arr;
         for (let e = 0; e < 6; e++) { x.legs[at0 * 12 + e] = f.l[e]; x.legs[at0 * 12 + 6 + e] = s.l[e]; }
