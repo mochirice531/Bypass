@@ -175,6 +175,12 @@ export function lastOf(id: string | null, now: SystemId, of: (id: SystemId) => C
   return null;
 }
 export const lastPlayed = () => lastOf(played, city.city, saveOf);
+/** 新手教學結束了沒：在教學的路線完成第一件疏運就算。直接做完全部目標、開放全部工具，或玩過別條路線的人也不必再教 */
+export function learnedOf(of: (id: SystemId) => CitySave): boolean {
+  const [home] = SYSTEM_IDS, first = SYSTEMS[home].first, p = of(home).lines[first];
+  return SYSTEM_IDS.some((s) => Object.keys(of(s).lines).some((id) => id !== first)) || (!!p && (p.all || Object.keys(p.records).length > 0 || p.best >= LINES[first]!.course.goals.length));
+}
+export const learned = () => learnedOf(saveOf);
 export const saw = (id: string) => { if (!city.seen.includes(id)) keep({ seen: [...city.seen, id] }); };
 
 /** 這條路線自己的目標與任務拿到的額度 */

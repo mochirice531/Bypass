@@ -7,7 +7,7 @@ import { course, level } from './R.ts';
 import { line } from './R.ts';
 import { R } from './R.ts';
 import { LINES } from '../src/data/lines/index.ts';
-import { EMPTY, fundOf, jointTrust, load, othersTrust, parse, readLine, trustOf, type CitySave } from '../src/ui/save.ts';
+import { EMPTY, fundOf, jointTrust, learnedOf, load, othersTrust, parse, readLine, trustOf, type CitySave } from '../src/ui/save.ts';
 
 const start = level.start.hardware;
 describe('建設額度', () => {
@@ -41,6 +41,14 @@ describe('存檔', () => {
     expect(save([s], { night: { [s.id]: 0 } })!.plan.times).toBeUndefined();
     expect(save([{ ...s, id: 'thru' }])).toBeNull();
     expect(save([{ ...s, link: true }])).toBeNull();
+  });
+  it('新手教學在完成第一件疏運後結束；玩過別條路線的人不必再教', () => {
+    const p = (patch: object) => ({ plan: level.start, best: 5, lean: null, fewest: null, extra: [], duo: false, records: {}, temps: {}, told: [], guide: true, all: false, ...patch });
+    const at = (lines: CitySave['lines'], hankyu: CitySave['lines'] = {}) => learnedOf((id) => ({ ...EMPTY, city: id, lines: id === 'taipei' ? lines : hankyu }));
+    expect(at({})).toBe(false); expect(at({ R: p({}) })).toBe(false);
+    expect(at({ R: p({ records: { fireworks: { grade: 1, used: 2 } } }) })).toBe(true);
+    expect(at({ R: p({ best: 7 }) })).toBe(true); expect(at({ R: p({ all: true }) })).toBe(true);
+    expect(at({ G: p({ best: 0 }) })).toBe(true); expect(at({}, { KB: p({}) })).toBe(true);
   });
   // 每條線的開局班表都要存得進去，萬大線從空白開始除外
   it.each(Object.values(LINES).filter((d) => d!.level.start.services.length).map((d) => [d!.id, d!] as const))('開局班表能讀回來：%s', (_, d) => { expect(readLine(d, JSON.parse(JSON.stringify({ plan: d.level.start, best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, temps: {}, told: [], guide: true, all: false })))?.plan).toEqual(d.level.start); });
@@ -89,7 +97,7 @@ describe('存檔', () => {
 });
 
 describe('新手引導', () => {
-  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, full: 6, short: n.best !== undefined && n.best > 0, jam: false, spent: 0, loops: 0, sites: 0, surge: null, desk: 'track', placed: 0, ...n });
+  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, full: 6, short: n.best !== undefined && n.best > 0, jam: false, spent: 0, loops: 0, sites: 0, lesson: false, surge: null, desk: 'track', placed: 0, ...n });
   const first = (n: Now, told: string[] = []) => HINTS.find((h) => !told.includes(h.id) && h.ready(n) && !h.done?.(n))?.id;
   it('開場依序講數字、塞爆的車站、運行系統、加開區間車；自己加開後就不再講', () => {
     const told: string[] = [], open = now({ jam: true });

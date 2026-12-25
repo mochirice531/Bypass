@@ -7,21 +7,24 @@ import { Credits } from './Credits.tsx';
 import { ArrowIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { AIRY, readPref, savePref } from './prefs.ts';
-import { adopt, download, lastPlayed, mayAdopt, pickFile, saveOf } from './save.ts';
+import { adopt, download, lastPlayed, learned, mayAdopt, pickFile, saveOf } from './save.ts';
 import { isMuted, play, setMuted } from './sound.ts';
 
-/** 主選單：不屬於任何鐵路系統。玩過就先給「繼續上次」；「開始遊戲」接著選擇系統 */
+/** 主選單：不屬於任何鐵路系統。第一次玩只有「新手教學」，完成一件疏運後才有「開始遊戲」與「繼續上次」 */
 export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
   const last = lastPlayed(), def = last && LINES[last.id]!, played = SYSTEM_IDS.filter((id) => Object.keys(saveOf(id).lines).length);
   const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(isMuted()), [airy, setAiry] = useState(() => readPref(AIRY, true)), [note, setNote] = useState(''), [credits, setCredits] = useState(false);
+  const lesson = learned() ? null : SYSTEMS[SYSTEM_IDS[0]].first, begun = lesson && last?.id === lesson ? last : null;
   return <div className="home">
     <Backdrop className="home-map" />
     <div className="home-panel">
       <h1>bypass<small>排一份讓大家都上得了車的班表</small></h1>
       <nav aria-label="主選單">
-        {last && def && <button className="go" onClick={() => onLine(last.id)}><span>繼續上次<small>{SYSTEMS[last.system].name}　{def.line.name}，目標 {last.best} / {def.course.goals.length}</small></span><Badge id={last.id} /><ArrowIcon /></button>}
-        <button className={last ? undefined : 'go'} onClick={onStart}>{last ? <>開始遊戲<small>選擇鐵路系統</small></> : <><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></>}</button>
-        <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>
+        {lesson ? <button className="go" onClick={() => onLine(lesson)}><span>新手教學<small>{begun ? `接著玩，目標 ${begun.best} / ${def!.course.goals.length}` : '從一條線開始，邊玩邊學'}</small></span><ArrowIcon /></button> : <>
+          <button className="go" onClick={onStart}><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></button>
+          {last && def && <button onClick={() => onLine(last.id)}>繼續上次<small>{def.line.name}，目標 {last.best} / {def.course.goals.length}</small><Badge id={last.id} /></button>}
+          <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>
+        </>}
       </nav>
       {open && <div className="home-set">
         <button aria-pressed={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet); if (quiet) play('tap'); }}>音效<b>{quiet ? '關' : '開'}</b></button>
@@ -30,7 +33,7 @@ export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: (
         {played.length ? played.map((id) => <button key={id} onClick={() => download(saveOf(id))}>匯出{SYSTEMS[id].short}進度</button>) : <button disabled>匯出進度</button>}
         {note && <p role="status">{note}</p>}
       </div>}
-      <p className="home-foot">開發中的版本，不是任何鐵路公司的官方作品。<button className="link" onClick={() => setCredits(true)}>資料來源與授權</button></p>
+      <p className="home-foot"><span>開發中的版本，不是任何鐵路公司的官方作品。</span>{lesson && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>設定</button>}<button className="link" onClick={() => setCredits(true)}>資料來源與授權</button></p>
       {credits && <Credits onClose={() => setCredits(false)} />}
     </div>
   </div>;

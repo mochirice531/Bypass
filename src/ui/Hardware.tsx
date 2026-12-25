@@ -22,9 +22,9 @@ const OPTIONS: { id: Points; name: string; /** 圖示下的短名 */ tag: string
 const Why = ({ p }: { p: Price }) => <span className="fee" title="在基本費用上再加"><span className={p.busy ? 'up' : ''}>+{p.busy} {['人流少', '人流多', '人流很多'][p.busy]}</span><span>+{p.under} {p.under ? '地下' : '地面'}施工</span></span>;
 
 /** 加蓋、拆除按鈕：額度不夠時寫出還差多少 */
-function Build({ on, cost, left, name, words = ['加蓋', '拆除'], onClick }: { on: boolean; cost: number; left: number; name: string; words?: [string, string]; onClick: () => void }) {
+function Build({ on, cost, left, name, words = ['加蓋', '拆除'], hint, onClick }: { /** 聚光提示的目標 */ hint?: string; on: boolean; cost: number; left: number; name: string; words?: [string, string]; onClick: () => void }) {
   const lack = !on && cost > left;
-  return <button className={`txt ${on ? 'quiet' : 'on'}`} aria-label={`${on ? words[1] : words[0]}${name}，${on ? '空出' : '佔用'} ${money(cost)}`} disabled={lack} onClick={onClick}>{lack ? `還差 ${money(cost - left)}` : on ? `${words[1]}，空出 ${money(cost)}` : `${words[0]}　${money(cost)}`}</button>;
+  return <button data-hint={hint} className={`txt ${on ? 'quiet' : 'on'}`} aria-label={`${on ? words[1] : words[0]}${name}，${on ? '空出' : '佔用'} ${money(cost)}`} disabled={lack} onClick={onClick}>{lack ? `還差 ${money(cost - left)}` : on ? `${words[1]}，空出 ${money(cost)}` : `${words[0]}　${money(cost)}`}</button>;
 }
 
 /** 一種擴建：小圖例、名稱與用途、按鈕 */
@@ -81,7 +81,7 @@ export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPl
   const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side, side === 'to' ? 0 : end), near: side === 'to' ? i - 1 : i, origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
   const depot = hw.depot.includes(i), has = hw.passing.includes(i), wide = hw.platform.includes(i), p = price(line, 'passing', i);
   return <>
-    <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" onClick={onPassing} />}>慢車等候，讓通過的快車先走</Item>
+    <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" hint="build-passing" onClick={onPassing} />}>慢車等候，讓通過的快車先走</Item>
     {tools.has('platform') && has && <Item pic="platform" name="多月台" on={wide} action={<Build on={wide} cost={COST.platform} left={left} name="多月台" words={['改建', '改回']} onClick={onPlatform} />}>停靠的快車也能超車，旅客在對面換車。旁邊有橫渡線時，{QUICK}就能掉頭</Item>}
     {wide && meets !== null && <div className="row"><span>快慢車在此接續</span><b>{meets ? `每小時 ${meets} 次` : '目前沒有'}</b></div>}
     {depot && <div className="row"><span>機廠<small>列車可以在這裡掉頭，能停多列，也不擋正線</small></span><b>既有</b></div>}

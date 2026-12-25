@@ -11,6 +11,7 @@ export interface Now {
   spent: number; // 已用的建設額度
   loops: number; // 有待避線的站數
   sites: number; // 路線圖上標出幾個待避線候選站
+  lesson: boolean; // 新手教學中：下一步由 lessonStep 指
   surge: 'plan' | 'run' | 'done' | null; desk: 'track' | 'table'; placed: number; // 疏運的階段、目前分頁、已排幾組
 }
 
@@ -34,6 +35,8 @@ export interface Hint {
   tour?: true;
   /** 只是指出來看，按在圈內不會執行那個按鈕 */
   look?: true;
+  /** 新手教學的下一步：還沒做到就會再出現，不記進「看過的提示」 */
+  step?: true;
 }
 const calm = (n: Now) => !n.surge;
 const opening = (n: Now) => calm(n) && n.best === 0 && !n.short && n.full > 0, begun = (n: Now) => n.best > 0 || n.short;
@@ -43,13 +46,13 @@ export const HINTS: Hint[] = [
   { id: 'system', target: 'mode-system', title: '人太多，就改班表', more: '在「運行系統」調整車種與班距', tour: true, look: true, mode: 'route', ready: opening, done: begun },
   { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', tour: true, mode: 'system', ready: opening, done: begun },
   { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向。傍晚的人潮會反過來', ready: (n) => calm(n) && n.best >= 5 && n.period === 'pm' && n.own },
-  { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
+  { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && !n.lesson && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
   { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites }, // 正在選候選站時先不打斷
-  { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', ready: (n) => calm(n) && n.sites > 1 },
+  { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', ready: (n) => calm(n) && !n.lesson && n.sites > 1 },
   { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'route' },
   { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「軌道」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
   { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
-  { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && n.best >= 4 },
+  { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && !n.lesson && n.best >= 4 },
   { id: 'lane', target: 'lane', title: '點這條軸，排一班車', more: '人多的時候到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },
   { id: 'begin', target: 'begin', title: '排好就開始', more: '進行中隨時能暫停、加派或調整', ready: (n) => n.surge === 'plan' && n.placed > 0, done: (n) => n.surge === 'run' },
   { id: 'evening', target: 'more-pm', title: '按 ＋，只加傍晚的班次', more: '停靠站和軌道全天共用，只有班距分開', mode: 'system', idle: 3, ready: (n) => calm(n) && n.best >= 5 && n.best < 7 && n.period === 'pm' && n.mode === 'system', done: (n) => n.own },
@@ -59,6 +62,59 @@ export const HINTS: Hint[] = [
   { id: 'platform', target: 'loop', title: '這站能改建成多月台', more: '快慢車能同時停靠；旁邊加橫渡線，還能快速掉頭', mode: 'hard', ready: (n) => calm(n) && n.tools.has('platform') && n.loops > 0 },
   { id: 'dwell', target: 'dwell', title: '停幾秒，也能自己決定', more: '停得短比較快，太短會來不及上下車', mode: 'system', ready: (n) => calm(n) && n.tools.has('dwell') },
 ];
+
+/** 新手教學挑下一步用的現況。班次是每小時幾班，沒有這種車時是 0 */
+export interface Course {
+  best: number; mode: Mode; full: number; short: number; express: number;
+  /** 現在這一版為什麼不能開 */ blocked: 'conflict' | 'fleet' | null;
+  /** 解得開撞線的車站；undefined 是還在找 */ site: number | null | undefined;
+  loops: number; /** 正打開哪一站的面板 */ open: number | null; /** 打開的那一站有待避線 */ built: boolean;
+  names: { site: string; fleet: string };
+}
+const step = (target: string, title: string, more: string, rest: Partial<Hint> = {}): Hint => ({ id: 'step', target, title, more, idle: 1.2, step: true, ready: () => true, ...rest });
+/** 編排班表的一步：照亮那種車的 ＋ 或 − */
+const tap = (target: string, title: string, more: string, idle = 1.2) => step(target, title, more, { mode: 'system', idle });
+const NAME = { full: '全程車', short: '區間車', express: '快車' };
+/**
+ * 新手教學的下一步。畫面下方沒有提示條，所以每一步都直接照亮要按的按鈕或車站。
+ * 照著做一定到得了第一件疏運，tests/progress.test.ts 會實際走一遍。
+ */
+export function lessonStep(n: Course): Hint | null {
+  const less = (k: keyof typeof NAME) => `less-${k}`;
+  /** 待避線蓋的位置配不起來：拆掉換站 */
+  const elsewhere = () => (n.mode !== 'hard' ? step('mode-hard', '待避線能換地方', '到「軌道」拆掉它，再挑別的站', { idle: 4 })
+    : n.open !== null && n.built ? step('build-passing', '按「拆除」', '額度會空出來，再蓋到別站') : step('loop', '點有待避線的站', '拆掉它，換一站試試', { mode: 'hard' }));
+  if (!n.full) return tap('add-full', '加開全程車', '每一站都要有車停');
+  if (n.blocked === 'fleet') return tap(less(n.full > 8 ? 'full' : n.short > 6 ? 'short' : n.express > 2 ? 'express' : 'full'), '車不夠了，按 −', n.names.fleet);
+  if (n.blocked === 'conflict') {
+    // 有快車才需要待避線；達成第三級以後改調班距
+    if (n.express && (!n.loops || n.best < 3)) {
+      if (n.site === undefined) return null;
+      if (n.site !== null) {
+        if (n.mode !== 'hard') return step('mode-hard', '快車追上慢車了', '到「軌道」蓋待避線，讓慢車先讓開');
+        if (n.open === n.site) return step('build-passing', '按「加蓋」', '會佔用建設額度，拆掉就空出來');
+        return step(`[data-at="${n.site}"]`, `點${n.names.site}`, '慢車在這一站等，快車就能先走', { mode: 'hard' });
+      }
+    }
+    if (n.best < 3 && n.loops && n.express === 2 && n.full <= 8 && n.short <= 4) return elsewhere();
+    const why = '後面的車追上前車了';
+    if (n.full < 6) return tap('more-full', why, '全程車按 ＋，讓時刻錯開');
+    if (n.best >= 3 && n.full === 6 && n.short && n.short < 6) return tap('more-short', why, '區間車按 ＋，讓時刻錯開');
+    const k = n.express > 2 ? 'express' : n.full > 8 && n.express ? 'full' : n.short > 2 ? 'short' : 'full';
+    return tap(less(k), why, `${NAME[k]}按 −，讓時刻錯開`);
+  }
+  if (n.best >= 4) return step('mark', '點黃色圓鈕接任務', '省下的預備車，這時派得上用場', { mode: 'route' });
+  if (!n.short) return tap('add-short', '先加開區間車', '只跑最擠的那一段，車來得更密');
+  if (n.best < 2) return n.full < 8 ? tap('more-full', '按 ＋，車來得更密', '最擠的是全程車，就從它開始', 4) : tap('more-short', '區間車也按 ＋', '只補最擠的那一段，比較省車', 4);
+  if (!n.express) return tap('add-express', '加開快車', '少停幾站，遠程旅客早點到');
+  if (n.best === 2) return n.full < 8 ? tap('more-full', '全程車再密一點', '人少擠一點，快車也開得順', 4) : step('goals', '還差一點', '點開目標，看現在差多少', { mode: 'system', idle: 8 });
+  if (n.full > 6) return tap(less('full'), '省下幾組車，按 −', '全程車跑得最遠，也最佔車', 4);
+  if (n.short < 6) return tap('more-short', '改由區間車補上', '只跑最擠的那一段，比較省車', 4);
+  // 班距都對了還不夠：待避線蓋的位置讓快車等太久
+  if (n.express > 2) return tap(less('express'), '快車按 −', '開太多班，車輛就省不下來', 4);
+  if (!n.loops) return step('goals', '還差一點', '點開目標，看現在差多少', { mode: 'system', idle: 8 });
+  return elsewhere();
+}
 export const TOUR = HINTS.filter((h) => h.tour);
 /** 把現況填進文字與目標 */
 export const fillHint = (h: Hint, facts: Record<string, string | number>): Hint => { const f = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => String(facts[k] ?? '')); return { ...h, target: f(h.target), title: f(h.title), more: f(h.more) }; };

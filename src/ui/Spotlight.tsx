@@ -35,7 +35,7 @@ export function Spotlight({ hint, step, onClose, onSkip }: { hint: Hint; /** 連
   if (!spot) return null;
   const { x, y, r, tilt, right, under } = spot, reach = r + GAP;
   return (
-    <div className="spotlight" ref={ref} role="dialog" aria-modal="true" aria-label={`${hint.title}。${hint.more}`} tabIndex={-1}
+    <div className="spotlight" data-pop ref={ref} role="dialog" aria-modal="true" aria-label={`${hint.title}。${hint.more}`} tabIndex={-1}
       onClick={(e) => { const hit = Math.hypot(e.clientX - x, e.clientY - y) <= r; const at = target(); onClose(); if (hit && !hint.look) at?.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: e.clientX, clientY: e.clientY })); }}>
       <div className="beam" style={{ left: x - r, top: y - r, width: r * 2, height: r * 2 }} />
       <p className={under ? 'under' : undefined} style={under ? { top: y + r + 16 } : { left: x, top: y, transform: `rotate(${right ? tilt : -tilt}deg) translate(${right ? reach : -reach}px,-50%)${right ? '' : ' translateX(-100%)'}`, textAlign: right ? 'left' : 'right' }} aria-live="polite">

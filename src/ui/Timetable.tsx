@@ -24,7 +24,7 @@ export function Headway({ service: s, hint, max = Infinity, onSet }: { service: 
   const n = Math.max(s.departs[0].length, s.departs[1].length);
   const less = PER_HOUR.filter((x) => x < n).at(-1), more = PER_HOUR.find((x) => x > n && x <= max);
   return <span className="step">
-    <button aria-label={`${s.name}減少班次`} disabled={!less} onClick={() => onSet(perHour(less!), true)}>−</button>
+    <button data-hint={`less-${s.id}`} aria-label={`${s.name}減少班次`} disabled={!less} onClick={() => onSet(perHour(less!), true)}>−</button>
     <output>{headway(s)}</output>
     <button data-hint={hint ?? `more-${s.id}`} aria-label={`${s.name}增加班次`} disabled={!more} onClick={() => onSet(perHour(more!), true)}>＋</button>
   </span>;

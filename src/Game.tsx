@@ -15,8 +15,8 @@ import { ArrowIcon, Check, ClockIcon, Coin, DiagramIcon, HardIcon, MapIcon, Menu
 import { Board, PICT } from './ui/Board.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
 import { bestSite } from './core/evaluate.ts';
-import { fillHint, HINTS, replayable, TOUR, type Hint, type Now } from './data/hints.ts';
-import { adopt, cityNow, download, jointTrust, keepLine, keepSum, linkTrust, mayAdopt, pickFile, systemNow, type Progress } from './ui/save.ts';
+import { fillHint, lessonStep, HINTS, replayable, TOUR, type Hint, type Now } from './data/hints.ts';
+import { adopt, cityNow, download, jointTrust, keepLine, keepSum, learned, linkTrust, mayAdopt, pickFile, systemNow, type Progress } from './ui/save.ts';
 import { prepareCut } from './core/cut.ts';
 import { sudden } from './data/events.ts';
 import { Poster } from './ui/Poster.tsx';
@@ -136,8 +136,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
     const old = records[e.id], next = !old || grade > old.grade || (grade === old.grade && used < old.used) ? { ...records, [e.id]: { grade, used } } : records, count = (l: typeof records) => Object.keys(l).length;
     const pay = all ? 0 : points(best, next, extra) - points(best, records, extra);
     setRecords(next);
-    setFresh({ tools: all || !tutorial ? [] : newTools({ best, surges: surges }, { best, surges: count(next) }), points: pay, opened: opens(def.id, pay, false), alarm: !!emergency && surges < emergency.after && count(next) >= emergency.after });
+    setFresh({ tools: all || !tutorial ? [] : newTools({ best, surges: surges }, { best, surges: count(next) }), points: pay, opened: [...(tutorial && !learned() ? ['新手教學完成！其他路線也能玩了，這裡的進度會留著。'] : []), ...opens(def.id, pay, false)], alarm: !!emergency && surges < emergency.after && count(next) >= emergency.after });
   });
+  /** 進來時還沒結束新手教學 */ const [novice] = useState(() => tutorial && !learned());
   const surges = Object.keys(records).length, surged = surges > 0, /** 慶祝之前先不透露新工具 */ known = wave && win ? win.from : best, tools = useMemo(() => toolsAt(known, all || !tutorial, surges), [known, all, tutorial, surges]);
   /** 建設額度：全部開放時給滿 */
   const trust = all ? mostTrust(course, ALL_EVENTS.length) : points(best, records, extra) + jointTrust(def.id) + linkTrust(def.id), spent = spentOn(line, level.start.hardware, plan.hardware) + dues, left = trust - spent;
@@ -261,8 +262,10 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   /** 要先處理哪個時段：早尖峰最優先；晚尖峰有要求以後才提醒其他時段 */
   const trouble: PeriodId | null = blocked.am ? 'am' : known < MORNING && !all ? null : (['pm', 'noon', 'night'] as const).find((id) => blocked[id]) ?? null;
   const advice = useAdvice(part, period.id, partV?.blocked === 'conflict' && trouble === period.id && tools.has('express') && !through, left);
+  /** 新手教學：到完成第一件疏運為止。不顯示提示條與候選站，下一步直接照亮要按的地方。關掉引導的人照舊看提示條 */
+  const lesson = !!novice && guided && !all && !surged && best < ALL;
   /** 待避線的候選站：買得起時才標在路線圖上，讓玩家比較後自己選 */
-  const sites = useMemo(() => (!pending && advice && !(advice.left === 0 && advice.cost > left) ? advice.sites.filter((s) => s.cost <= left) : []), [pending, advice, left]), /** 解得開撞線的候選站 */ lit = bestSite(sites);
+  const found = useMemo(() => (!pending && advice && !(advice.left === 0 && advice.cost > left) ? advice.sites.filter((s) => s.cost <= left) : []), [pending, advice, left]), /** 解得開撞線的候選站。新手教學挑最不擠的，之後省車才有餘裕 */ lit = bestSite(lesson ? found.map((s) => ({ ...s, cost: 0 })) : found), sites = lesson ? [] : found;
 
   const flowOf = useCallback((h: number) => { const g = good.current.get(h); return g ? (g.flow ??= makeFlow(lineAt(h), g.e.plan, g.e.result)) : null; }, []);
   useLayoutEffect(() => setDay(flowOf, (h) => { const g = good.current.get(h); return !!g && crowdOf(g.e.result) >= BUSY; }), [flowOf]);
@@ -413,9 +416,16 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   }, [am, best]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 新手引導：同時只出現一則，已經自己做過的不再出現 ----
-  const now: Now = { best, tools, mode, diagram, period: period.id, own: differs(plan, 'pm'), full: Math.max(0, ...plan.services.filter((s) => s.id.startsWith('full')).map((s) => s.departs[0].length)), short: plan.services.some((s) => s.id.startsWith('short')), jam: !!jam, spent, loops: plan.hardware.passing.length, sites: sites.length, surge: ev?.phase ?? null, desk, placed: ev?.xs.length ?? 0 };
+  const now: Now = { best, tools, mode, diagram, period: period.id, own: differs(plan, 'pm'), full: Math.max(0, ...plan.services.filter((s) => s.id.startsWith('full')).map((s) => s.departs[0].length)), short: plan.services.some((s) => s.id.startsWith('short')), jam: !!jam, spent, loops: plan.hardware.passing.length, sites: sites.length, lesson, surge: ev?.phase ?? null, desk, placed: ev?.xs.length ?? 0 };
   const facts = { rate: Math.round(am?.result.peak?.value ?? 0), spot: jam?.i ?? 0, name: jam ? name(jam.i) : '', left: jam ? fmt(jam.left) : '' };
-  const showHint = (h: Hint, wait = 120) => { learn(h.id); if (h.mode) { setMode(h.mode); setDiagram(false); } if (wait) setTimeout(() => setHint(fillHint(h, facts)), wait); else setHint(fillHint(h, facts)); };
+  const seen = useRef(new Set<string>());
+  const showHint = (h: Hint, wait = 120) => {
+    if (h.step) { if (h.target.startsWith('[')) setNet(false); } else learn(h.id);
+    seen.current.add(h.target + h.title);
+    // 新手教學只排早尖峰
+    if (h.step && h.mode === 'system' && period.id !== 'am') tuneAt('am'); else if (h.mode) { setMode(h.mode); setDiagram(false); }
+    if (wait) setTimeout(() => setHint(fillHint(h, facts)), wait); else setHint(fillHint(h, facts));
+  };
   /** 開場說明一則接一則，其他提示關掉後先留時間給玩家 */
   const closeHint = () => {
     const k = hint?.tour ? TOUR.findIndex((h) => h.id === hint.id) : -1, after = k < 0 ? undefined : TOUR.slice(k + 1).find((h) => h.ready(now) && !h.done?.(now));
@@ -426,17 +436,24 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   const closed = useRef(0);
   /** 開場說明還沒講完：先不讓按鈕閃爍，免得一進來只看到它 */
   const touring = tutorial && guided && !all && TOUR.some((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now));
-  const quietly = tutorial && guided && !all && !hint && !win && !wave && !pop && !note && !pending && ev?.phase !== 'done';
-  const next = HINTS.find((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now));
+  const rate = (type: string) => { const s = plan.services.find((x) => x.id.startsWith(type)); return s ? Math.max(1, s.departs[0].length) : 0; }, stuck = amV?.blocked, at = pop?.kind === 'station' && mode === 'hard' ? pop.i : null;
+  const todo = !lesson || touring || ev || !am || (stuck && stuck !== 'conflict' && stuck !== 'fleet') ? null : lessonStep({
+    best, mode: diagram ? 'system' : mode, full: rate('full'), short: rate('short'), express: rate('express'), blocked: (stuck ?? null) as 'conflict' | 'fleet' | null, loops: plan.hardware.passing.length, open: at, built: at !== null && plan.hardware.passing.includes(at),
+    // 只加一處不夠、額度又蓋不完時，改調班距
+    site: stuck !== 'conflict' ? null : period.id !== 'am' || advice === undefined ? undefined : advice && !advice.left && lit ? lit.i : null,
+    names: { site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} 組車，這份班表要 ${am.result.fleet} 組` },
+  });
+  const quietly = tutorial && guided && !all && !hint && !win && !wave && (!pop || todo?.target === 'build-passing') && !note && !pending && ev?.phase !== 'done';
+  const repeat = !!todo && seen.current.has(todo.target + todo.title), other = stuck && lesson && !ev ? undefined : HINTS.find((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now)), next = repeat ? other ?? todo : todo ?? other;
   useEffect(() => { for (const h of HINTS) if (h.done?.(now)) learn(h.id); });
   useEffect(() => {
     if (!quietly || !next) return;
     // 一次只教一件：上一則關掉後，先留時間讓玩家自己操作
-    const rest = ev ? 0 : SPACING - (Date.now() - closed.current);
+    const rest = ev || (next.step && !repeat) ? 0 : (next.step ? AGAIN : SPACING - (Date.now() - closed.current));
     const id = setTimeout(() => showHint(next), Math.max((next.idle ?? 0.6) * 1000, rest));
     return () => clearTimeout(id);
     // 每次改班表都重新計時
-  }, [quietly, next?.id, plan, ev?.xs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [quietly, next && next.id + next.target + next.title, plan, ev?.xs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 自動存檔 ----
   const sum = useMemo(() => (am ? sumOf(def, am, amV?.blocked) : undefined), [def, am, amV]);
@@ -568,6 +585,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   const upTo = win && win.to > win.from ? win.to - 1 : best, batch = upTo < MORNING ? [0, MORNING] : [MORNING, ALL];
   const chip = (k: number) => <span key={k} title={`${goalText(k)}：${course.goals[k].teach}`} className={`${k < known ? 'done' : k === known ? 'next' : ''} ${win && !wave && k >= win.from && k < win.to ? 'fresh' : ''}`}><i>{k < known && <Check />}</i>{goalName(k)}</span>;
 
+  /** 新手教學沒有提示條；只有照亮按鈕說不清楚的問題（停靠站、掉頭等）才寫成文字 */
+  const hush = lesson && !note && !error && (!partV?.blocked || partV.blocked === 'conflict' || partV.blocked === 'fleet');
+
   /** 路線圖上的標記：該施工的車站，或是疏運任務 */
   const marks = sites.length && !still
     ? sites.map((s) => ({ i: s.i, text: money(s.cost), site: true, lit: s === lit, onOpen: (el: Element) => open({ kind: 'station', i: s.i }, el) }))
@@ -647,7 +667,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
 
       {ev ? <SurgeStatus ev={ev} acts={acts} grade={grade} got={records[ev.base.event.id]?.grade ?? 0} total={trust} free={all} fresh={fresh} hopeless={hopeless} halt={error || trial.error || normal.error ? '計算發生錯誤，請改回平常班表。' : halt} busy={busy} onBegin={() => { setDesk('track'); setLook('platform'); acts.begin(); }} onTable={() => { acts.again(); setDesk('table'); }} onLeave={leave} onHelp={advised ? () => acts.help(advised) : null} /> : win && !wave ? (
         <div className="status win" role="status">
-          <strong>{win.to >= ALL && win.from < ALL ? `${tutorial ? '新手教學' : line.name}完成！` : ''}{win.to > win.from ? `${course.goals.slice(win.from, win.to).map((_, k) => goalName(win.from + k)).join('、')} 達成` : win.extra.length ? `${win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}，做到了` : '兩項同時做到'}</strong>
+          <strong>{win.to >= ALL && win.from < ALL ? `${tutorial && !surged ? '新手教學' : line.name}完成！` : ''}{win.to > win.from ? `${course.goals.slice(win.from, win.to).map((_, k) => goalName(win.from + k)).join('、')} 達成` : win.extra.length ? `${win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}，做到了` : '兩項同時做到'}</strong>
           <span>{win.gains.map((x) => <span key={x}>{x}</span>)}{win.to > win.from && win.extra.length > 0 && <span>進階要求「{win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}」也做到了。</span>}{win.opened.map((x) => <span key={x}><b>{x}</b></span>)}{win.duo && <span><b>最後的挑戰完成：同一份班表同時做到兩項要求。</b></span>}{!all && tutorial && newTools({ best: win.from, surges }, { best: win.to, surges }).map((x) => <span key={x.tool}><b>{x.tool === 'surge' ? '新任務' : '新工具'}：{x.name}。</b>{x.use}</span>)}{!tutorial && !all && EVENTS.length > 0 && win.from < SURGE_AT && win.to >= SURGE_AT && <span><b>新任務：{EVENTS[0].name}。</b>點路線圖下方的圖示看任務。</span>}{!tutorial && win.to > win.from && win.to < ALL && <span><b>下一級：{win.to >= MORNING ? '傍晚 ' : ''}{goalText(win.to)}。</b>{stop(course.goals[win.to].teach)}</span>}</span>
           {win.pay > 0 && <Pay v={win.pay} total={trust} />}
           {((win.to >= ALL && win.from < ALL) || win.opened.length > 0) && <button className="txt" onClick={onCity}>看路網</button>}
@@ -656,10 +676,10 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
         </div>
       ) : still && best >= ALL && !wave && !note && !error ? (
         <div className="status rest" role="status">{trouble ? <><span className="warn">{periodOf(trouble).name}的班表還不能開，路線上照上一版行駛。</span><button className="txt fwd" onClick={() => tuneAt(trouble)}>去處理<NextIcon /></button></> : need ? <><span className="warn">{need.message}</span><button className="txt" onClick={openCross}>看直通車</button></> : farDown ? <><span className="warn">{farDef!.line.name}{farDown.why ? `：${farDown.why}` : `${farDown.text}。`}</span><button className="txt" onClick={openCross}>看直通車</button></> : <button className="link" onClick={() => go('system')}>改班表</button>}</div>
-      ) : (
+      ) : hush ? null : (
         <div className={`status ${trouble ? 'blocked' : ''}`} role="status">
           <span><Say text={note || (error ? '計算發生錯誤，請用選單復原上一步。' : wave ? (show.current < 3000 ? '新班表上路。' : '新班表上路，看看月台。') : guide?.text ?? '正在計算班表。')} /></span>
-          {note ? <button className="txt" onClick={() => setNote('')}>知道了</button> : !error && !wave && guide?.act && <button data-hint={guide.label === '加開區間車' ? 'add-short' : undefined} className={`txt ${guide.pulse ? 'pulse' : ''} ${guide.go ? 'fwd' : ''}`} disabled={pending} onClick={guide.act}>{guide.label}{guide.go && <NextIcon />}</button>}
+          {note ? <button className="txt" onClick={() => setNote('')}>知道了</button> : !error && !wave && guide?.act && <button className={`txt ${guide.pulse ? 'pulse' : ''} ${guide.go ? 'fwd' : ''}`} disabled={pending} onClick={guide.act}>{guide.label}{guide.go && <NextIcon />}</button>}
         </div>
       )}
       <footer className={pending ? 'pending' : ''}>
@@ -796,6 +816,7 @@ const stop = (t: string) => (/[。？！]$/.test(t) ? t : `${t}。`);
 const SURGE_AT = 2; // 【教學以外的路線，達成幾級後出現疏運】
 const BUSY = 110; // 【走完一天時，擠到幾 % 就放慢】
 const SPACING = 15000; // 【兩則提示至少隔多久】毫秒
+const AGAIN = 20000; // 【新手教學同一步停手多久後再提示】毫秒
 const NONE = new Set<Tool>(), STOPS = new Set<Tool>(['stops']), noop = () => {};
 
 const IDLE = 6000; // 【沒有操作多久後淡出切換列與選單】毫秒
