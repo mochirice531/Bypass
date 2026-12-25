@@ -7,6 +7,7 @@ export interface Now {
   best: number; tools: Set<Tool>; mode: Mode; diagram: boolean;
   period: PeriodId; own: boolean; // 正在看哪個時段；晚尖峰的班距是否已經另外設定
   full: number; // 全程車每小時幾班
+  short: boolean; jam: boolean; // 已經加開區間車；有車站的人上不了車
   spent: number; // 已用的建設額度
   loops: number; // 有待避線的站數
   sites: number; // 路線圖上標出幾個待避線候選站
@@ -20,7 +21,7 @@ export interface Now {
  */
 export interface Hint {
   id: string;
-  target: string; // 對應元素的 data-hint
+  target: string; // 對應元素的 data-hint。開頭是 [ 時當成選擇器
   title: string; // 照亮時的大字：要做什麼
   more: string; // 小字：做了會怎樣
   ready: (n: Now) => boolean;
@@ -29,9 +30,18 @@ export interface Hint {
   mode?: Mode;
   /** 停手幾秒後才出現，讓玩家先自己試 */
   idle?: number;
+  /** 開場說明：一則接一則，看完才讓「加開區間車」閃爍。文字裡的 {…} 由現況填入 */
+  tour?: true;
+  /** 只是指出來看，按在圈內不會執行那個按鈕 */
+  look?: true;
 }
 const calm = (n: Now) => !n.surge;
+const opening = (n: Now) => calm(n) && n.best === 0 && !n.short && n.full > 0, begun = (n: Now) => n.best > 0 || n.short;
 export const HINTS: Hint[] = [
+  { id: 'rate', target: 'rate', title: '混雜率 {rate}%', more: '100% 是剛好載滿，數字越大越擠', tour: true, look: true, mode: 'route', idle: 1.6, ready: opening, done: begun },
+  { id: 'jam', target: '[data-spot="{spot}"]', title: '{name}塞爆了', more: '車太滿，每小時約 {left} 人上不了車', tour: true, look: true, mode: 'route', ready: (n) => opening(n) && n.jam, done: begun },
+  { id: 'system', target: 'mode-system', title: '人太多，就改班表', more: '在「運行系統」調整車種與班距', tour: true, look: true, mode: 'route', ready: opening, done: begun },
+  { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', tour: true, mode: 'system', ready: opening, done: begun },
   { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向。傍晚的人潮會反過來', ready: (n) => calm(n) && n.best >= 5 && n.period === 'pm' && n.own },
   { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
   { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites }, // 正在選候選站時先不打斷
@@ -49,5 +59,8 @@ export const HINTS: Hint[] = [
   { id: 'platform', target: 'loop', title: '這站能改建成多月台', more: '快慢車能同時停靠；旁邊加橫渡線，還能快速掉頭', mode: 'hard', ready: (n) => calm(n) && n.tools.has('platform') && n.loops > 0 },
   { id: 'dwell', target: 'dwell', title: '停幾秒，也能自己決定', more: '停得短比較快，太短會來不及上下車', mode: 'system', ready: (n) => calm(n) && n.tools.has('dwell') },
 ];
-/** 已經開放、可以在選單重看的提示。只有疏運中才看得到的不列 */
-export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'begin'].includes(h.id) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : h.id === 'trust' || h.id === 'goals' ? 'system' : n.mode }));
+export const TOUR = HINTS.filter((h) => h.tour);
+/** 把現況填進文字與目標 */
+export const fillHint = (h: Hint, facts: Record<string, string | number>): Hint => { const f = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => String(facts[k] ?? '')); return { ...h, target: f(h.target), title: f(h.title), more: f(h.more) }; };
+/** 已經開放、可以在選單重看的提示。只有疏運中才看得到的不列；開場說明只列第一則，會接著播完 */
+export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'begin'].includes(h.id) && (!h.tour || h === TOUR[0]) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : h.id === 'trust' || h.id === 'goals' ? 'system' : n.mode }));

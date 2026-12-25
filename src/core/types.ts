@@ -62,6 +62,8 @@ export interface Service {
   auto: boolean;
   /** 玩家手動指定的停車秒數；沒有列出的站由系統設為足夠上下車的秒數 */
   dwell?: Record<number, number>;
+  /** 直通車在這條線上的一半：from 是跨線的站，在那裡不掉頭，直接開進另一條線。只由 through.ts 產生，不存檔 */
+  link?: true;
 }
 
 /** 橫渡線方向照畫面上的形狀；siding 是袋狀軌 */
@@ -97,6 +99,7 @@ export interface Train {
   run: Stop[]; // 依行進順序
   alt?: boolean; // 在交叉橫渡線旁掉頭時，改走另一股
   fast?: boolean; // 走增建的軌道
+  link?: true; // 直通車：在 from 端接到另一條線。到達那裡時，run 最後一站的 dep 是開進另一條線的時刻
 }
 
 export interface Conflict {
@@ -129,7 +132,7 @@ export interface Assignment {
 }
 
 /** 一班車在各站的上下車人數，索引為站 */
-export interface Riders { on: number[]; off: number[] }
+export interface Riders { on: number[]; off: number[]; /** 直通車才有：坐著跨過轉乘站、沒有下車的人。這些人算在 on 或 off 的跨線站裡，但不在月台上 */ stay?: number }
 
 export interface Result {
   trains: Train[];

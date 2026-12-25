@@ -5,7 +5,7 @@ import { FUND, money, STAR_PAY } from '../core/trust.ts';
 import type { UNLOCKS } from '../core/unlock.ts';
 import { fmt, num } from './text.ts';
 import { setPlaying, usePlaying } from './clock.ts';
-import { Coin, Stars } from './icons.tsx';
+import { Coin, NextIcon, Stars } from './icons.tsx';
 import { useLine } from './line.ts';
 import { advice as surgeAdvice, eventClock, near, RunText } from './Surge.tsx';
 import type { Surge, SurgeActs } from './useSurge.ts';
@@ -23,7 +23,7 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
     return () => removeEventListener('keydown', key);
   }, [phase, playing, halt, busy, onBegin]);
   if (phase !== 'done') return <div className={`status ${phase === 'plan' && halt ? 'blocked' : ''}`} role="status">{phase === 'plan' && halt ? <span>臨時班表還不能開：{halt}</span> : <RunText ev={ev} />}
-    {phase === 'plan' ? <button className="txt pulse" data-hint="begin" disabled={!!halt || busy} onClick={onBegin}>開始</button> : <>
+    {phase === 'plan' ? <button className="txt pulse fwd" data-hint="begin" disabled={!!halt || busy} onClick={onBegin}>開始<NextIcon /></button> : <>
       <button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button>
       <button className="txt" onClick={() => acts.again()}>重來</button>
       {(xs.length === most(b) || !b.reserve) && <button className="txt" onClick={acts.skip}>直接看結果</button>}</>}</div>;
@@ -42,9 +42,9 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
       </span>
       {fresh && !o.fail && fresh.points > 0 && <Pay v={fresh.points} total={total} />}
       {o.fail && ev.tries >= 2 && b.reserve > 0 && !ev.helped && !hopeless && <button className="txt" disabled={!onHelp} onClick={onHelp ?? undefined}>{onHelp ? '照建議排一次' : '正在找建議'}</button>}
-      {o.fail && !sudden(e) && <button className={`txt ${hopeless ? 'pulse' : ''}`} onClick={onTable}>改臨時班表</button>}
-      <button className={`txt ${o.fail && !hopeless ? 'pulse' : ''}`} onClick={() => acts.again()}>{o.fail ? '調整後再試' : '再試一次'}</button>
-      <button className={`txt ${o.fail ? '' : 'on'}`} onClick={onLeave}>回平常班表</button>
+      {o.fail && !sudden(e) && <button className={`txt ${hopeless ? 'pulse fwd' : ''}`} onClick={onTable}>改臨時班表{hopeless && <NextIcon />}</button>}
+      <button className={`txt ${o.fail && !hopeless ? 'pulse fwd' : ''}`} onClick={() => acts.again()}>{o.fail ? '調整後再試' : '再試一次'}{o.fail && !hopeless && <NextIcon />}</button>
+      <button className={`txt fwd ${o.fail ? '' : 'on'}`} onClick={onLeave}>回平常班表<NextIcon /></button>
     </div>);
 }
 

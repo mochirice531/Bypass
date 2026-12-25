@@ -8,6 +8,9 @@ import { systemOf, type SystemId } from '../data/network.ts';
 import { SYSTEMS, SYSTEM_IDS } from '../data/systems.ts';
 import { PERIODS } from '../data/periods.ts';
 import { linked } from '../core/route.ts';
+import { JUNCTIONS, type Junction } from '../data/junctions.ts';
+import { awake } from '../core/day.ts';
+import { THRU, type Through } from '../core/through.ts';
 import type { Record1 } from './Surge.tsx';
 
 /** 一條路線的進度 */
@@ -20,12 +23,15 @@ export interface Progress {
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
 export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number }
+/** 一處跨線橫渡線。直通車只存在這裡，路線自己的班表不含它 */
+export interface LinkSave { built: boolean; /** 停開是 null */ through: Through | null; /** 完成過聯合要求 */ done: boolean }
 /** 一個鐵路系統一份進度，存在這台電腦的瀏覽器裡，也是匯出檔案的內容 */
 export interface CitySave {
   v: 3; city: SystemId;
   /** 上次玩的路線 */ last: LineId | null;
   lines: Partial<Record<LineId, Progress>>;
   /** 城市事件的成績 */ joint: Record<string, Record1>;
+  /** 跨線橫渡線，以 Junction.id 為鍵。只有臺北有 */ links: Record<string, LinkSave>;
   /** 出現過的一次性提醒 */ seen: string[];
 }
 /** 臺北沿用原本的位置，舊的進度才接得上 */
@@ -43,15 +49,15 @@ const text1 = (v: unknown) => typeof v === 'string';
 const record = (r: unknown) => object(r) && whole(r.grade, 0, 3) && whole(r.used, 0, 99);
 
 /** 班表與設備要符合這條路線：站數、機廠位置 */
-function checks({ line, level }: LineDef) {
+function checks({ line, level, templates }: LineDef) {
   const n = line.stations.length, station = (x: unknown) => whole(x, 0, n - 1), section = (x: unknown) => whole(x, 0, n - 2);
-  const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
+  const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id !== THRU && x.link === undefined && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
     && station(x.from) && station(x.to) && (x.from as number) < (x.to as number) && linked(line, x.from as number, x.to as number) && list(x.skip, station) && Array.isArray(x.departs) && x.departs.length === 2 && x.departs.every((l) => list(l, second) && l.length <= 40)
     && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))));
   const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && (x as unknown[]).length <= MAX_SERVICES && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
-  /** 各時段的班次：時段與車種都要存在，而且至少留一種車 */
+  /** 各時段的班次：時段與車種都要存在。開局班表會替還沒加開的車種先留班次，所以預設的車種也算 */
   const times = (x: unknown, ids: string[]): boolean => object(x) && Object.entries(x).every(([id, own]) => PERIODS.some((p) => p.id === id && id !== 'am') && object(own)
-    && Object.entries(own).every(([k, v]) => ids.includes(k) && whole(v, 0, 40)) && ids.some((k) => own[k] !== 0));
+    && Object.entries(own).every(([k, v]) => (ids.includes(k) || k in templates) && whole(v, 0, 40)));
   const plan = (x: unknown): boolean => {
     if (!object(x) || !services(x.services) || !object(x.hardware)) return false;
     if (x.times !== undefined && !times(x.times, (x.services as Service[]).map((s) => s.id))) return false;
@@ -69,7 +75,7 @@ export function readLine(def: LineDef, x: unknown, old = false): Progress | null
   const count = (v: unknown) => (whole(v, 0, 999) ? v : null);
   if (!list(x.extra, text1) || !list(x.told, text1) || !object(x.records) || !object(x.temps)) return null;
   if (!Object.values(x.records).every(record) || !Object.values(x.temps).every(services)) return null;
-  const rest = { plan: x.plan as Plan, temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true };
+  const rest = { plan: awake(x.plan as Plan), temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true };
   if (old) return { best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, ...rest, moved: true };
   const s = x.sum, sum = object(s) && typeof s.peak === 'number' && typeof s.reserve === 'number' && typeof s.ok === 'boolean' ? { peak: s.peak, reserve: s.reserve, ok: s.ok, ...(typeof s.wait === 'number' && { wait: s.wait }) } : undefined;
   return {
@@ -78,7 +84,24 @@ export function readLine(def: LineDef, x: unknown, old = false): Progress | null
   };
 }
 
-export const EMPTY: CitySave = { v: 3, city: 'taipei', last: null, lines: {}, joint: {}, seen: [] };
+/** 【直通車每小時最多幾班】 */
+export const THRU_MAX = 24;
+/** 直通車的設定：每一半都要從跨線站往外開，而且開得到 */
+function readThrough(j: Junction, x: unknown): Through | null {
+  if (!object(x) || typeof x.name !== 'string' || !x.name || x.name.length >= 40 || typeof x.color !== 'string' || !/^#[0-9a-f]{6}$/i.test(x.color) || !(x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')) return null;
+  const { ends, skips, times } = x, rate = (v: unknown): v is number => whole(v, 0, THRU_MAX);
+  if (!Array.isArray(ends) || ends.length !== 2 || !Array.isArray(skips) || skips.length !== 2 || !rate(x.rate)) return null;
+  if (!j.lines.every((id, k) => { const line = LINES[id]!.line, on = (v: unknown) => whole(v, j.at[k] + 1, ends[k] - 1) && linked(line, v as number, ends[k]); return whole(ends[k], j.at[k] + 1, j.ends[k]) && linked(line, j.at[k], ends[k]) && list(skips[k], on); })) return null;
+  if (times !== undefined && !(object(times) && Object.entries(times).every(([id, v]) => PERIODS.some((p) => p.id === id && id !== 'am') && rate(v)))) return null;
+  return { name: x.name, color: x.color, ...(x.pattern && { pattern: x.pattern as Through['pattern'] }), ends: ends as [number, number], skips: skips as [number[], number[]], rate: x.rate, ...(times && Object.keys(times).length ? { times: times as Through['times'] } : {}) };
+}
+/** 壞掉的略過；只有直通車的設定壞掉時，軌道與成績留著 */
+function readLinks(x: unknown): CitySave['links'] {
+  if (!object(x)) return {};
+  return Object.fromEntries(JUNCTIONS.flatMap((j) => { const v = x[j.id]; return object(v) && typeof v.built === 'boolean' && typeof v.done === 'boolean' ? [[j.id, { built: v.built, through: v.built ? readThrough(j, v.through) : null, done: v.done }]] : []; }));
+}
+
+export const EMPTY: CitySave = { v: 3, city: 'taipei', last: null, lines: {}, joint: {}, links: {}, seen: [] };
 const isSystem = (x: unknown): x is SystemId => SYSTEM_IDS.includes(x as SystemId);
 /** 整座城市的檔案，或只有淡水信義線的舊檔。壞掉的路線略過，其他照常讀進來；全部讀不到才回傳 null */
 export function parse(text: string): CitySave | null {
@@ -94,7 +117,7 @@ export function parse(text: string): CitySave | null {
   if (asked.length && !Object.keys(lines).length) return null;
   return {
     ...EMPTY, city: sys, lines, last: own(x.last) ? x.last : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
-    joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {},
+    joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {}, links: sys === 'taipei' ? readLinks(x.links) : {},
   };
 }
 
@@ -158,8 +181,22 @@ export const saw = (id: string) => { if (!city.seen.includes(id)) keep({ seen: [
 export const trustOf = (def: LineDef, p: Pick<Progress, 'best' | 'records' | 'extra'> | undefined) => (p ? earned(def.course, p.best, Object.values(p.records).map((r) => r.grade), p.extra.length) : 0);
 /** 城市事件給這條路線的額度：和路線事件一樣看幾顆星，兩條線各得一份 */
 export const jointTrust = (id: LineId, save = city) => JOINTS_EVENTS.reduce((a, e) => a + (e.lines.includes(id) ? STAR_PAY[save.joint[e.id]?.grade ?? 0] : 0), 0);
-/** 這條路線的額度總額，含城市事件 */
-export const fundOf = (def: LineDef, save = city) => trustOf(def, save.lines[def.id]) + jointTrust(def.id, save);
+/** 完成聯合要求給這條路線的額度，兩條線各得一份。拆掉也不收回 */
+export const linkTrust = (id: LineId, save = city) => JUNCTIONS.reduce((a, j) => a + (j.lines.includes(id) && save.links[j.id]?.done ? j.trust : 0), 0);
+/** 這條路線的額度總額，含城市事件與跨線橫渡線 */
+export const fundOf = (def: LineDef, save = city) => trustOf(def, save.lines[def.id]) + jointTrust(def.id, save) + linkTrust(def.id, save);
+export const keepLink = (id: string, v: LinkSave) => keep({ links: { ...city.links, [id]: v } });
+/** 只更新一條線給選擇路線的頁面看的現況；還沒玩過的不動 */
+export function keepSum(id: LineId, sum: Summary) {
+  const p = city.lines[id], old = p?.sum;
+  if (p && (!old || (Object.keys({ ...old, ...sum }) as (keyof Summary)[]).some((k) => old[k] !== sum[k]))) keep({ lines: { ...city.lines, [id]: { ...p, sum } } });
+}
+/** 一條線從頭開始：清掉它的進度，跨線橫渡線也拆掉。回傳另一條線，它的班表少了直通車 */
+export function dropLine(id: LineId): LineId[] {
+  const { [id]: _, ...lines } = city.lines, torn = JUNCTIONS.filter((j) => j.lines.includes(id) && city.links[j.id]?.built);
+  keep({ lines, ...(torn.length && { links: { ...city.links, ...Object.fromEntries(torn.map((j) => [j.id, { ...city.links[j.id], built: false, through: null }])) } }) });
+  return torn.map((j) => j.lines[j.lines[0] === id ? 1 : 0]);
+}
 /** 城市事件成功時存檔，只留最好的成績 */
 export function keepJoint(id: string, grade: number, used: number) {
   const old = city.joint[id];

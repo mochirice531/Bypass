@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { above, linked } from '../core/route.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { paramsOf } from '../core/params.ts';
@@ -22,7 +22,7 @@ const fast = (s: { skip: number[] }, id: string) => (id === 'short' ? -1 : s.ski
 export type Edit = (fn: (p: Plan) => Plan, replace?: boolean) => void;
 
 /** 點名稱就能改。Enter 或點別處完成，Esc 取消 */
-function NameField({ service: s, onName }: { service: Service; onName: (text: string) => void }) {
+export function NameField({ service: s, onName }: { service: Service; onName: (text: string) => void }) {
   const [text, setText] = useState<string | null>(null), quit = useRef(false);
   if (text === null) return <button className="nm" aria-label={`${s.name}改名`} title="點一下改名" onClick={() => { quit.current = false; setText(s.name); }}><b>{s.name}</b><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-3L11 2.700l2.300 2.300L6 12.300zM9.500 4.200l2.300 2.300" /></svg></button>;
   return <input className="nm" aria-label="運行系統的名稱" value={text} autoFocus onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value)}
@@ -35,10 +35,11 @@ interface Props {
   selected: string; onSelect: (id: string) => void; timing: string | null; onTiming: (id: string | null) => void;
   /** 臨時班表：平常的班表。只能改班距、停靠站與停開，不能改起訖站或加新的車種 */
   daily?: Plan;
+  /** 固定排在最後的一列：直通車不在這條線自己的班表裡 */ tail?: ReactNode;
 }
 
 /** 運行系統的編排：每種車一列。平常班表與疏運的臨時班表共用 */
-export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily }: Props) {
+export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily, tail }: Props) {
   /** 車種多的路線，每種車各一個按鈕 */
   const def = useLine(), kinds = Object.keys(def.templates).sort((a, b) => fast(def.templates[b as Template], b) - fast(def.templates[a as Template], a)) as Template[], many = kinds.length > 3, rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
   const set = (k: number, patch: Partial<Service>) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
@@ -52,7 +53,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
     onSelect(id);
     let moved = false;
     const go = (ev: PointerEvent) => {
-      const els = [...rows.current!.querySelectorAll<HTMLElement>('.svc')], from = els.findIndex((x) => x.dataset.id === id);
+      const els = [...rows.current!.querySelectorAll<HTMLElement>('.svc[data-id]')], from = els.findIndex((x) => x.dataset.id === id);
       let to = from;
       els.forEach((x, k) => { const b = x.getBoundingClientRect(), mid = b.top + b.height / 2; if (k < from && ev.clientY < mid) to = Math.min(to, k); if (k > from && ev.clientY > mid) to = Math.max(to, k); });
       if (from < 0 || to === from) return;
@@ -87,6 +88,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
         );
       })}
       {off.map((s) => <div key={s.id} className="svc off"><span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span><span className="mute">這次停開</span><span /><button className="txt" aria-label={`${s.name}恢復行駛`} onClick={() => { play('tap'); edit((p) => ({ ...p, services: daily!.services.flatMap((v) => p.services.find((x) => x.id === v.id) ?? (v.id === s.id ? v : [])) })); }}>恢復行駛</button></div>)}
+      {tail}
       {!daily && plan.services.length < MAX_SERVICES && <div className="bar">
         {many ? <><span className="mute">加開</span>{kinds.filter((t) => !plan.services.some((s) => s.id.replace(/\d+$/, '') === t)).map((t) => { const v = def.templates[t]; return <button key={t} className="txt kind" aria-label={`加開${v.name}`} title={def.terms?.[v.name]} onClick={() => add(t)}><i style={{ background: paint(v) }} />{v.name}</button>; })}</> : <>
           <button className="txt" onClick={() => add('short')}>加開區間車</button>
@@ -100,7 +102,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
 }
 
 /** 早尖峰以外的時段：只能改多久一班。沒有改的車種沿用早尖峰，早尖峰一改就跟著變 */
-export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect }: { line: Line; plan: Plan; id: PeriodId; /** 已經開放調整 */ open: boolean; edit: Edit; selected: string; onSelect: (id: string) => void }) {
+export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect, tail }: { tail?: ReactNode; line: Line; plan: Plan; id: PeriodId; /** 已經開放調整 */ open: boolean; edit: Edit; selected: string; onSelect: (id: string) => void }) {
   const name = (i: number) => line.stations[i].name, set = (s: Service, n: number | null) => { play('tap'); edit((p) => setRate(p, id, s.id, n)); };
   const running = plan.services.filter((s) => ownRate(plan, id, s.id) !== 0).length, here = periodOf(id).name;
   return <div>{bandOrder(plan).map(({ s }, row) => {
@@ -111,5 +113,5 @@ export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect }: 
       <span className="mute">{own === undefined ? '沿用早尖峰' : `早尖峰${headway(s)}`}</span>
       {open && <span className="acts">{own !== undefined && <button className="txt" aria-label={`${s.name}改回沿用早尖峰`} onClick={() => set(s, null)}>改回沿用</button>}{!off && running > 1 && <button className="txt quiet" aria-label={`${s.name}在${here}停開`} onClick={() => set(s, 0)}>停開</button>}</span>}
     </div>;
-  })}</div>;
+  })}{tail}</div>;
 }

@@ -63,7 +63,7 @@ export interface LineDef extends LineSpec {
   /** 整條路線的全部目標，依達成的順序 */ course: Level;
   /** 全部事件，依出現順序 */ events: SurgeEvent[];
 }
-export const SOURCE = `客流取自臺北捷運 ${MONTH}平日平均（政府資料開放授權條款第 1 版），依真實客流微調，在哪一站轉乘是推估的。`;
+export const SOURCE = `客流取自臺北捷運 ${MONTH}平日平均（依政府資料開放授權條款使用，完整出處見主選單的「資料來源與授權」），依真實客流微調，在哪一站轉乘是推估的。`;
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 const off = (od: number[][], i: number) => sum(od.map((r) => r[i]));

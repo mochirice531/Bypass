@@ -16,7 +16,8 @@ import { Menu } from './ui/Menu.tsx';
 import { Systems } from './ui/Systems.tsx';
 import './ui/shell.css';
 import './ui/themes.css';
-import { cityNow, enterSystem, keep, keepJoint, systemNow } from './ui/save.ts';
+import { cityNow, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
+import { resettle } from './ui/useJunction.ts';
 
 type Page = { at: 'menu' | 'city' | 'system' } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
@@ -41,7 +42,7 @@ export function App() {
   const systems = useCallback(() => setPage({ at: 'system' }), []), enter = useCallback((id: SystemId) => { enterSystem(id); setPage({ at: 'city' }); }, []);
   const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
   if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
-    <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { const { [page.id]: _, ...lines } = cityNow().lines; keep({ lines }); forget(page.id); line(page.id); }} />
+    <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }
   // 還沒選系統的兩頁不套用任何系統的樣式

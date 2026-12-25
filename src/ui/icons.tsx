@@ -11,6 +11,8 @@ export const DiagramIcon = () => <I><path d="M4 4v25h27" /><path d="M9 9h5l9 13h
 export const PauseIcon = () => <I><path d="M11 7v20M23 7v20" strokeWidth="5" /></I>;
 export const PlayIcon = () => <I><path d="M10 6l17 11l-17 11z" fill="currentColor" /></I>;
 export const ArrowIcon = () => <svg className="arrow" viewBox="0 0 24 34" aria-hidden="true"><path d="M12 31V5M3 14l9-10l9 10" /></svg>;
+/** 「下一步」按鈕的大箭頭：按了會往前走到下一個畫面或階段 */
+export const NextIcon = () => <svg className="nx" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 20H34M20 5l15 15l-15 15" /></svg>;
 export const ClockIcon = () => <I><circle cx="17" cy="17" r="14" /><path d="M17 9v8l5 4" /></I>;
 export const MenuIcon = () => <I><path d="M5 8h24M5 17h24M5 26h24" /></I>;
 export const STAR = 'M8 1.3l2 4.3 4.7.6-3.4 3.2.9 4.7L8 11.8l-4.2 2.3.9-4.7L1.3 6.2 6 5.6z';

@@ -3,6 +3,7 @@ import type { LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
 import { SYSTEM_IDS, SYSTEMS } from '../data/systems.ts';
 import { Backdrop } from './Backdrop.tsx';
+import { Credits } from './Credits.tsx';
 import { ArrowIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { AIRY, readPref, savePref } from './prefs.ts';
@@ -12,7 +13,7 @@ import { isMuted, play, setMuted } from './sound.ts';
 /** 主選單：不屬於任何鐵路系統。玩過就先給「繼續上次」；「開始遊戲」接著選擇系統 */
 export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
   const last = lastPlayed(), def = last && LINES[last.id]!, played = SYSTEM_IDS.filter((id) => Object.keys(saveOf(id).lines).length);
-  const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(isMuted()), [airy, setAiry] = useState(() => readPref(AIRY, true)), [note, setNote] = useState('');
+  const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(isMuted()), [airy, setAiry] = useState(() => readPref(AIRY, true)), [note, setNote] = useState(''), [credits, setCredits] = useState(false);
   return <div className="home">
     <Backdrop className="home-map" />
     <div className="home-panel">
@@ -29,7 +30,8 @@ export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: (
         {played.length ? played.map((id) => <button key={id} onClick={() => download(saveOf(id))}>匯出{SYSTEMS[id].short}進度</button>) : <button disabled>匯出進度</button>}
         {note && <p role="status">{note}</p>}
       </div>}
-      <p className="home-foot">開發中的版本，不是任何鐵路公司的官方作品。</p>
+      <p className="home-foot">開發中的版本，不是任何鐵路公司的官方作品。<button className="link" onClick={() => setCredits(true)}>資料來源與授權</button></p>
+      {credits && <Credits onClose={() => setCredits(false)} />}
     </div>
   </div>;
 }

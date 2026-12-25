@@ -5,10 +5,12 @@ import type { Dir, Line, Plan, Result, Service, Train } from '../core/types.ts';
 import { HOUR, paramsOf } from '../core/params.ts';
 import { branchStarts, midOf, trainPos } from './LineView.tsx';
 import { parentOf } from '../core/route.ts';
+import { LINE_INFO } from './NetMap.tsx';
+import type { JunctionProp } from './junctionProp.ts';
 import { useTime } from './clock.ts';
 import { meetings } from '../core/schedule.ts';
 
-interface Props { line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
+interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
 
 /** 把同一段、同一組車種的撞線合併，並給出修法 */
 export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir) {
@@ -52,7 +54,7 @@ export const LineKey = ({ plan, joins }: { plan: Plan; /** 有沒有能緩急接
 export const joinsOf = (line: Line, { hardware: { platform, quad } }: Plan, trains: Train[]) =>
   [...new Set([...platform, ...quad.filter((i) => quad.includes(i - 1))])].flatMap((i) => meetings(trains, i, paramsOf(line)).map((m) => ({ ...m, i })));
 
-export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props) {
+export const Diagram = memo(function Diagram({ line, shown, dir, width, junction }: Props) {
   const { plan, result } = shown, st = line.stations, starts = branchStarts(line), GAP = 1.4; // 支線畫在主線外側，隔【幾公里】的空白
   // 支線接在主線之後：先重複標一次分岔站，再往外畫
   const base = starts.reduce<number[]>((l, b, k) => [...l, l[k] + (st[b - 1].km - (k ? st[parentOf(line, starts[k - 1])].km : 0)) + GAP], [0]), total = base.at(-1)! + st.at(-1)!.km - (starts.length ? st[parentOf(line, starts.at(-1)!)].km : 0);
@@ -97,6 +99,13 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width }: Props)
           });
         })}
       </g>
+      {/* 直通車在跨線站接到另一條線：斜線與代號，不是折返 */}
+      {junction && trains.map((t, k) => {
+        if (!plan.services[t.service].link) return null;
+        const { j, side } = junction, on = t.dir < 0, r = on ? t.run.at(-1)! : t.run[0], x = X(((r.dep % HOUR) + HOUR) % HOUR), y = Y(kmAt(r.i)), m = on ? 1 : -1, o = LINE_INFO[j.lines[1 - side]], c = plan.services[t.service].color;
+        if (r.i !== j.at[side] || x + m * 10 < x0 || x + m * 10 > x1) return null;
+        return <g key={k} pointerEvents="none"><path d={`M${x} ${y}l${m * 10} ${m * 13}`} stroke="#fff" strokeWidth={6} /><path d={`M${x} ${y}l${m * 10} ${m * 13}`} stroke={c} strokeWidth={2.4} /><rect x={x + m * 11 - 8} y={y + m * 20 - 8} width={16} height={16} rx={3} fill={o.color} stroke="#fff" strokeWidth={1.5} /><text x={x + m * 11} y={y + m * 20 + 4.300} textAnchor="middle" fontSize={12} fontWeight={800} fill={o.ink}>{o.code}</text></g>;
+      })}
       {joins.map((m, k) => {
         const a = Math.max(x0, X(m.from % HOUR) - 4), w = Math.max(16, ((m.to - m.from) / HOUR) * (x1 - x0) + 8);
         return <g key={k} className="join"><title>{`${st[m.i].name}：${m.names(plan).join('與')}同時開門 ${Math.round(m.to - m.from)} 秒，走到對面就能換車`}</title><rect x={a} y={Y(kmAt(m.i)) - 5} width={w} height={10} rx={5} /></g>;

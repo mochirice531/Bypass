@@ -20,9 +20,9 @@ export const isEven = (s: Service) => s.auto && s.departs[0].length === s.depart
 export const headway = (s: Service) => (isEven(s) ? `每 ${Math.round((60 / s.departs[0].length) * 10) / 10} 分` : '不等間隔');
 
 /** 多久一班：按下立刻生效，兩個方向一起改成等間隔，由系統錯開 */
-export function Headway({ service: s, hint, onSet }: { service: Service; hint?: string; onSet: (departs: Departs, auto: boolean) => void }) {
+export function Headway({ service: s, hint, max = Infinity, onSet }: { service: Service; hint?: string; /** 每小時最多幾班 */ max?: number; onSet: (departs: Departs, auto: boolean) => void }) {
   const n = Math.max(s.departs[0].length, s.departs[1].length);
-  const less = PER_HOUR.filter((x) => x < n).at(-1), more = PER_HOUR.find((x) => x > n);
+  const less = PER_HOUR.filter((x) => x < n).at(-1), more = PER_HOUR.find((x) => x > n && x <= max);
   return <span className="step">
     <button aria-label={`${s.name}減少班次`} disabled={!less} onClick={() => onSet(perHour(less!), true)}>−</button>
     <output>{headway(s)}</output>

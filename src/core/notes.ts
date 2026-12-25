@@ -1,4 +1,5 @@
 import type { Conflict, Line, Plan, Result, Service } from './types.ts';
+import { leaves } from './hardware.ts';
 import { HOUR } from './params.ts';
 
 const wrap = (d: number) => { const r = ((d % HOUR) + HOUR) % HOUR; return r > HOUR / 2 ? r - HOUR : r; };
@@ -24,7 +25,7 @@ export function conflictNote(line: Line, plan: Plan, result: Result, c: Conflict
       return say(`太近，差 ${c.short} 秒`);
     }
     case 'platform': return say(`前車還在月台，差 ${c.short} 秒`);
-    case 'turn': return say(`${sv(c.a).name}掉頭，擋 ${c.short} 秒`);
+    case 'turn': return say(`${sv(c.a).name}${leaves(a) ? '跨線' : '掉頭'}，擋 ${c.short} 秒`);
     case 'siding': return say('袋狀軌已有車');
     case 'loop': return say('外側軌道已有車');
     case 'stay': return say('掉頭後沒有班次可接');

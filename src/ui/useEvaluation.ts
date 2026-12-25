@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Advice } from '../core/evaluate.ts';
 import { planAt, slotKey, slotOf, type Slot } from '../core/day.ts';
 import type { Dispatch, Parking, SurgeBase } from '../core/surge.ts';
 import type { Plan, Result, Service } from '../core/types.ts';
 import type { LineId } from '../data/line.ts';
 import { HOURS, periodAt, type PeriodId } from '../data/periods.ts';
+import { linkedKey, withThrough, type LinkJob, type LinkStat } from '../core/through.ts';
+import { JUNCTIONS, sideOfLine } from '../data/junctions.ts';
 import { useLine } from './line.ts';
 
 /** src 是玩家編輯的班表；plan 另外填入系統自動設定的停車秒數，供顯示與檢查使用 */
-export interface Evaluated { src: Plan; plan: Plan; result: Result }
+export interface Evaluated { src: Plan; plan: Plan; result: Result; /** 有直通車時，另一條線的結果與直通車的成效 */ twin?: Evaluated; stat?: LinkStat }
 const evaluated = (src: Plan, result: Result): Evaluated => ({ src, plan: { ...src, services: src.services.map((s, k): Service => ({ ...s, dwell: result.dwell[k] })) }, result });
+/** 一起算出來的另一條線 */
+const mates = new WeakMap<Result, { twin: Result; stat: LinkStat }>();
+/** 這條線與另一條線加上直通車後的班表 */
+const pairOf = (line: LineId, plan: Plan, link: LinkJob) => { const j = JUNCTIONS.find((x) => x.id === link.junction)!, side = sideOfLine(j, line); return { own: withThrough(j, side, plan, link.through), far: withThrough(j, (1 - side) as 0 | 1, link.other, link.through) }; };
 /** 只有名稱不同，不必重算 */
 const onlyNames = (a: Plan, b: Plan) => a.hardware === b.hardware && a.services.length === b.services.length && a.services.every((s, k) => { const t = b.services[k]; return s === t || (Object.keys({ ...s, ...t }) as (keyof Service)[]).every((x) => x === 'name' || s[x] === t[x]); });
 const open = () => new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' });
@@ -19,6 +25,7 @@ const KEEP = 160; // 【保留幾格算過的結果】復原上一步時不必�
 const order = (hour: number): Slot[] => [...new Set<Slot>(['am', periodAt(hour).id, 'pm', slotOf(hour), 'noon', 'night', ...HOURS.map(slotOf)])];
 
 export interface Day {
+  /** 實際行駛的班表：路線自己的，加上直通車 */ plan: Plan;
   /** 目前這份班表的結果；還沒算好是 null */
   fresh(slot: Slot): Evaluated | null;
   /** 還沒算好時，先用上一版的結果 */
@@ -29,26 +36,29 @@ export interface Day {
 const stores = new Map<LineId, { results: Map<string, Result>; shown: WeakMap<Result, Evaluated>; last: Map<Slot, Evaluated>; plans: WeakMap<Plan, Map<string, Plan>>; keys: WeakMap<Plan, Map<Slot, string>> }>();
 const storeOf = (id: LineId) => { let s = stores.get(id); if (!s) stores.set(id, s = { results: new Map(), shown: new WeakMap(), last: new Map(), plans: new WeakMap(), keys: new WeakMap() }); return s; };
 
-/** 在背景計算一整天。一次送一格，途中改了班表就直接改算新的；算過的結果會留著 */
-export function useDay(plan: Plan, hour: number): Day {
+/** 在背景計算一整天。一次送一格，途中改了班表就直接改算新的；算過的結果會留著。link 是直通車與另一條線的班表，沒有直通車時不給 */
+export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
   const { id: line } = useLine(), { results, shown, last, plans, keys } = storeOf(line);
   const [, bump] = useState(0), [error, setError] = useState(false);
-  const worker = useRef<Worker | null>(null), busy = useRef<string | null>(null), want = useRef({ plan, hour });
-  want.current = { plan, hour };
-  const keyOf = (p: Plan, slot: Slot) => { let m = keys.get(p); if (!m) keys.set(p, m = new Map()); let k = m.get(slot); if (!k) m.set(slot, k = slotKey(p, slot)); return k; };
+  const worker = useRef<Worker | null>(null), busy = useRef<string | null>(null), pair = useMemo(() => (link ? pairOf(line, own, link) : null), [line, own, link]), plan = pair?.own ?? own, want = useRef({ plan, hour, own, link });
+  want.current = { plan, hour, own, link };
+  // 背景程序回報時用的是第一次的函式，所以從 want 拿目前的設定
+  const keyOf = (p: Plan, slot: Slot) => { const { own, link } = want.current; let m = keys.get(p); if (!m) keys.set(p, m = new Map()); let k = m.get(slot); if (!k) m.set(slot, k = link ? linkedKey(line, own, slot, link) : slotKey(p, slot)); return k; };
   const partOf = (p: Plan, id: PeriodId) => { let m = plans.get(p); if (!m) plans.set(p, m = new Map()); let v = m.get(id); if (!v) m.set(id, v = planAt(p, id)); return v; };
   const next = () => {
     if (busy.current || !worker.current) return;
-    const { plan: p, hour: h } = want.current, slot = order(h).find((x) => !results.has(keyOf(p, x)));
+    const { plan: p, hour: h, own: o, link: l } = want.current, slot = order(h).find((x) => !results.has(keyOf(p, x)));
     if (slot === undefined) return;
-    busy.current = keyOf(p, slot);
-    worker.current.postMessage({ id: 0, line, plan: p, slot });
+    busy.current = keyOf(p, slot); heavy.current = !!l;
+    worker.current.postMessage({ id: 0, line, plan: o, slot, ...(l && { link: l }) });
   };
-  useEffect(() => {
+  /** 正在算的是兩條線一起的工作，比較久，過期了就不等 */ const heavy = useRef(false);
+  const begin = () => {
     const w = open();
     worker.current = w;
-    w.onmessage = (e: MessageEvent<{ result: Result }>) => {
-      const all = results;
+    w.onmessage = (e: MessageEvent<{ result: Result; twin?: Result; stat?: LinkStat }>) => {
+      const all = results, { twin, stat } = e.data;
+      if (twin && stat) mates.set(e.data.result, { twin, stat });
       all.set(busy.current!, e.data.result);
       busy.current = null;
       if (all.size > KEEP) all.delete(all.keys().next().value!);
@@ -56,19 +66,31 @@ export function useDay(plan: Plan, hour: number): Day {
     };
     w.onerror = () => { busy.current = null; setError(true); };
     next();
-    return () => { w.terminate(); worker.current = null; busy.current = null; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(next, [plan, hour]); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+  const end = () => { worker.current?.terminate(); worker.current = null; busy.current = null; };
+  useEffect(() => { begin(); return end; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (heavy.current && busy.current && !order(hour).some((x) => keyOf(plan, x) === busy.current)) { end(); begin(); } else next();
+  }, [plan, hour]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = (slot: Slot): Evaluated | null => {
     const key = keyOf(plan, slot), all = results, r = all.get(key);
     if (!r) return null;
     all.delete(key); all.set(key, r); // 最近用過的排到最後，不會先被清掉
-    const src = partOf(plan, typeof slot === 'string' ? slot : periodAt(slot).id), old = shown.get(r), e = old?.src === src ? old : evaluated(src, r);
+    const id = typeof slot === 'string' ? slot : periodAt(slot).id, src = partOf(plan, id), old = shown.get(r), mate = pair && mates.get(r), e: Evaluated = old?.src === src ? old : { ...evaluated(src, r), ...(mate && { twin: evaluated(planAt(pair.far, id), mate.twin), stat: mate.stat }) };
     if (e !== old) shown.set(r, e);
     last.set(slot, e);
     return e;
   };
-  return { fresh, view: (slot) => fresh(slot) ?? last.get(slot) ?? null, error };
+  return { plan, fresh, view: (slot) => fresh(slot) ?? last.get(slot) ?? null, error };
+}
+
+/** 在背景算一次早尖峰，不經過畫面。算不出來時不回報 */
+export function evaluateOnce(line: LineId, plan: Plan, link: LinkJob | undefined, done: (e: Evaluated) => void) {
+  const w = open(), pair = link && pairOf(line, plan, link);
+  w.onmessage = (e: MessageEvent<{ result: Result; twin?: Result; stat?: LinkStat }>) => { const { result, twin, stat } = e.data; w.terminate(); done({ ...evaluated(planAt(pair?.own ?? plan, 'am'), result), ...(pair && twin && stat && { twin: evaluated(planAt(pair.far, 'am'), twin), stat }) }); };
+  w.onerror = () => w.terminate();
+  w.postMessage({ id: 0, line, plan, slot: 'am', ...(link && { link }) });
+  return () => w.terminate();
 }
 
 /** 在背景單獨計算一份班表；連續修改時只採用最後一次的結果。plan 是 null 時不計算 */

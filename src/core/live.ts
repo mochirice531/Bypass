@@ -1,6 +1,6 @@
 import type { Dir, Line, Plan, Result, Service, Stop, Train } from './types.ts';
 import { HOUR, PARAMS, paramsOf, type Params } from './params.ts';
-import { turnAt, turnTime } from './hardware.ts';
+import { enters, leaves, turnAt, turnTime } from './hardware.ts';
 import { dwellAt, insertTrain } from './schedule.ts';
 import { above, ahead, forksOf, hops, linked, sectionOf } from './route.ts';
 
@@ -30,7 +30,7 @@ const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
 /** 到終點後在哪裡掉頭；end 是路線端點站，cross 表示進站前先換到對向軌道 */
 export interface TurnSpot { kind: 'siding' | 'loop' | 'end' | 'depot'; section: number; cross: boolean; /** 掉頭要幾秒 */ secs: number }
 /** aside：在哪些站開進待避線等快車 */
-export interface Ride { service: Service; dir: Dir; run: Stop[]; on: number[]; keep: number[]; turn: TurnSpot | null; /** 起點在哪裡掉頭 */ start?: TurnSpot | null; aside: number[]; /** 第幾組預備車 */ tag?: number; /** 掉頭後改以哪個系統行駛 */ into?: Service; /** 回送：不載客，開回機廠 */ empty?: boolean; /** 走增建的軌道 */ fast?: boolean }
+export interface Ride { service: Service; dir: Dir; run: Stop[]; on: number[]; keep: number[]; turn: TurnSpot | null; /** 起點在哪裡掉頭 */ start?: TurnSpot | null; aside: number[]; /** 第幾組預備車 */ tag?: number; /** 掉頭後改以哪個系統行駛 */ into?: Service; /** 回送：不載客，開回機廠 */ empty?: boolean; /** 走增建的軌道 */ fast?: boolean; /** 直通車坐著跨過去的人：從另一條線坐進來，或坐到另一條線 */ stay?: number }
 /** 一份班表的人流；calls 是各方向各站的到站時刻與上車人數 */
 export interface Flow {
   full: number; // 每班車最多載幾人
@@ -61,17 +61,18 @@ export function makeFlow(line: Line, plan: Plan, r: Result): Flow {
   const n = line.stations.length, p = paramsOf(line);
   const calls = [0, 1].map(() => Array.from({ length: n }, () => [] as { at: number; on: number }[]));
   const rides = r.trains.map((t, k) => {
-    const { on, off } = r.riders[k], keep: number[] = [];
+    const { on, off, stay = 0 } = r.riders[k], keep: number[] = [], out = leaves(t), into = enters(t);
     let load = 0;
     for (const x of t.run) {
       if (!Number.isInteger(x.i)) continue;
       keep[x.i] = load > 0 ? Math.max(0, 1 - off[x.i] / load) : 0; // 到站後仍留在車上的比例
       load = Math.max(0, load - off[x.i]) + on[x.i];
-      if (x.stops) calls[di(t.dir)][x.i].push({ at: mod(x.arr), on: on[x.i] });
+      // 坐著跨過來的人不在月台上
+      if (x.stops) calls[di(t.dir)][x.i].push({ at: mod(x.arr), on: into && x === t.run[0] ? on[x.i] - stay : on[x.i] });
     }
     const service = plan.services[t.service], end = t.run.length - 1;
     const aside = t.run.filter((x, j) => j > 0 && j < end && x.stops && plan.hardware.passing.includes(x.i) && x.dep - x.arr > dwellAt(service, x.i, p)).map((x) => x.i);
-    return { service, dir: t.dir, run: t.run, fast: t.fast, on, keep, turn: spotOf(line, plan, t.run[end].i, t.dir, t.alt, t.run[0].i), start: spotOf(line, plan, t.run[0].i, -t.dir as Dir, false, t.run[end].i), aside };
+    return { service, dir: t.dir, run: t.run, fast: t.fast, on, keep, turn: out ? null : spotOf(line, plan, t.run[end].i, t.dir, t.alt, t.run[0].i), start: into ? null : spotOf(line, plan, t.run[0].i, -t.dir as Dir, false, t.run[end].i), aside, ...(t.link && { stay }) };
   });
   calls.forEach((d) => d.forEach((l) => l.sort((a, b) => a.at - b.at)));
   const depots = plan.hardware.depot, skip = line.stations.map((_, i) => i);
@@ -133,7 +134,7 @@ export class Live {
     const before = this.flow;
     this.flow = flow;
     for (const t of this.turning) {
-      if (t.keep) continue;
+      if (t.keep || crosses(t.ride)) continue;
       const old = t.leave, ride = old === null ? undefined : before?.rides.find((r) => r.service.id === t.into?.id && r.dir !== t.ride.dir && r.run[0].i === t.ride.run.at(-1)!.i && mod(r.run[0].dep) === mod(old));
       // 已經從側線開出來的車，照舊班表發車
       if (ride && before && this.time > old! - TURN.out - TURN.board) { t.keep = { flow: before, ride }; continue; }
@@ -218,6 +219,8 @@ export class Live {
     return pick;
   }
   private park(c: Car, at: number) {
+    // 直通車不掉頭：停到開進另一條線的時刻，就離開畫面
+    if (crosses(c.ride)) { this.turning.push({ ride: c.ride, at, cross: false, leave: null, gone: at + c.ride.run.at(-1)!.dep - c.ride.run.at(-1)!.arr, early: null }); return; }
     const t: Turning = { ride: c.ride, at, cross: c.cross, leave: null, gone: null, early: null };
     // 同一股軌道只停一班。袋狀軌裡的前一班先開到對向月台；月台等一下有別的車要用，就離開畫面
     if (spotKey(t)) for (const o of this.turning) if (spotKey(o) === spotKey(t) && o.gone === null && o.early === null) {
@@ -242,7 +245,7 @@ export class Live {
     const ready = t.at + backOf(t), station = t.ride.run.at(-1)!.i;
     let best: number | null = null, into: Service | undefined;
     for (const r of this.flow?.rides ?? []) {
-      if (r.dir === t.ride.dir || r.run[0].i !== station) continue;
+      if (r.dir === t.ride.dir || r.run[0].i !== station || joins(r)) continue;
       const dep = r.run[0].dep;
       for (let k = Math.ceil((ready - dep) / HOUR); dep + k * HOUR <= ready + (onSide(t) || t.ride.turn?.kind === 'depot' ? HOUR : TURN.longest); k++) {
         const v = dep + k * HOUR;
@@ -252,7 +255,8 @@ export class Live {
     t.leave = best; t.into = into;
   }
   private takeOver(ride: Ride, dep: number): Car['from'] {
-    const same = (t: Turning) => !t.keep && !t.ride.empty && t.ride.dir !== ride.dir && t.ride.run.at(-1)!.i === ride.run[0].i;
+    if (joins(ride)) return { wrong: false, loop: false, fresh: true }; // 直通車從另一條線開進來，不接這條線的車
+    const same = (t: Turning) => !t.keep && !t.ride.empty && t.ride.dir !== ride.dir && t.ride.run.at(-1)!.i === ride.run[0].i && !crosses(t.ride);
     const k = this.turning.findIndex((t) => t.leave === dep && t.into?.id === ride.service.id && same(t));
     let [t] = k < 0 ? [] : this.turning.splice(k, 1);
     if (!t || (t.gone !== null && t.gone < dep)) {
@@ -271,10 +275,13 @@ export class Live {
     const d = di(c.ride.dir), i = x.i;
     c.load *= c.ride.keep[i];
     if (!x.stops) return;
-    const want = c.ride.on[i] + this.left[d][i], took = Math.min(want, Math.max(0, c.flow.full - c.load));
+    // 從另一條線坐過來的人已經在車上
+    const sat = !c.next && joins(c.ride) ? c.ride.stay ?? 0 : 0;
+    c.load += sat;
+    const want = c.ride.on[i] - sat + this.left[d][i], took = Math.min(want, Math.max(0, c.flow.full - c.load));
     c.load += took;
     const rest = want - took < 1 ? 0 : want - took;
-    if (rest) this.onLeft?.(c.ride.dir, i, Math.min(rest, c.ride.on[i]));
+    if (rest) this.onLeft?.(c.ride.dir, i, Math.min(rest, c.ride.on[i] - sat));
     this.left[d][i] = rest * CROWD.stay;
     if (c.flow === this.flow) this.at[d][i] = c.flow;
     this.onArrive?.(c.ride.dir, i);
@@ -290,6 +297,10 @@ export class Live {
   }
   stuck(dir: Dir, i: number) { return this.left[di(dir)][i]; }
 }
+
+/** 直通車到跨線的站就離開這條線；反方向從那裡開進來 */
+export const crosses = (r: Pick<Ride, 'service' | 'dir'>) => !!r.service.link && r.dir < 0;
+const joins = (r: Pick<Ride, 'service' | 'dir'>) => !!r.service.link && r.dir > 0;
 
 /** 掉頭要幾秒 */
 export const backOf = (t: Pick<Turning, 'ride'>) => t.ride.turn?.secs ?? PARAMS.turnback;

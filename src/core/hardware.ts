@@ -44,15 +44,24 @@ function turnFrom(line: Line, hw: Hardware, station: number, side: 'from' | 'to'
   return null;
 }
 
+/**
+ * 直通車到了跨線的站：不掉頭，停在自己這一側的月台，發車時穿越對向正線開進另一條線。
+ * 兩條線用同一個規則：在「到達的那條線」擋住對向（往站號遞增方向）進站的車。開進另一條線時從站後併入正線，只要保持間隔。
+ */
+export const leaves = (t: Pick<Train, 'link' | 'dir'>) => !!t.link && t.dir < 0;
+/** 直通車從另一條線開進來，不是在這裡掉頭後發車的 */
+export const enters = (t: Pick<Train, 'link' | 'dir'>) => !!t.link && t.dir > 0;
+
 /** 這班車到終點後怎麼掉頭 */
 export function turnOf(line: Line, hw: Hardware, t: Train): Turn | null {
+  if (leaves(t)) return null;
   const turn = turnAt(line, hw, t.run.at(-1)!.i, t.dir > 0 ? 'to' : 'from', t.run[0].i);
   return turn?.kind === 'loop' && t.alt ? { kind: 'loop', cross: turn.cross === 'opp' ? 'same' : 'opp' } : turn;
 }
 /** 進終點站前的區間 */
 const nearOf = (t: Train) => sectionOf(t.run.at(-1)!.i, t.run.at(-2)!.i);
 /** 在交叉橫渡線旁的多月台掉頭，兩種走法都行 */
-export const flexible = (line: Line, hw: Hardware, t: Train) => { const i = t.run.at(-1)!.i; return hw.points[nearOf(t)] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from', t.run[0].i)?.kind === 'loop'; };
+export const flexible = (line: Line, hw: Hardware, t: Train) => { if (leaves(t)) return false; const i = t.run.at(-1)!.i; return hw.points[nearOf(t)] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from', t.run[0].i)?.kind === 'loop'; };
 /** 這班車可以選的走法，預設的排第一 */
 export const ways = (line: Line, hw: Hardware, t: Train): Train[] => (flexible(line, hw, t) ? [t, { ...t, alt: !t.alt }] : [t]);
 
@@ -66,7 +75,7 @@ export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line
 
 /** 起訖站無法掉頭的車種 */
 export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) =>
-  (['from', 'to'] as const).filter((e) => !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
+  (['from', 'to'] as const).filter((e) => !(s.link && e === 'from') && !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
 
 /** siding、loop：佔用側線；cross：穿越正線，dir 是被擋住的方向。via：在分岔站掉頭時穿越的區間，只擋到走這條支線的車 */
 export interface Use { train: number; kind: 'siding' | 'loop' | 'cross'; at: number; start: number; end: number; dir: Dir; turn: boolean; via?: number }
@@ -78,6 +87,7 @@ export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Param
     if (!Number.isInteger(r.i)) { if (r.dep > r.arr) out.push({ train, kind: 'siding', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false }); }
     else if (k > 0 && r !== last && r.stops && plan.hardware.passing.includes(r.i) && r.dep - r.arr > dwellAt(s, r.i, p)) out.push({ train, kind: 'loop', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false });
   });
+  if (leaves(t)) { out.push({ train, kind: 'cross', at: last.i, start: last.dep, end: last.dep + p.crossTime, dir: 1, turn: true }); return out; }
   const turn = turnOf(line, plan.hardware, t), end = last.arr + wait, other = -t.dir as Dir;
   if (turn?.kind === 'siding') out.push({ train, kind: 'siding', at: turn.section + 0.5, start: last.arr, end: end - p.sidingClear, dir: t.dir, turn: true });
   if (turn?.kind === 'loop') {

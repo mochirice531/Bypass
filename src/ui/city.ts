@@ -2,7 +2,11 @@ import type { LineDef, LineId } from '../data/line.ts';
 import { jointReady } from '../core/joint.ts';
 import { JOINTS_EVENTS, type JointEvent } from '../data/joint.ts';
 import { LINES, UNLOCK } from '../data/lines/index.ts';
-import { cityNow, othersTrust, systemNow, type Summary } from './save.ts';
+import { JUNCTIONS, type Junction } from '../data/junctions.ts';
+import { mostTrust, spentOn } from '../core/trust.ts';
+import { waitOf } from '../core/goals.ts';
+import type { Plan, Result } from '../core/types.ts';
+import { cityNow, fundOf, othersTrust, systemNow, type CitySave, type Summary } from './save.ts';
 
 /** 這個系統做好的路線，由上到下 */
 export const built = () => systemNow().order.filter((id) => LINES[id]);
@@ -19,11 +23,22 @@ export const goalsOf = (id: LineId) => ({ best: cityNow().lines[id]?.best ?? 0, 
 export const lineDone = (id: LineId) => { const g = goalsOf(id); return g.best >= g.all; };
 /** 兩條線都達成全部基本目標，城市事件才開放 */
 export const jointOpen = (e: JointEvent) => jointReady(cityNow(), e, (id) => LINES[id]?.course.goals.length);
+/** 這個系統的跨線橫渡線 */
+export const junctions = () => JUNCTIONS.filter((j) => j.lines.every((id) => built().includes(id)));
+/** 兩條線都達成全部基本目標，才能蓋跨線橫渡線 */
+export const junctionReady = (j: Junction, save = cityNow()) => j.lines.every((id) => (save.lines[id]?.best ?? 0) >= LINES[id]!.course.goals.length);
+/** 一條線還能用幾億，已扣掉跨線橫渡線佔的。free：全部開放時給滿 */
+export function roomOf(id: LineId, free = false, save: CitySave = cityNow()): number {
+  const def = LINES[id]!, p = save.lines[id], dues = JUNCTIONS.reduce((a, j) => a + (j.lines.includes(id) && save.links[j.id]?.built ? j.cost[j.lines.indexOf(id)] : 0), 0);
+  return (free || p?.all ? mostTrust(def.course, def.events.length) : fundOf(def, save)) - (p ? spentOn(def.line, def.level.start.hardware, p.plan.hardware) : 0) - dues;
+}
 /** 開局的路線與城市事件都完成，就是完成這個系統 */
 export const opening = () => built().filter((id) => !UNLOCK[id]);
 export const jointsDone = () => joints().filter((e) => cityNow().joint[e.id]).length;
 export const cityDone = () => opening().every(lineDone) && jointsDone() >= systemNow().finale;
 
+/** 早尖峰的結果整理成現況 */
+export const sumOf = (def: LineDef, { result }: { plan: Plan; result: Result }, blocked: unknown): Summary => ({ peak: Math.round(result.peak?.value ?? 0), reserve: Math.max(0, def.level.fleet - result.fleet), ok: !blocked, ...(def.meets && { wait: Math.round(waitOf(def.line, result) * 10) / 10 }) });
 /** 一條線現在的狀況：多數路線看最擠多少，人少的路線看轉乘要等多久 */
 export function stateOf(def: LineDef, sum?: Summary): { name: string; value: string; bad: boolean } {
   if (sum && !sum.ok) return { name: '', value: '班表待修', bad: true };
@@ -37,7 +52,8 @@ const now = (id: LineId) => { const s = stateOf(LINES[id]!, cityNow().lines[id]?
 export function opens(id: LineId, pay: number, done: boolean): string[] {
   const lines = built().filter((x) => x !== id && lacks(x) > 0 && lacks(x) <= pay).map((x) => `新路線：${LINES[x]!.line.name}開放了。`);
   const events = done ? joints().filter((e) => e.lines.includes(id) && !cityNow().joint[e.id] && e.lines.every((x) => x === id || lineDone(x))) : [];
-  return [...lines, ...events.map((e) => `城市事件：${e.name}可以挑戰了。`)];
+  const links = done ? junctions().filter((j) => j.lines.includes(id) && !cityNow().links[j.id]?.built && j.lines.every((x) => x === id || lineDone(x))) : [];
+  return [...lines, ...events.map((e) => `城市事件：${e.name}可以挑戰了。`), ...links.map((j) => `跨線橫渡線：${j.name}可以蓋了。`)];
 }
 /** 只推薦一條線，並說明理由：第一次玩、離城市事件最近的、還沒玩過的、最擠的 */
 export function recommend(): { id: LineId; why: string } | null {

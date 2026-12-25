@@ -9,7 +9,7 @@ import type { Dir } from '../core/types.ts';
 import { norm } from '../core/timetable.ts';
 import { seek, useTime } from './clock.ts';
 import { FUND, STAR_PAY } from '../core/trust.ts';
-import { Money, Say, Stars } from './icons.tsx';
+import { Money, NextIcon, Say, Stars } from './icons.tsx';
 import { eventClock, label, refuge, runText, spot, two } from './runText.ts';
 import { AHEAD, describe, type Surge, type SurgeActs } from './useSurge.ts';
 
@@ -38,7 +38,7 @@ function AlertCard({ base, blocked, record, onStart }: { base: SurgeBase; blocke
     <div className="row tight"><span>可用的預備車</span><b className={base.reserve ? '' : 'warn'}>{base.reserve} 組，最多派 {e.orders} 組</b></div>
     <Tiers event={e} got={record?.grade ?? 0} />
     {record && <div className="row tight"><span>最佳成績</span><b>用 {record.used} 組</b></div>}
-    <div className="row"><small className={lack && !blocked ? 'warn' : ''}>{blocked ?? (lack ? `${spot(base, e.place)}到${spot(base, k.i)}之間沒有能停車的袋狀軌，預備車趕不到。先蓋一條，結束後可以拆掉，把額度空出來。` : '先決定預備車停在哪裡。故障發生時會自動暫停，再想怎麼派。')}</small><button className="txt on" disabled={!!blocked} onClick={onStart}>準備應變</button></div>
+    <div className="row"><small className={lack && !blocked ? 'warn' : ''}>{blocked ?? (lack ? `${spot(base, e.place)}到${spot(base, k.i)}之間沒有能停車的袋狀軌，預備車趕不到。先蓋一條，結束後可以拆掉，把額度空出來。` : '先決定預備車停在哪裡。故障發生時會自動暫停，再想怎麼派。')}</small><button className="txt on fwd" disabled={!!blocked} onClick={onStart}>準備應變<NextIcon /></button></div>
   </>;
 }
 
@@ -68,7 +68,7 @@ export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /
     {wide && <TurnTip b={base} />}
     <Tiers event={e} got={record?.grade ?? 0} />
     {record && <div className="row tight"><span>最佳成績</span><b>用 {record.used} 組</b></div>}
-    <div className="row"><small>{blocked ?? (cut ? `${short ? '預備車有點少，傍晚的班次少開一點，就能多留幾組。' : '傍晚省下的車就是預備車。'}這時照颱風的班表行駛，${spot(base, cut.i)}是起點。` : short ? '預備車有點少。進去後可以用臨時班表少開幾班，多留預備車。' : '先排好預備車再開始。臨時班表只用在這次，平常班表不受影響。')}</small><button className="txt on" disabled={!!blocked} onClick={onStart}>準備疏運</button></div>
+    <div className="row"><small>{blocked ?? (cut ? `${short ? '預備車有點少，傍晚的班次少開一點，就能多留幾組。' : '傍晚省下的車就是預備車。'}這時照颱風的班表行駛，${spot(base, cut.i)}是起點。` : short ? '預備車有點少。進去後可以用臨時班表少開幾班，多留預備車。' : '先排好預備車再開始。臨時班表只用在這次，平常班表不受影響。')}</small><button className="txt on fwd" disabled={!!blocked} onClick={onStart}>準備疏運<NextIcon /></button></div>
   </>;
 }
 

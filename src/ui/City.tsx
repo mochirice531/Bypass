@@ -4,8 +4,8 @@ import type { LineId } from '../data/line.ts';
 import { LINES, UNLOCK } from '../data/lines/index.ts';
 import { NETWORK, SIZE } from '../data/network.ts';
 import { FUND, money, STAR_PAY } from '../core/trust.ts';
-import { built as builtLines, cityDone, goalsOf, jointOpen, joints, jointsDone, lacks, lineDone, opening, playable, recommend, stateOf } from './city.ts';
-import { ArrowIcon, Coin, EventIcon, Money, Stars } from './icons.tsx';
+import { built as builtLines, cityDone, goalsOf, jointOpen, joints, jointsDone, junctionReady, junctions, lacks, lineDone, opening, playable, recommend, stateOf } from './city.ts';
+import { ArrowIcon, Coin, EventIcon, Money, NextIcon, Stars } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
 import { NetTrains } from './NetTrains.tsx';
@@ -16,7 +16,7 @@ import { play } from './sound.ts';
 type Look = { line: LineId } | { joint: JointEvent } | 'done';
 
 /** 選擇城市與路線：上方選城市，下方的路網圖選路線與城市事件 */
-export function City({ onLine, onJoint, onSystems }: { /** 回到選擇鐵路系統 */ onSystems: () => void; onLine: (id: LineId) => void; onJoint: (id: string) => void }) {
+export function City({ onLine, onJoint, onSystems }: { /** 回到選擇鐵路系統 */ onSystems: () => void; onLine: (id: LineId, station?: string) => void; onJoint: (id: string) => void }) {
   const city = cityNow(), open = playable(), sys = systemNow(), size = SIZE[sys.id], built = builtLines(), hint = recommend(), done = cityDone(), small = innerWidth < 900;
   // 兩條線都準備好、還沒做過的城市事件，比下一條路線優先
   const ready = joints().find((e) => jointOpen(e) && !city.joint[e.id]);
@@ -45,7 +45,7 @@ export function City({ onLine, onJoint, onSystems }: { /** 回到選擇鐵路系
       <button className="back" onClick={onSystems}>返回<small>Back</small></button>
     </header>
     <div className="city-body">
-      <NetMap className="city-map" lines={open} locked={built.filter((id) => !open.includes(id))} pale={sys.order.filter((id) => !built.includes(id))} current={pick && !lacks(pick) ? pick : undefined} chosen={pick} textSize={Math.max(13, 12.2 / Math.min((innerWidth - 412) / size.w, (innerHeight - 100) / size.h))} labels={small ? 'none' : 'main'} tagScale={small ? 2.3 : 1} trains={<NetTrains lines={open} />} opened={news} onPick={(id) => { setLook({ line: id }); setAsked(false); }}>
+      <NetMap className="city-map" lines={open} locked={built.filter((id) => !open.includes(id))} pale={sys.order.filter((id) => !built.includes(id))} current={pick && !lacks(pick) ? pick : undefined} chosen={pick} textSize={Math.max(13, 12.2 / Math.min((innerWidth - 412) / size.w, (innerHeight - 100) / size.h))} links={junctions().filter((j) => city.links[j.id]?.built).map((j) => j.id)} labels={small ? 'none' : 'main'} tagScale={small ? 2.3 : 1} trains={<NetTrains lines={open} />} opened={news} onPick={(id) => { setLook({ line: id }); setAsked(false); }}>
         {marks.map((e) => <Mark key={e.id} e={e} big={small} on={joint === e} onPick={() => setLook({ joint: e })} />)}
       </NetMap>
       {look === 'done' ? <Whole onLook={setLook} /> : joint ? <JointCard e={joint} onStart={() => onJoint(joint.id)} onLine={(id) => setLook({ line: id })} /> : <LineCard pick={pick!} why={news.includes(pick!) ? '新開放的路線。' : hint?.id === pick ? hint?.why : undefined} fresh={news.includes(pick!)} ask={asked && !lacks(pick!)} go={go} onLine={onLine} />}
@@ -53,8 +53,9 @@ export function City({ onLine, onJoint, onSystems }: { /** 回到選擇鐵路系
   </div>;
 }
 
-function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: string; fresh: boolean; ask: boolean; go: (id: LineId) => void; onLine: (id: LineId) => void }) {
+function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: string; fresh: boolean; ask: boolean; go: (id: LineId) => void; onLine: (id: LineId, station?: string) => void }) {
   const def = LINES[pick]!, p = cityNow().lines[pick], state = stateOf(def, p?.sum), lack = lacks(pick), info = LINE_INFO[pick], stars = def.events.map((e) => p?.records[e.id]?.grade ?? 0), goals = goalsOf(pick);
+  /** 跨線橫渡線：兩條線都完成後才出現 */ const j = junctions().find((x) => x.lines.includes(pick)), link = j && cityNow().links[j.id];
   return <aside className="city-card" aria-live="polite" style={{ '--line': info.color, '--on-line': info.ink } as React.CSSProperties}>
     <div className="city-name"><Badge id={pick} /><h2>{def.line.name}<small>{def.line.name2}</small></h2></div>
     {why && <p className="city-why"><b>{fresh ? '新' : '建議'}</b>{why}</p>}
@@ -65,10 +66,11 @@ function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: s
       <div><dt>目標</dt><dd>{goals.best} / {goals.all}</dd></div>
       <div><dt>{FUND.name}</dt><dd><Coin /> {money(fundOf(def))}</dd></div>
       {def.events.length > 0 && <div><dt>疏運</dt><dd className="city-stars">{stars.map((n, k) => <Stars key={k} n={n} />)}</dd></div>}
+      {j && (link?.built || junctionReady(j)) && <div><dt>跨線橫渡線<br /><small>{j.name}　{link?.through ? '直通車行駛中' : link?.built ? '已蓋好' : '可以蓋了'}</small></dt><dd><button className="txt" onClick={() => onLine(pick, j.name)}>{link?.built ? '看直通車' : '去看看'}</button></dd></div>}
     </dl>
     {/* 沒玩過教學的人選了其他路線時，提醒一次，不阻擋 */}
     {lack ? <p className="city-lock">其他路線的{FUND.name}加起來達到 {money(UNLOCK[pick]!)} 就開放，還差 <b>{money(lack)}</b>。</p>
-      : ask ? <div className="city-ask"><p><b>建議先玩淡水信義線。</b>它會一步一步介紹工具，其他路線一開始就全部開放。</p><button className="txt on" onClick={() => onLine('R')}>先玩教學</button><button className="txt" onClick={() => onLine(pick)}>直接開始</button></div>
+      : ask ? <div className="city-ask"><p><b>建議先玩淡水信義線。</b>它會一步一步介紹工具，其他路線一開始就全部開放。</p><button className="txt on fwd" onClick={() => onLine('R')}>先玩教學<NextIcon /></button><button className="txt fwd" onClick={() => onLine(pick)}>直接開始<NextIcon /></button></div>
         : <button className="city-go" onClick={() => go(pick)}>{p ? '繼續' : '開始'}<ArrowIcon /></button>}
   </aside>;
 }

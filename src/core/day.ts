@@ -28,10 +28,16 @@ export function setRate(p: Plan, id: PeriodId, service: string, n: number | null
   const { times: __, ...plain } = p;
   return Object.keys(times).length ? { ...plain, times } : plain;
 }
+/** 某個時段的車種全部停開時，拿掉那個時段的設定，改回沿用早尖峰 */
+export function awake(p: Plan): Plan {
+  if (!p.times) return p;
+  const { times, ...plain } = p, left = Object.entries(times).filter(([, own]) => !p.services.every((s) => own[s.id] === 0));
+  return left.length === Object.keys(times).length ? p : left.length ? { ...plain, times: Object.fromEntries(left) } : plain;
+}
 /** 車種刪掉後，各時段對它的設定一起拿掉，之後同名的新車種才不會沿用 */
 export function withoutService(p: Plan, service: string): Plan {
   const q = PERIODS.reduce((x, t) => setRate(x, t.id, service, null), p);
-  return { ...q, services: q.services.filter((s) => s.id !== service) };
+  return awake({ ...q, services: q.services.filter((s) => s.id !== service) });
 }
 
 /** 算一個時段的代表小時。沿用早尖峰的時段要先有早尖峰的結果，才能照同一份時刻行駛 */

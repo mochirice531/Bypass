@@ -1,11 +1,12 @@
 import type { Dir, Line, Plan, Train } from './types.ts';
-import { backAt } from './hardware.ts';
+import { backAt, enters, leaves } from './hardware.ts';
 import { HOUR, type Params } from './params.ts';
 import { isFork } from './route.ts';
 
 /**
  * 列車接續：到終點的車掉頭後開哪一班。
  * 先到的先開，不限同一種車，所以掉頭後可能換成別的系統。
+ * 直通車在跨線的站開進另一條線，不和本線的車接續。
  * 班表每小時重複；wait 是到站到發車的秒數，沒有班次可接時 next 為 null。
  */
 export interface Link { next: number | null; wait: number }
@@ -17,8 +18,8 @@ export function rotate(line: Line, plan: Plan, trains: Train[], p: Params): Link
   const groups = new Map<string, { a: number[]; d: number[] }>();
   const at = (i: number, dir: Dir) => { const key = `${i}:${dir}`; if (!groups.has(key)) groups.set(key, { a: [], d: [] }); return groups.get(key)!; };
   trains.forEach((t, k) => {
-    at(t.run.at(-1)!.i, t.dir).a.push(k);
-    at(t.run[0].i, -t.dir as Dir).d.push(k);
+    if (!leaves(t)) at(t.run.at(-1)!.i, t.dir).a.push(k);
+    if (!enters(t)) at(t.run[0].i, -t.dir as Dir).d.push(k);
   });
   const arr = (k: number) => trains[k].run.at(-1)!.arr, dep = (k: number) => trains[k].run[0].dep;
   for (const { a, d } of groups.values()) {

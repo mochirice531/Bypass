@@ -6,7 +6,7 @@ import { LINES } from './data/lines/index.ts';
 import { taipeiMetro as theme } from './theme.ts';
 import { Clock, RateButton } from './ui/Chrome.tsx';
 import { setPlaying, useClock, usePlaying, useTime } from './ui/clock.ts';
-import { ArrowIcon, ClockIcon, Say, Stars } from './ui/icons.tsx';
+import { ArrowIcon, ClockIcon, NextIcon, Say, Stars } from './ui/icons.tsx';
 import { LineContext } from './ui/line.ts';
 import { PlatformView } from './ui/Platform.tsx';
 import { eventClock, near, RunText, SurgePanel } from './ui/Surge.tsx';
@@ -169,17 +169,17 @@ function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEve
     {j.desk ? <span><Say text={j.note[0]?.text ?? j.note[1]?.text ?? (j.helped ? '已照建議分好、排好。按「開始」看看，也可以再調整。' : queued ? `排了 ${queued} 組。分好的車都留著，調整後再開始。` : `先救哪一邊？${e.tip}`)} /></span>
       : <span><Say text={j.note[j.at]?.text ?? (parts[j.at].base.reserve ? (parts[j.at].xs.length ? `這一邊排了 ${parts[j.at].xs.length} 組。開始後還是可以暫停、加派或調整。` : parts[j.at].base.event.tip) : '這一邊沒有分到預備車。回「分車」可以改。')} /></span>}
     {j.desk && <button className="txt" onClick={() => acts.look(j.at)}>先排車</button>}
-    <button className="txt pulse" onClick={acts.begin}>開始</button></div>;
+    <button className="txt pulse fwd" onClick={acts.begin}>開始<NextIcon /></button></div>;
   if (j.phase === 'run') return <div className="status" role="status" data-clock={clock}><RunText key={j.at} ev={viewOf(j, j.at)} />
     <button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button>{all && <button className="txt" onClick={acts.skip}>直接看結果</button>}</div>;
   const f = sum.fail, use = SIDES.map((k) => `${nameOf(sides[k])} ${parts[k].out.used} 組`).join('、'), lack = refs !== null && !Array.isArray(refs) ? (refs as Lack) : null;
   if (f === null) return <div className="status win" role="status"><strong>兩邊都載完了<Stars n={grade} /></strong>
     <span><span>{eventClock(parts[0].base.event, Math.max(...parts.map((p) => p.out.clear!)))} 載完 {fmt(parts.reduce((a, p) => a + people(p.base.event), 0))} 人，一共用了 {sum.used} 組（{use}）。</span>
       {j.helped ? <span>看過建議的這一輪，最多 1 顆星。離開後重新開始就能再挑戰。</span> : grade < 3 ? <span>用 {e.best} 組以內就有 3 顆星。{got >= 3 ? '' : '省下平常的夜間班次，或讓散場的車站平常多幾班，都會有幫助。'}</span> : null}</span>
-    {reward}<button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on" onClick={onLeave}>回路網圖</button></div>;
+    {reward}<button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回路網圖<NextIcon /></button></div>;
   const { base: b, out } = parts[f], x = out.fail!;
   return <div className="status win fail" role="status"><strong>{nameOf(sides[f])}沒能載完</strong>
     <span><span>{x.kind === 'platform' ? `${eventClock(b.event, x.t)}，${spotOf(b, x.i)}月台擠了 ${near(x.people)} 人，超過上限太久。` : `到了 ${eventClock(b.event, b.event.end)}，${spotOf(b, x.i)}還有 ${near(x.people)} 人。`}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽幾組。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
     {j.tries >= 2 && !j.helped && lack === null && <button className="txt" disabled={!refs} onClick={() => refs && acts.advised(refs as Refs)}>{refs ? '照建議排一次' : '正在找建議'}</button>}
-    <button className="txt" onClick={onLeave}>回路網圖</button><button className="txt pulse" onClick={() => acts.again()}>調整後再試</button></div>;
+    <button className="txt fwd" onClick={onLeave}>回路網圖<NextIcon /></button><button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></div>;
 }

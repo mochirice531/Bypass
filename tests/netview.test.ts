@@ -1,4 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Turning } from '../src/core/live.ts';
+import type { Pose } from '../src/core/pose.ts';
+import { newThrough, THRU } from '../src/core/through.ts';
+import { JUNCTIONS } from '../src/data/junctions.ts';
 import { NETWORK, parentOf, type LineId, type NetLine } from '../src/data/network.ts';
 
 // 畫面的時鐘在載入時會讀系統的動態效果設定，測試環境沒有，先補上
@@ -100,4 +104,24 @@ it('縮放有上下限，地圖拖不出畫面', () => {
   expect(a.k).toBeGreaterThan(0.4);
   expect(b.k).toBe(4);
   expect(b.x).toBeGreaterThan(0); expect(b.y).toBeLessThan(1070);
+});
+
+describe('跨線橫渡線', () => {
+  it('牌子寫另一條線與直通車的終點；停開時寫那條線的終點', async () => {
+    const { linkInfo } = await import('../src/ui/LineView.tsx'), [j] = JUNCTIONS, base = { j, twin: null, onOpen: () => {} };
+    expect(linkInfo({ ...base, side: 0, state: 'open', through: null })).toMatchObject({ id: 'G', at: 7, far: 9, built: false, way: '往新店' });
+    expect(linkInfo({ ...base, side: 1, state: 'built', through: null })).toMatchObject({ id: 'R', at: 9, far: 7, built: true, way: '往淡水' });
+    expect(linkInfo({ ...base, side: 1, state: 'built', through: { ...newThrough(j), ends: [21, 18] } }).way).toBe('往北投');
+  });
+  it('直通車到跨線站不掉頭，停車時間到了就離開；其他車照舊', async () => {
+    const { handOver, passOn } = await import('../src/ui/LineView.tsx'), p: Pose = { id: THRU, dir: -1, x: 7, dx: 0, lane: -1, spin: 0.2, alpha: 1, full: 0, color: '#000' };
+    expect(passOn(p, 7, 24, 0.5)).toMatchObject({ spin: 0, dx: -12, lane: 0, alpha: 0.5 });
+    for (const [q, at] of [[p, undefined], [p, 9], [{ ...p, id: 'full' }, 7], [{ ...p, dir: 1 as const }, 7]] as const) expect(passOn(q, at, 24, 0.5)).toBe(q);
+    const turn = (id: string) => ({ at: 1000, cross: false, leave: 1500, gone: null, early: null, into: {}, ride: { service: { id }, dir: -1, run: [{ i: 8, arr: 0, dep: 30 }, { i: 7, arr: 100, dep: 125 }] } }) as unknown as Turning;
+    const at = (time: number, ...turning: Turning[]) => ({ time, cars: [], turning }), plain = at(1010, turn('full'));
+    expect(handOver(plain, 7).stage).toBe(plain);
+    expect(handOver(at(1010, turn(THRU)), 7)).toMatchObject({ left: 0, stage: { turning: [{ into: undefined }] } });
+    expect(handOver(at(1040, turn(THRU)), 7).left).toBeCloseTo(0.5);
+    expect(handOver(at(1060, turn(THRU), turn('full')), 7).stage.turning).toHaveLength(1);
+  });
 });

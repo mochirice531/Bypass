@@ -1,0 +1,25 @@
+import { MONTH } from './realFlow.ts';
+
+/** 資料來源與授權。新增資料、字型或套件時要一起改；臺北捷運的「顯名聲明」照政府資料開放授權條款的附件書寫，少了視為沒有取得授權 */
+export interface Credit { name: string; /** 用在哪裡 */ use: string; /** 規定要寫的原文 */ notice?: string; links: [label: string, href: string][] }
+export const CREDITS: { title: string; items: Credit[] }[] = [
+  { title: '客流', items: [
+    { name: '臺北捷運的客流', use: `除了萬大線，臺北各線的客流都取自這份資料。本遊戲計算 ${MONTH}的平日平均，並依真實客流微調；在哪一站轉乘是推估的。`,
+      notice: `臺北大眾捷運股份有限公司 [${MONTH.slice(0, 4)}] [臺北捷運每日分時各站 OD 流量統計資料，${MONTH}]。此開放資料依政府資料開放授權條款 (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。`,
+      links: [['資料集', 'https://data.gov.tw/dataset/128506'], ['政府資料開放授權條款', 'https://data.gov.tw/license']] },
+    { name: '萬大線的客流', use: '還沒通車，客流是推估的：依官方預估的每日運量，以及規劃報告的各站比例。', links: [] },
+    { name: '阪急神戸線的客流', use: '推估值，不是真實的每小時客流。依阪急電鐵公布的 2025 年各站平日人數，以及國土交通省公布的早上最擠一小時人數，由本遊戲計算。',
+      notice: '出典：「都市鉄道の混雑率調査結果（令和７年度実績）」（国土交通省），本遊戲已編輯加工。', links: [['混雜率調查', 'https://www.mlit.go.jp/report/press/content/002015142.pdf'], ['公共資料利用規約', 'https://www.digital.go.jp/resources/open_data/public_data_license_v1.0']] },
+  ] },
+  { title: '車站', items: [
+    { name: '站名、里程與車站小知識', use: '依維基百科整理並改寫，阪急另外參考官方網站。', links: [['中文維基百科', 'https://zh.wikipedia.org/'], ['日文維基百科', 'https://ja.wikipedia.org/'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant']] },
+    { name: '軌道長度', use: '用來核對臺北各站之間的距離。', notice: '© OpenStreetMap 貢獻者', links: [['OpenStreetMap 著作權', 'https://www.openstreetmap.org/copyright']] },
+  ] },
+  { title: '程式與字型', items: [
+    { name: '遊戲程式', use: '原始碼以 MIT 授權公開。授權只包含程式、文字與自行繪製的圖，不包含上面的資料、字型，以及各公司的名稱與商標。', links: [['原始碼', 'https://github.com/mochirice531/Bypass']] },
+    { name: 'Noto Sans TC、Noto Sans JP', use: '畫面字型，SIL Open Font License 1.1。', links: [] },
+    { name: 'React', use: '畫面套件，MIT 授權。', links: [['字型與套件的授權全文', './licenses.txt']] },
+  ] },
+];
+/** 不是授權，但一定要讓人看到 */
+export const DISCLAIMER = '這不是臺北捷運、新北捷運、阪急電鐵或任何鐵路公司的官方作品，也沒有得到它們的贊助或認可。公司名稱、路線名稱與商標屬於各公司，這裡只用來說明是哪一條路線。軌道設備的位置、費用與疏運人數是遊戲的設計，路網圖是自行繪製的示意圖。';

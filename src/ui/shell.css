@@ -91,3 +91,14 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
   .badge .names small{display:none}.beside{left:8px}
 }
 @media(max-height:700px) and (min-width:901px){.home h1{margin-bottom:16px;font-size:36px}.home nav .go{min-height:74px;font-size:23px}.home nav button{min-height:46px}}
+
+/* 資料來源與授權：從主選單打開 */
+.home-foot .link{display:block;min-height:40px;font-size:var(--t-body);color:var(--ink)}
+.credits{margin:auto;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;background:#fff;color:var(--ink);overflow:hidden}
+.credits[open]{display:flex;flex-direction:column}.credits::backdrop{background:#000A}
+.credits header{flex:none;height:60px;padding:0 0 0 24px;border:0;background:var(--sign);color:#fff}.credits h2{font-size:19px;font-weight:800;line-height:1.25}.credits h2 small{display:block;font-size:12px;font-weight:400}
+.credits>div{overflow:auto;padding:20px 24px 28px;font-size:15px;line-height:1.65}.credits>div:focus-visible{outline-offset:-3px}
+.credits h3{margin-top:26px;padding-bottom:6px;border-bottom:2px solid var(--ink);font-size:var(--t-lead);font-weight:800}
+.credits h4{margin-top:14px;font-size:15px;font-weight:700}.credits .notice{margin-top:6px;padding:8px 12px;background:var(--soft);font-size:var(--t-body)}
+.credits .to{display:flex;flex-wrap:wrap;gap:0 18px}.credits a{display:inline-flex;align-items:center;min-height:40px;color:inherit;text-underline-offset:3px}
+@media(max-width:900px){.credits{width:100vw;max-width:none;height:100dvh;max-height:none}.credits header{padding-left:18px}.credits>div{padding:16px 18px 28px}}

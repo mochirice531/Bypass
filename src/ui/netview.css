@@ -34,7 +34,7 @@
 .nv-peak text{font-size:13px;font-weight:700;fill:#fff}
 .nv-depot polygon{fill:#111;stroke:none}
 .nv-depot path{stroke:#fff;stroke-width:1.8}
-.nv-top .mark{pointer-events:auto}
+.nv-top .mark,.nv-top .jlink{pointer-events:auto;cursor:pointer}
 .nv-top .event-icon .solid{fill:#111}.nv-top .star{fill:#fff}.nv-top .star.on{fill:#111}
 
 .nv-bar{position:absolute;right:12px;bottom:12px;left:12px;display:flex;align-items:center;gap:12px;pointer-events:none;font-size:12px}

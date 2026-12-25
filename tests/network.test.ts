@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { JOINTS, NETWORK, SIZE as SIZES, jointAt, labelAt, nameOver, parentOf, pointAt, sectionPath, systemOf, tagsOf, SHORT, TAG, type LineId, type SystemId } from '../src/data/network.ts';
+import { JUNCTIONS } from '../src/data/junctions.ts';
+import { JOINTS, NETWORK, SIZE as SIZES, jointAt, labelAt, linkPath, nameOver, parentOf, pointAt, sectionPath, systemOf, tagsOf, SHORT, TAG, type LineId, type SystemId } from '../src/data/network.ts';
 
 // 站名與客流資料相同；「大橋頭站」與分辨兩座板橋的前綴不算
 const NAMES: Record<LineId, string> = {
@@ -16,11 +17,11 @@ const NAMES: Record<LineId, string> = {
 };
 const COUNT: Record<LineId, number> = { R: 29, BL: 23, G: 20, O: 26, BR: 24, Y: 14, LG: 9, KB: 16, TZ: 19, KT: 28 };
 type P = [number, number];
+/** 點到線段的距離 */
+const away = ([x, y]: P, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(a[0] + t * u - x, a[1] + t * v - y); };
 for (const sys of ['taipei', 'hankyu'] as SystemId[]) {
 const ids = (Object.keys(NETWORK) as LineId[]).filter((id) => systemOf(id) === sys), SIZE = SIZES[sys], /** 並排的路線之間 */ APART = sys === 'hankyu' ? 14 : 16;
 const pieces = ids.flatMap((id) => NETWORK[id].stations.slice(1).flatMap((_, k) => { const p = sectionPath(NETWORK[id], k); return p.slice(1).map((b, i) => ({ id, k, a: p[i], b })); }));
-/** 點到線段的距離 */
-const away = ([x, y]: P, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(a[0] + t * u - x, a[1] + t * v - y); };
 const turn = (a: P, b: P, c: P) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 
 describe(`路網圖 ${sys}`, () => {
@@ -83,3 +84,13 @@ describe(`路網圖 ${sys}`, () => {
   });
 });
 }
+it('跨線橫渡線：站號對得上同一個轉乘站，弧線從兩條線接出去，不壓到車站', () => {
+  for (const { name, lines: [a, b], at: [i, j] } of JUNCTIONS) {
+    expect([NETWORK[a].names[i], NETWORK[b].names[j]]).toEqual([name, name]);
+    expect(jointAt(a, i)).toBe(jointAt(b, j));
+    const [x0, y0, cx, cy, x1, y1] = linkPath([a, i], [b, j]).match(/-?[\d.]+/g)!.map(Number), s = NETWORK[a].stations[i];
+    expect(away([x0, y0], [s.x, s.y], [NETWORK[a].stations[i + 1].x, NETWORK[a].stations[i + 1].y])).toBeLessThan(0.1);
+    expect(away([x1, y1], [s.x, s.y], [NETWORK[b].stations[j + 1].x, NETWORK[b].stations[j + 1].y])).toBeLessThan(0.1);
+    for (let t = 0; t <= 1; t += 0.05) { const u = 1 - t, x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1; expect(Math.hypot(x - s.x, y - s.y)).toBeGreaterThan(9); }
+  }
+});

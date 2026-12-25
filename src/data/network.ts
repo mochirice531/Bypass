@@ -89,6 +89,13 @@ export const JOINTS: Joint[] = (() => {
 })();
 export const jointAt = (id: LineId, i: number) => JOINTS.find((j) => j.ids.some(([a, b]) => a === id && b === i));
 
+/** 跨線橫渡線：兩條線都往站號遞增方向離開這一站，d 是從離車站多遠的地方接出去。弧線在兩條線的夾角裡，不壓到車站 */
+export function linkPath([a, i]: [LineId, number], [b, j]: [LineId, number], d = 26): string {
+  const out = (id: LineId, k: number) => { const p = sectionPath(NETWORK[id], k), len = p.slice(1).reduce((n, q, m) => n + Math.hypot(q[0] - p[m][0], q[1] - p[m][1]), 0); return pointAt(NETWORK[id], k, Math.min(0.9, d / len)); };
+  const s = NETWORK[a].stations[i], t = NETWORK[b].stations[j], p = out(a, i), q = out(b, j), x = (s.x + t.x) / 2, y = (s.y + t.y) / 2, u = (p.x + q.x) / 2 - x, v = (p.y + q.y) / 2 - y, len = Math.hypot(u, v) || 1, n = (r: number) => +r.toFixed(2);
+  return `M${n(p.x)} ${n(p.y)}Q${n(x + (u / len) * 14)} ${n(y + (v / len) * 14)} ${n(q.x)} ${n(q.y)}`;
+}
+
 export const LABEL = 13;
 /** 站名的文字起點、對齊與佔用的範圍（約略：全形字 13，其他 7.5） */
 export function labelAt(id: LineId, i: number) {

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { earned, mostTrust, price, spentOn, STAR_PAY, works } from '../src/core/trust.ts';
 import { toolsAt } from '../src/core/unlock.ts';
-import { HINTS, type Now } from '../src/data/hints.ts';
+import { fillHint, HINTS, replayable, TOUR, type Now } from '../src/data/hints.ts';
 import { ALL_EVENTS } from './R.ts';
 import { course, level } from './R.ts';
 import { line } from './R.ts';
 import { R } from './R.ts';
-import { EMPTY, fundOf, jointTrust, load, othersTrust, parse, trustOf, type CitySave } from '../src/ui/save.ts';
+import { LINES } from '../src/data/lines/index.ts';
+import { EMPTY, fundOf, jointTrust, load, othersTrust, parse, readLine, trustOf, type CitySave } from '../src/ui/save.ts';
 
 const start = level.start.hardware;
 describe('建設額度', () => {
@@ -33,6 +34,16 @@ describe('建設額度', () => {
 });
 
 describe('存檔', () => {
+  it('某個時段全部停開時整條路線照樣讀得回來；直通車專用的代號與欄位不收', () => {
+    const save = (services: object[], times?: object) => readLine(R, JSON.parse(JSON.stringify({ plan: { ...level.start, services, times }, best: 5, lean: null, fewest: null, extra: [], duo: false, records: {}, temps: {}, told: [], guide: true, all: false })));
+    const [s] = level.start.services;
+    expect(save([s], { noon: { [s.id]: 4 }, night: { [s.id]: 0 } })).toMatchObject({ best: 5, plan: { times: { noon: { [s.id]: 4 } } } });
+    expect(save([s], { night: { [s.id]: 0 } })!.plan.times).toBeUndefined();
+    expect(save([{ ...s, id: 'thru' }])).toBeNull();
+    expect(save([{ ...s, link: true }])).toBeNull();
+  });
+  // 每條線的開局班表都要存得進去，萬大線從空白開始除外
+  it.each(Object.values(LINES).filter((d) => d!.level.start.services.length).map((d) => [d!.id, d!] as const))('開局班表能讀回來：%s', (_, d) => { expect(readLine(d, JSON.parse(JSON.stringify({ plan: d.level.start, best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, temps: {}, told: [], guide: true, all: false })))?.plan).toEqual(d.level.start); });
   const mine = { plan: { ...level.start, times: { pm: { full: 8 }, noon: { full: 4 } } }, best: 6, lean: 22, fewest: null, extra: ['far'], duo: false, records: { concert: { grade: 3, used: 2 } }, temps: { concert: level.start.services }, told: ['direction'], guide: true, all: false, sum: { peak: 120, reserve: 4, ok: true } };
   /** 只有一條路線時的檔案 */
   const save = { v: 2, ...mine }, city: CitySave = { ...EMPTY, last: 'R', lines: { R: mine }, joint: { 'new-year': { grade: 2, used: 4 } }, seen: ['tutorial'] };
@@ -73,15 +84,28 @@ describe('存檔', () => {
   });
   it('格式不對、版本不同或內容不合理的檔案不採用', () => {
     const bad = (patch: object) => parse(JSON.stringify({ ...save, ...patch })), hw = (h: object) => bad({ plan: { ...level.start, hardware: { ...start, ...h } } }), one = (s: object) => bad({ plan: { ...level.start, services: [{ ...level.start.services[0], ...s }] } });
-    for (const x of [parse(''), parse('[]'), parse('null'), bad({ v: 4 }), bad({ best: 9 }), ...[{ dawn: { full: 6 } }, { am: { full: 6 } }, { pm: { full: 0 } }, { pm: { full: 6, ghost: 2 } }, { pm: { full: 2.5 } }].map((times) => bad({ plan: { ...level.start, times } })), bad({ plan: null }), bad({ plan: { ...level.start, services: [] } }), bad({ records: { a: { grade: 9, used: 1 } } }), bad({ temps: { a: [{}] } }), hw({ passing: [99] }), hw({ quad: undefined }), hw({ depot: [1] }), hw({ points: { 3: 'z' } }), one({ from: 9, to: 3 }), one({ color: 'red' }), one({ departs: [[-5], [0]] })]) expect(x).toBeNull();
+    for (const x of [parse(''), parse('[]'), parse('null'), bad({ v: 4 }), bad({ best: 9 }), ...[{ dawn: { full: 6 } }, { am: { full: 6 } }, { pm: { full: 6, ghost: 2 } }, { pm: { full: 2.5 } }].map((times) => bad({ plan: { ...level.start, times } })), bad({ plan: null }), bad({ plan: { ...level.start, services: [] } }), bad({ records: { a: { grade: 9, used: 1 } } }), bad({ temps: { a: [{}] } }), hw({ passing: [99] }), hw({ quad: undefined }), hw({ depot: [1] }), hw({ points: { 3: 'z' } }), one({ from: 9, to: 3 }), one({ color: 'red' }), one({ departs: [[-5], [0]] })]) expect(x).toBeNull();
   });
 });
 
 describe('新手引導', () => {
-  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, full: 6, spent: 0, loops: 0, sites: 0, surge: null, desk: 'track', placed: 0, ...n });
+  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, full: 6, short: n.best !== undefined && n.best > 0, jam: false, spent: 0, loops: 0, sites: 0, surge: null, desk: 'track', placed: 0, ...n });
   const first = (n: Now, told: string[] = []) => HINTS.find((h) => !told.includes(h.id) && h.ready(n) && !h.done?.(n))?.id;
-  it('開場不出現，達成第一級後先教加密班次；換方向等傍晚人潮反過來才教', () => {
-    expect(first(now())).toBeUndefined();
+  it('開場依序講數字、塞爆的車站、運行系統、加開區間車；自己加開後就不再講', () => {
+    const told: string[] = [], open = now({ jam: true });
+    for (let id = first(open, told); id; id = first(open, told)) told.push(id);
+    expect(told).toEqual(['rate', 'jam', 'system', 'short']);
+    expect(first(now({ jam: false }), ['rate'])).toBe('system');
+    expect(first(now({ jam: true, short: true }))).toBeUndefined();
+    expect(TOUR.map((h) => !!h.look)).toEqual([true, true, true, false]);
+    expect(replayable(open).map((h) => h.id)).toEqual(['rate']);
+  });
+  it('開場說明的文字由現況填入，不留空格', () => {
+    const l = TOUR.map((h) => fillHint(h, { rate: 248, spot: 12, name: '民權西路', left: '2,900' }));
+    expect(l.map((h) => h.title + h.more + h.target).join()).not.toMatch(/[{}]/);
+    expect(l[1].target).toBe('[data-spot="12"]');
+  });
+  it('達成第一級後先教加密班次；換方向等傍晚人潮反過來才教', () => {
     expect(first(now({ best: 1, full: 6 }))).toBe('headway');
     expect(first(now({ best: 1, full: 8 }))).toBeUndefined();
     expect(HINTS.find((h) => h.id === 'direction')!.ready(now({ best: 5, period: 'pm', own: true }))).toBe(true);

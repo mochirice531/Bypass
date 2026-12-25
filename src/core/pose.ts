@@ -1,5 +1,5 @@
 import type { Dir } from './types.ts';
-import { backOf, carPos, fullness, TURN, type Car, type Turning } from './live.ts';
+import { backOf, carPos, crosses, fullness, TURN, type Car, type Turning } from './live.ts';
 import type { Stage } from './scene.ts';
 import { parentOf } from './route.ts';
 
@@ -76,7 +76,7 @@ function along(points: [number, number][], q: number) {
 
 export function turnPose(t: Turning, time: number, step: number, keep: Dir = 1): Pose {
   const { ride, at, leave, gone, early, cross } = t, { dir, turn } = ride, u = time - at, station = ride.run.at(-1)!.i;
-  const pose: Pose = { id: ride.service.id, color: ride.service.color, dir, x: station, dx: 0, lane: Number.isInteger(station) ? keep * dir * (cross ? -1 : 1) : 0, spin: ramp((u - 2 * TURN.wait) / TURN.spin), alpha: 1, full: 0, tag: ride.tag };
+  const pose: Pose = { id: ride.service.id, color: ride.service.color, dir, x: station, dx: 0, lane: Number.isInteger(station) ? keep * dir * (cross ? -1 : 1) : 0, spin: crosses(ride) ? 0 : ramp((u - 2 * TURN.wait) / TURN.spin), alpha: 1, full: 0, tag: ride.tag };
   // 0：在月台；1：在袋狀軌或機廠裡
   const enter = ramp((u - TURN.wait) / TURN.out), start = early ?? (leave === null ? Infinity : leave - TURN.board - TURN.out), exit = ramp((time - start) / TURN.out);
   if (turn?.kind === 'loop') pose.lane *= 1 + LOOP;
@@ -115,8 +115,8 @@ export function linePoses(live: Stage, dir: Dir): Pose[] {
   const out: Pose[] = [];
   for (const c of live.cars) if (c.ride.dir === dir) out.push(carPose(c, live.time, 48));
   for (const t of live.turning) {
-    const u = live.time - t.at, alpha = 1 - ramp((u - 2 * TURN.wait - TURN.spin) / TURN.fade);
-    if (t.ride.dir === dir && alpha > 0) out.push({ id: t.ride.service.id, color: t.ride.service.color, dir, x: t.ride.run.at(-1)!.i, dx: 0, lane: 0, spin: ramp((u - 2 * TURN.wait) / TURN.spin), alpha, full: 0 });
+    const u = live.time - t.at, over = crosses(t.ride), alpha = 1 - ramp((over ? live.time - t.gone! : u - 2 * TURN.wait - TURN.spin) / TURN.fade); // 直通車開進另一條線，箭頭不轉
+    if (t.ride.dir === dir && alpha > 0) out.push({ id: t.ride.service.id, color: t.ride.service.color, dir, x: t.ride.run.at(-1)!.i, dx: 0, lane: 0, spin: over ? 0 : ramp((u - 2 * TURN.wait) / TURN.spin), alpha, full: 0 });
   }
   return out;
 }

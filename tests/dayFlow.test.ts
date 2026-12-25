@@ -58,6 +58,11 @@ describe('各時段的班距', () => {
     expect(q.times).toEqual({ noon: { full: 4 } });
     expect(q.services.map((s) => s.id)).toEqual(['full', 'express']);
   });
+  it('刪掉車種後，全部停開的時段改回沿用早尖峰', () => {
+    const q = withoutService(withoutService(setRate(setRate(p, 'night', 'short', 0), 'night', 'full', 4), 'full'), 'express');
+    expect(q.services.map((s) => s.id)).toEqual(['short']);
+    expect(q.times).toBeUndefined();
+  });
 });
 
 describe('接下來的班車', () => {

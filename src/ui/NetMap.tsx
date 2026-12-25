@@ -1,5 +1,6 @@
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
-import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, nameOver, parentOf, sectionPath, systemOf, tagsOf, type LineId } from '../data/network.ts';
+import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, linkPath, nameOver, parentOf, sectionPath, systemOf, tagsOf, type LineId } from '../data/network.ts';
+import { JUNCTIONS } from '../data/junctions.ts';
 import { SYSTEMS } from '../data/systems.ts';
 import './netmap.css';
 
@@ -68,6 +69,8 @@ export interface NetMapProps {
   children?: ReactNode;
   /** 剛開放的路線，由灰線畫成彩色一次 */
   opened?: LineId[];
+  /** 已經蓋好的跨線橫渡線 */
+  links?: string[];
   /** 行駛中的列車：畫在站名底下，才不會蓋住字 */
   trains?: ReactNode;
   className?: string;
@@ -75,7 +78,7 @@ export interface NetMapProps {
   tagScale?: number;
 }
 
-export function NetMap({ lines, locked = [], pale = [], current, chosen, textSize, labels = 'all', onPick, badge, children, trains, opened, className, tagScale = 1 }: NetMapProps) {
+export function NetMap({ lines, locked = [], pale = [], current, chosen, textSize, labels = 'all', links, onPick, badge, children, trains, opened, className, tagScale = 1 }: NetMapProps) {
   const system = systemOf(current ?? [...lines, ...locked, ...pale][0] ?? 'R'), size = SIZE[system];
   const tags = (id: LineId) => { const t = tagsOf(id, 20 + 12 * tagScale), one = t[id === 'R' ? 1 : 0]; return { one, all: tagScale < 1.4 ? t : [one] }; };
   const mode = (id: LineId): Mode | null => lines.includes(id) ? (current && id !== current ? 'dim' : 'on') : locked.includes(id) ? 'locked' : pale.includes(id) ? 'pale' : null;
@@ -131,6 +134,7 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
       <g className="net-top net-joint">
         {joints.map((j) => <g key={j.key}><path d={j.d} stroke={j.dim ? '#8A867E' : '#333'} strokeWidth={j.w + 3.5} /><path d={j.d} stroke="#fff" strokeWidth={j.w} /></g>)}
       </g>
+      {links && JUNCTIONS.filter((j) => links.includes(j.id) && j.lines.every(mode)).map((j) => { const d = linkPath([j.lines[0], j.at[0]], [j.lines[1], j.at[1]]); return <g key={j.id} className="net-top net-link"><title>{`${j.name}的跨線橫渡線`}</title><path d={d} style={{ strokeWidth: 9 * tagScale }} /><path d={d} stroke={j.service.color} style={{ strokeWidth: 4.5 * tagScale }} /></g>; })}
       {trains}
       <g className="net-top" aria-hidden={onPick ? true : undefined}>{texts}</g>
       {badge && drawn.map((id) => { const t = tags(id).one, h = TAG / 2 * tagScale; return <g key={id} className="net-top" transform={`translate(${t.x + h} ${t.y - h})`}>{badge(id)}</g>; })}

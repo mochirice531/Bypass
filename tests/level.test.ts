@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { advise } from '../src/core/evaluate.ts';
+import { advise, bestSite } from '../src/core/evaluate.ts';
 import { extrasMet } from '../src/core/goals.ts';
 import { earned } from '../src/core/trust.ts';
 import type { Plan } from '../src/core/types.ts';
@@ -77,6 +77,17 @@ describe('玩家會走的路', () => {
       expect(left, say(p)).toBeGreaterThanOrEqual(0);
       expect(morning(p).achieved, `${say(p)} ${morning(p).message}`).toBeGreaterThanOrEqual(3);
     }
+  }, 30000);
+});
+
+describe('候選站的提示', () => {
+  it('照亮蓋了就解得開的站，同樣解得開時挑便宜的；都解不開時挑剩最少的', () => {
+    const p = mix(8, 4, 2), { r } = at(p, 'am'), a = advise(lineOf('am'), level, p, r, PARAMS, earned(course, 2, [], 0))!, lit = bestSite(a.sites)!;
+    expect(a.sites.some((s) => s.left > 0)).toBe(true); // 真的有蓋了也解不開的候選站
+    expect(lit.left).toBe(0);
+    expect(lit.cost).toBe(Math.min(...a.sites.filter((s) => !s.left).map((s) => s.cost)));
+    expect(bestSite([{ i: 1, left: 3, peak: 9, far: 9, cost: 1 }, { i: 2, left: 2, peak: 9, far: 9, cost: 2 }])!.i).toBe(2);
+    expect(bestSite([])).toBeUndefined();
   }, 30000);
 });
 

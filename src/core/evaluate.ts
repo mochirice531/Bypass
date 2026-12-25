@@ -1,4 +1,4 @@
-import type { Line, Plan, Result, Service, Train } from './types.ts';
+import type { Assignment, Line, Plan, Result, Service, Train } from './types.ts';
 import { seats, type Params } from './params.ts';
 import { assignBoth } from './assign.ts';
 import { stopsOf } from './edit.ts';
@@ -26,10 +26,15 @@ function meanMinutes(od: number[][], time: number[][], from: number[], to: numbe
 
 /** 色帶順序只影響畫面。計算時一律依 id 排序，避免重新排序後班表跟著變。from 是沿用的班表各車種的停車秒數：夠用就照同一份時刻行駛，不夠的站才延長 */
 export function evaluate(line: Line, level: Level, plan: Plan, q: Params, from?: Result['dwell']): Result {
-  const p = { ...q, capacity: seats(plan.hardware, q) };
-  const order = plan.services.map((_, k) => k).sort((a, b) => (plan.services[a].id < plan.services[b].id ? -1 : 1));
-  const r = settle(line, level, { ...plan, services: order.map((k) => plan.services[k]) }, p, from && order.map((k) => from[k]));
-  const back = <T,>(c: T[]) => plan.services.map((_, k) => c[order.indexOf(k)]);
+  const p = { ...q, capacity: seats(plan.hardware, q) }, order = orderOf(plan);
+  return restore(order, settle(line, level, sorted(plan, order), p, from && order.map((k) => from[k])));
+}
+/** 依 id 排序時，第幾個是原本的第幾種車 */
+export const orderOf = (plan: Plan) => plan.services.map((_, k) => k).sort((a, b) => (plan.services[a].id < plan.services[b].id ? -1 : 1));
+export const sorted = (plan: Plan, order: number[]): Plan => ({ ...plan, services: order.map((k) => plan.services[k]) });
+/** 結果換回玩家排的順序 */
+export function restore(order: number[], r: Result): Result {
+  const back = <T,>(c: T[]) => order.map((_, k) => c[order.indexOf(k)]);
   return {
     ...r,
     trains: r.trains.map((t) => ({ ...t, service: order[t.service] })),
@@ -59,6 +64,9 @@ function settle(line: Line, level: Level, plan: Plan, p: Params, from?: Result['
 export interface Site { i: number; left: number; peak: number; far: number; cost: number }
 /** 建議蓋在哪些站；cost 是全部要多少額度，超過手上的時只用來說明還差多少。sites 是給玩家比較的候選站 */
 export interface Advice { stations: number[]; left: number; cost: number; sites: Site[] }
+
+/** 提示要照亮的候選站：剩最少撞線的，一樣時挑最便宜的，再一樣挑最不擠的 */
+export const bestSite = (sites: Site[]): Site | undefined => [...sites].sort((a, b) => a.left - b.left || a.cost - b.cost || a.peak - b.peak)[0];
 
 const BUDGET = 4500, DEPTH = 3, WIDE = 6, SITES = 3; // BUDGET：最多找幾毫秒；DEPTH：最多一次建議幾站；WIDE：每一輪留下幾組繼續加站；SITES：給玩家比較幾站
 /**
@@ -127,8 +135,10 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
 
 function run(line: Line, level: Level, plan: Plan, p: Params): Result {
   const trains = buildTrains(line, plan, p);
-  return { trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(line, plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity, ...serve(line, level, plan, trains, p) };
+  return { ...inspect(line, plan, trains, p), ...serve(line, level, plan, trains, p) };
 }
+/** 只看列車：撞線、掉頭、車輛數 */
+export const inspect = (line: Line, plan: Plan, trains: Train[], p: Params) => ({ trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(line, plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity });
 
 /** 同一批列車換成另一小時的旅客：時刻與撞線不變，只重算人數。用來畫一整天的擁擠曲線 */
 export function reload(line: Line, level: Level, plan: Plan, r: Result, q: Params): Result {
@@ -136,10 +146,15 @@ export function reload(line: Line, level: Level, plan: Plan, r: Result, q: Param
 }
 
 function serve(line: Line, level: Level, plan: Plan, trains: Train[], p: Params, iters?: number) {
-  const od = getOD(line, p), n = line.stations.length;
-  // 旅客只在車站上下車，袋狀軌的停留已算在行駛時間內
-  const calls = trains.map((t) => ({ ...t, run: t.run.filter((x) => Number.isInteger(x.i)) }));
-  const [up, down] = assignBoth(line, od, plan, calls, p, iters);
+  const od = getOD(line, p);
+  return tally(line, level, plan, trains, p, od, assignBoth(line, od, plan, atStations(trains), p, iters));
+}
+/** 旅客只在車站上下車，袋狀軌的停留已算在行駛時間內 */
+export const atStations = (trains: Train[]) => trains.map((t) => ({ ...t, run: t.run.filter((x) => Number.isInteger(x.i)) }));
+
+/** 由旅客分配的結果整理出各班車人數、最擠的地方、停車要幾秒與平均時間。兩個方向依序是主要方向、反方向 */
+export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: Params, od: number[][], [up, down]: [Assignment, Assignment]) {
+  const n = line.stations.length;
   let peak: Result['peak'] = null;
   up.crowd.forEach((r, service) => r.forEach((v, section) => { if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
   const nth = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
