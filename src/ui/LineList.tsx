@@ -1,0 +1,26 @@
+import type { LineId } from '../data/line.ts';
+import { LINES, ORDER, UNLOCK } from '../data/lines/index.ts';
+import { FUND, money } from '../core/trust.ts';
+import { lacks, stateOf } from './city.ts';
+import { cityNow, fundOf } from './save.ts';
+import { LINE_INFO } from './NetMap.tsx';
+
+export const Badge = ({ id }: { id: LineId }) => { const l = LINE_INFO[id]; return <i className="code" style={{ background: l.color, color: l.ink }}>{l.code}</i>; };
+
+/** 左上角打開的路線清單：每條線做到哪裡、現在多擠 */
+export function LineList({ now, onPick, onCity }: { now: LineId; onPick: (id: LineId) => void; onCity: () => void }) {
+  const city = cityNow();
+  return <div className="lines">
+    <h2>換一條路線</h2>
+    {ORDER.filter((id) => LINES[id]).map((id) => {
+      const def = LINES[id]!, p = city.lines[id], lack = lacks(id), all = def.course.goals.length;
+      return <button key={id} disabled={lack > 0} aria-current={id === now} onClick={() => onPick(id)}>
+        <Badge id={id} /><b>{def.line.name}{id === now && <em>目前</em>}</b>
+        {lack > 0 ? <small>其他路線的{FUND.name}再多 {money(lack)}就開放（共 {money(UNLOCK[id]!)}）</small>
+          : <small>{p ? <>目標 {p.best} / {all}　額度 {money(fundOf(def))}{p.sum && <>　預備車 {p.sum.reserve} 組</>}</> : `還沒開始，${def.line.stations.length} 站`}</small>}
+        <strong className={p?.sum && !p.sum.ok ? 'warn' : ''}>{stateOf(def, p?.sum).value}</strong>
+      </button>;
+    })}
+    <button className="link" onClick={onCity}>看整張路網</button>
+  </div>;
+}

@@ -3,7 +3,7 @@ import { evaluate } from '../src/core/evaluate.ts';
 import { judge } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { perHour } from '../src/core/timetable.ts';
-import { TEMPLATES } from '../src/data/level.ts';
+import { TEMPLATES } from './R.ts';
 import { level, packed as line } from './packed.ts';
 
 export const n = line.stations.length;

@@ -1,0 +1,67 @@
+/* 城市事件：兩條線同時疏運。沿用單一疏運的月台、時間軸與吊牌 */
+.joint .code{flex:none;display:grid;place-items:center;min-width:28px;height:28px;padding:0 5px;border-radius:4px;font-size:14px;font-weight:800;line-height:1}
+.joint .logos{display:flex;gap:4px}.joint .logos .code{min-width:36px;height:40px;font-size:17px}
+.joint header .names small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.joint .sign .tag{display:none}
+.joint .sign button .code{min-width:26px;height:26px}
+.joint .wait{padding:0 28px;text-align:center;font-size:var(--t-lead);color:var(--mute)}
+.joint footer{transition:background .25s}
+
+/* 另一邊的現況：整條都是按鈕 */
+.other{flex:none;display:flex;align-items:center;gap:8px 16px;width:100%;min-height:44px;padding:5px 28px;background:var(--soft);text-align:left;font-variant-numeric:tabular-nums}
+.other .at{min-width:6.5em;font-size:var(--t-lead)}
+.other .gauge{position:relative;flex:none;width:200px;height:10px;background:#DDD7CE}
+.other .gauge::after{content:"";position:absolute;left:80%;top:-4px;bottom:-4px;width:2px;background:var(--out)}
+.other .gauge i{display:block;height:100%;background:#111}
+.other .n{min-width:9.5em}.other .n b{font-size:var(--t-lead)}
+.other .word{min-width:5em}
+.other .left{color:var(--mute)}
+.other .swap{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:600;white-space:nowrap}
+.other kbd{display:grid;place-items:center;width:22px;height:22px;background:#fff;font:inherit;font-size:12px;font-weight:700}
+.other.alert{background:var(--ink);color:#fff}
+.other.alert .gauge{background:#fff3}.other.alert .gauge i{background:#FF4D5E}.other.alert .gauge::after{background:#fff}
+.other.alert kbd{color:#111}
+.other.alert .word{font-size:var(--t-lead);font-weight:800}
+.other.alert .left{color:inherit}
+
+/* 分岔站的那一邊：下一組開往哪一條支線 */
+.heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;font-variant-numeric:tabular-nums}
+.heading>b{font-size:var(--t-lead)}
+.heading button,.heading span{display:flex;align-items:baseline;gap:8px;min-height:40px;padding:0 14px;line-height:40px;background:var(--soft);font-weight:700;white-space:nowrap}
+.heading button[aria-pressed=true]{background:var(--board);color:#111}
+.heading small{font-size:12px;font-weight:500;color:var(--mute)}
+.heading button[aria-pressed=true] small{color:inherit}
+
+/* 分車頁 */
+.desk{width:min(1180px,var(--w));margin:0 auto;padding:10px 28px}
+.split{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px 28px}
+.share-of{display:flex;align-items:center;gap:12px}
+.share-of>b:not(.code){font-size:var(--t-title);white-space:nowrap}
+.share-of:nth-child(2){grid-column:3;grid-row:1}
+.share-of .step button{width:44px;height:44px;font-size:20px}
+.share-of .step output{min-width:3.6em;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.cars{grid-column:2;grid-row:1;display:flex;justify-content:center;gap:5px}
+.cars i{width:min(56px,9%);height:20px;border-radius:3px;transition:background .2s}
+.why{margin:14px 0 18px;color:var(--mute);line-height:1.6}.why b{color:var(--ink)}
+.desk .legend{margin:0 0 6px 268px}
+.desk .legend .cap{height:0;background:none;border-top:2px dashed var(--out)}
+.forecast{display:grid;grid-template-columns:248px 1fr;gap:20px;align-items:stretch}
+.forecast+.forecast{margin-top:14px}
+.forecast .who{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-content:center;padding:8px 10px;background:var(--soft);text-align:left}
+.forecast .who small{display:block;font-size:12px;color:var(--mute)}
+.forecast .who span b{font-size:var(--t-lead)}
+.forecast .who strong{grid-column:2;font-size:var(--t-title);font-weight:800}
+.forecast .who .did{grid-column:2}
+.forecast .field{height:120px}
+.field .hot{stroke:var(--out);stroke-width:3.5}
+.desk .scale{margin-left:268px}.desk .scale>div{position:relative}
+@media(hover:hover){.heading button[aria-pressed=false]:hover{background:var(--fill)}.other:hover{background:#EAE6DE}.other.alert:hover{background:#3A3A3A}.forecast .who:hover{background:var(--fill)}}
+@media(prefers-reduced-motion:reduce){.joint footer,.cars i{transition:none}}
+@media(max-height:760px){.forecast .field{height:84px}.why{margin:8px 0 10px}.desk{padding-top:4px}}
+@media(max-width:900px){
+  .joint .sign button{padding:0 7px}.joint .sign .arrow{display:none}
+  .other{flex-wrap:wrap;gap:4px 10px;padding:6px 14px}.other .at{min-width:0}.other .gauge{flex:1;width:auto;min-width:70px}.other .n,.other .word{min-width:0}.other .left{flex:1;white-space:nowrap}.other .swap kbd{display:none}
+  .heading{gap:4px 8px}.heading button,.heading span{flex:1;justify-content:center;gap:5px;padding:0 4px}.heading .when{flex:1 0 100%}
+  .desk{padding:4px 14px 12px}.split{grid-template-columns:1fr;gap:8px}.share-of{justify-content:space-between}.share-of>b:not(.code){flex:1}.share-of:nth-child(2){grid-column:1;grid-row:2}.cars{grid-column:1;grid-row:3}
+  .why{margin:10px 0}.desk .legend,.desk .scale{margin-left:0}.forecast{grid-template-columns:1fr;gap:6px}.forecast .field{height:92px}
+}

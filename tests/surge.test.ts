@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
+import { EVENTS } from './R.ts';
 import { clusters } from '../src/core/clusters.ts';
 import { arriveAt, BOARD, callOf, fit, gone, jam, nudge, park, route, simulate, TAIL, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import { SurgeScene } from '../src/core/scene.ts';

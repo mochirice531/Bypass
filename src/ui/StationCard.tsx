@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { nextTrains } from '../core/live.ts';
 import type { Dir, Line } from '../core/types.ts';
-import { FACTS, LINKS, type Link } from '../data/stations.ts';
+import type { Link } from '../data/links.ts';
+import { useLine } from './line.ts';
 import { live, useTime } from './clock.ts';
 
 export const Chip = ({ l }: { l: Link }) => <i className="chip" style={{ background: l.color, color: l.ink }}>{l.code}</i>;
 
 /** 仿月台站名牌：這一站、前後站與行駛方向，下面是列車資訊顯示器。箭頭與畫面上列車前進的方向相同 */
 export function StationCard({ line, i, dir, children }: { line: Line; i: number; dir: Dir; children: ReactNode }) {
-  const s = line.stations[i], links = LINKS[s.name] ?? [], side = (k: number, left: boolean) => {
+  const { links: all, facts } = useLine(), s = line.stations[i], links = all[s.name] ?? [], side = (k: number, left: boolean) => {
     const t = line.stations[k], ahead = left === dir < 0;
     return <div className={ahead ? 'ahead' : ''}>{t ? <><small>{ahead ? '下一站' : '上一站'}</small><b>{t.name}</b><small>{line.code}{t.code}</small></> : <small>{ahead ? '終點站' : '起點站'}</small>}</div>;
   };
@@ -18,7 +19,7 @@ export function StationCard({ line, i, dir, children }: { line: Line; i: number;
     <Arrivals {...{ line, i, dir }} />
     {links.length > 0 && <div className="plate-links">{links.map((l) => <span key={l.name}><Chip l={l} />{l.name}</span>)}</div>}
     {children}
-    {FACTS[s.name] && <p className="fact">{FACTS[s.name]}<small>整理自維基百科</small></p>}
+    {facts[s.name] && <p className="fact">{facts[s.name]}<small>整理自維基百科</small></p>}
   </div>;
 }
 

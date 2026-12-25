@@ -1,6 +1,8 @@
-import type { Level } from '../data/level.ts';
-import type { Line, Plan, Result } from './types.ts';
-import { stopsAt } from './schedule.ts';
+import type { Goal, Level } from '../data/line.ts';
+import type { Dir, Line, Meet, Plan, Result } from './types.ts';
+import { HOUR } from './params.ts';
+import { norm } from './timetable.ts';
+import { above, ahead, hops, leavesOf, parentOf, stopsAt } from './route.ts';
 import { turnSpots } from './hardware.ts';
 
 /** why：班表不成立的原因，畫面依此提供對應的按鈕 */
@@ -15,17 +17,40 @@ export function shortDwells(plan: Plan, r: Result) {
   })).sort((a, b) => b.need - b.set - (a.need - a.set));
 }
 
+/** 一個轉乘站、一個方向：走到月台後平均等幾分。waits 是每一批人走到的時刻與等到的車 */
+export interface MeetWait { m: Meet; dir: Dir; people: number; min: number; waits: { at: number; dep: number }[] }
+/** 從別線轉來的人平均等多久。只看得到目的地的車，所以停靠站與起訖站也有影響 */
+export function meetWaits(line: Line, r: Pick<Result, 'trains'>): MeetWait[] {
+  return (line.meets ?? []).flatMap((m) => ([1, -1] as Dir[]).flatMap((dir) => {
+    const row = line.od![m.i], all = row.reduce((a, b) => a + b, 0), to = row.flatMap((v, q) => (v > 0 && ahead(line, m.i, q, dir) ? [{ q, v }] : [])), here = to.reduce((a, x) => a + x.v, 0);
+    if (!here || !all) return [];
+    const calls = r.trains.flatMap((t) => { const c = t.dir === dir ? t.run.find((x) => x.i === m.i && x.stops) : undefined; return c ? [{ dep: norm(c.dep), ends: new Set(t.run.filter((x) => x.stops).map((x) => x.i)) }] : []; }).sort((a, b) => a.dep - b.dep);
+    const next = (t: number, q?: number) => { const l = q === undefined ? calls : calls.filter((c) => c.ends.has(q)); if (!l.length) return t + HOUR; const x = norm(t), c = l.find((v) => v.dep >= x); return t - x + (c ? c.dep : l[0].dep + HOUR); };
+    const at = Array.from({ length: Math.round(HOUR / m.every) }, (_, k) => m.at + k * m.every + m.walk);
+    const sum = to.reduce((a, { q, v }) => a + v * at.reduce((b, t) => b + next(t, q) - t, 0), 0);
+    return [{ m, dir, people: Math.round((m.people * here) / all), min: sum / here / at.length / 60, waits: at.map((t) => ({ at: t, dep: next(t) })) }];
+  }));
+}
+/** 全部轉乘旅客平均等幾分 */
+export function waitOf(line: Line, r: Pick<Result, 'trains'>): number {
+  const l = meetWaits(line, r), all = l.reduce((a, w) => a + w.people, 0);
+  return all ? l.reduce((a, w) => a + w.people * w.min, 0) / all : 0;
+}
+/** 只有以轉乘時間為目標時才算；四捨五入到小數一位，和畫面上相同 */
+const waited = (line: Line, level: Level, r: Result) => (level.goals.some((g) => g.wait) ? Math.round(waitOf(line, r) * 10) / 10 : 0);
+
 /** 目標依序達成；班表不成立時，這一版不算，已達成的紀錄由畫面保留 */
 export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict {
   const no = (blocked: Why, message: string): Verdict => ({ achieved: 0, blocked, message });
   const name = (i: number) => line.stations[i].name;
-  const empty = line.stations.flatMap((s, i) => (plan.services.some((v) => stopsAt(v, i)) ? [] : [s.name]));
+  if (!plan.services.length) return no('stops', '還沒有班表。先加開一種車。');
+  const empty = line.stations.flatMap((s, i) => (plan.services.some((v) => stopsAt(v, i, line)) ? [] : [s.name]));
   if (empty.length) return no('stops', `${empty.slice(0, 3).join('、')}${empty.length > 3 ? `等 ${empty.length} 站` : ''}沒有車停，請增加停靠。`);
   if (r.up.stranded + r.down.stranded > 0.5) return no('stops', '有些旅客搭不到目的地，請讓不同車種有共同的停靠站。');
   if (r.noTurn.length) {
-    const x = r.noTurn[0], s = plan.services[x.service], last = line.stations.length - 1, side = x.station === s.to ? 'to' : 'from';
+    const x = r.noTurn[0], s = plan.services[x.service], side = x.station === s.to ? 'to' : 'from';
     // 離現在的終點最近、又能掉頭的站
-    const near = [...turnSpots(line, plan.hardware, side), side === 'to' ? last : 0].filter((i) => (side === 'to' ? i > s.from : i < s.to)).sort((a, b) => Math.abs(a - x.station) - Math.abs(b - x.station))[0];
+    const near = [...turnSpots(line, plan.hardware, side), ...(side === 'to' ? leavesOf(line) : [0])].filter((i) => (side === 'to' ? i !== s.from && above(line, s.from, i) : i !== s.to && above(line, i, s.to))).sort((a, b) => hops(line, a, x.station) - hops(line, b, x.station))[0];
     return no('turn', `${s.name}在${name(x.station)}無法掉頭，正線上不能折返。${near === undefined ? '請改用其他端點' : `最近能掉頭的是${name(near)}${plan.hardware.depot.includes(near) ? '（機廠）' : ''}，請改到那裡`}，或增設掉頭設備。`);
   }
   // 車不夠時蓋什麼都沒用，所以先於撞線提醒
@@ -37,22 +62,29 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     return no('dwell', `${plan.services[x.service].name}在${name(x.station)}停 ${x.set} 秒，來不及上下車，需要 ${x.need} 秒${tight.length > 1 ? `。共 ${tight.length} 站不足` : ''}。`);
   }
   if (r.localMin > level.local.max) return no('local', `${level.local.label}平均要 ${r.localMin.toFixed(1)} 分，超過 ${level.local.max} 分的上限。`);
-  const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet;
+  const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
   let achieved = 0;
   for (const g of level.goals) {
-    if (peak > g.peak || (g.far && far > g.far) || (g.reserve && reserve < g.reserve)) break;
+    if (peak > g.peak || (g.far && far > g.far) || (g.wait && wait > g.wait) || (g.reserve && reserve < g.reserve)) break;
     achieved++;
   }
   const next = level.goals[achieved];
-  if (!next) return { achieved, blocked: null, message: `全部目標達成，留下 ${reserve} 組預備車。還能再省嗎？` };
-  if (peak > next.peak && r.peak) {
-    const s = r.peak.section, [a, b] = line.peakDir > 0 ? [s, s + 1] : [s + 1, s];
-    return { achieved, blocked: null, message: `最擠的是${plan.services[r.peak.service].name}，${name(a)}到${name(b)} ${peak}%。目標是 ${next.peak}%。` };
+  return { achieved, blocked: null, message: next ? gapText(line, level, plan, r, next) : `全部目標達成，留下 ${reserve} 組預備車。還能再省嗎？` };
+}
+/** 離目標 g 還差什麼 */
+export function gapText(line: Line, level: Level, plan: Plan, r: Result, g: Goal): string {
+  const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
+  if (peak > g.peak && r.peak) {
+    const s = r.peak.section, u = parentOf(line, s + 1), [a, b] = line.peakDir > 0 ? [u, s + 1] : [s + 1, u];
+    return `最擠的是${plan.services[r.peak.service].name}，${line.stations[a].name}到${line.stations[b].name} ${peak}%。目標是 ${g.peak}%。`;
   }
-  if (next.far && far > next.far) return { achieved, blocked: null, message: `不擠了，但${level.far.label}平均要 ${far.toFixed(1)} 分，目標是 ${next.far} 分。` };
+  if (g.far && far > g.far) return `不擠了，但${level.far.label}平均要 ${far.toFixed(1)} 分，目標是 ${g.far} 分。`;
+  if (g.wait && wait > g.wait) return `從別線轉來的人平均等 ${wait.toFixed(1)} 分，目標是 ${g.wait} 分。`;
+  if (!g.reserve || reserve >= g.reserve) return '';
   const most = r.up.crowd.map((row) => Math.max(0, ...row.map((x) => x ?? 0))), k = most.indexOf(Math.min(...most));
-  const idle = plan.services.length > 1 && most[k] < next.peak * 0.85 ? `有一種車最擠也只有 ${Math.round(most[k])}%，找出它，少開幾班。` : '';
-  return { achieved, blocked: null, message: `現在剩 ${reserve} 組預備車，目標是留下 ${next.reserve} 組。${idle}` };
+  // 只有新手教學指出哪一種車比較空。其他路線要自己比較，直接說出來就沒有題目了
+  const idle = level.spot && plan.services.length > 1 && most[k] < g.peak * 0.85 ? `有一種車最擠也只有 ${Math.round(most[k])}%，找出它，少開幾班。` : '';
+  return `現在剩 ${reserve} 組預備車，目標是留下 ${g.reserve} 組。${idle}`;
 }
 
 /** 一整天的判定：早尖峰五級都成立後，才看晚尖峰。pm 是 null 表示傍晚還沒算好 */
@@ -65,7 +97,7 @@ export function judgeDay(am: Verdict, pm: Verdict | null, level: Level): DayVerd
 /** 這份班表做到哪幾項進階要求。班表不成立，或不符合最後一級的混雜率與遠程時間，都不算 */
 export function extrasMet(level: Level, v: Verdict, r: Result): string[] {
   const base = level.goals.at(-1)!, peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, local = Math.round(r.localMin * 10) / 10;
-  if (v.blocked || peak > base.peak || far > base.far!) return [];
+  if (v.blocked || peak > base.peak || far > (base.far ?? Infinity)) return [];
   return level.extras.filter((x) => peak <= (x.peak ?? Infinity) && far <= (x.far ?? Infinity) && local <= (x.local ?? Infinity)).map((x) => x.id);
 }
 

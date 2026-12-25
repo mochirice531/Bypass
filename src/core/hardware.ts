@@ -2,6 +2,7 @@ import type { Dir, Hardware, Line, Plan, Train } from './types.ts';
 import type { Params } from './params.ts';
 import { HOUR } from './params.ts';
 import { dwellAt } from './schedule.ts';
+import { ahead, isEnd, isFork, isLeaf, kidsOf, pathOf, sectionOf } from './route.ts';
 
 /**
  * 正線規則：
@@ -16,12 +17,25 @@ export type Turn =
   | { kind: 'siding'; section: number } // 過站後駛入袋狀軌
   | { kind: 'loop'; cross: 'opp' | 'same' }; // 多月台的外側軌道；進站時穿越對向，或離站時穿越原方向
 
-/** 上方軌道往站號遞減方向，下方往遞增方向 */
-export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' | 'to'): Turn | null {
+/**
+ * 上方軌道往站號遞減方向，下方往遞增方向。
+ * far 是行駛範圍的另一端：在分岔站當起點（from）時，用來知道車從哪條支線進站；沒有給就找任何一條能掉頭的支線
+ */
+export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' | 'to', far?: number): Turn | null {
   if (hw.depot.includes(station)) return { kind: 'free' };
-  const beyondAt = side === 'to' ? station : station - 1, approach = hw.points[side === 'to' ? station - 1 : station];
-  const crossover = approach === '/' || approach === '\\' || approach === 'x';
-  if (station === (side === 'to' ? line.stations.length - 1 : 0)) return crossover ? { kind: 'free' } : null;
+  if (!Number.isInteger(station)) return null;
+  if (side === 'from' && isFork(line, station)) {
+    for (const i of far !== undefined && ahead(line, station, far, 1) ? [pathOf(line, station, Math.ceil(far))[1]] : kidsOf(line, station)) { const t = turnFrom(line, hw, station, side, i - 1); if (t) return t; }
+    return null;
+  }
+  return turnFrom(line, hw, station, side, side === 'to' ? station - 1 : station);
+}
+/** near 是進站前的區間 */
+function turnFrom(line: Line, hw: Hardware, station: number, side: 'from' | 'to', near: number): Turn | null {
+  const approach = hw.points[near], crossover = approach === '/' || approach === '\\' || approach === 'x';
+  if (side === 'to' ? isLeaf(line, station) : station === 0) return crossover ? { kind: 'free' } : null;
+  // 分岔站過站後的袋狀軌，在任何一條支線上都行
+  const beyondAt = side === 'from' ? station - 1 : isFork(line, station) ? (kidsOf(line, station).find((i) => hw.points[i - 1] === 'siding') ?? 0) - 1 : station;
   // 兩種都有時用多月台：掉頭較快，袋狀軌也空出來停車
   // 「/」在進站前切到對向的外側軌道；「\」停進自己的外側軌道，離站時才切過去；「x」兩種都行，先選不擋尖峰方向的，排班時再逐班換成空著的那股（Train.alt）
   const dir = side === 'to' ? 1 : -1;
@@ -32,31 +46,33 @@ export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' |
 
 /** 這班車到終點後怎麼掉頭 */
 export function turnOf(line: Line, hw: Hardware, t: Train): Turn | null {
-  const turn = turnAt(line, hw, t.run.at(-1)!.i, t.dir > 0 ? 'to' : 'from');
+  const turn = turnAt(line, hw, t.run.at(-1)!.i, t.dir > 0 ? 'to' : 'from', t.run[0].i);
   return turn?.kind === 'loop' && t.alt ? { kind: 'loop', cross: turn.cross === 'opp' ? 'same' : 'opp' } : turn;
 }
+/** 進終點站前的區間 */
+const nearOf = (t: Train) => sectionOf(t.run.at(-1)!.i, t.run.at(-2)!.i);
 /** 在交叉橫渡線旁的多月台掉頭，兩種走法都行 */
-export const flexible = (line: Line, hw: Hardware, t: Train) => { const i = t.run.at(-1)!.i; return hw.points[t.dir > 0 ? i - 1 : i] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from')?.kind === 'loop'; };
+export const flexible = (line: Line, hw: Hardware, t: Train) => { const i = t.run.at(-1)!.i; return hw.points[nearOf(t)] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from', t.run[0].i)?.kind === 'loop'; };
 /** 這班車可以選的走法，預設的排第一 */
 export const ways = (line: Line, hw: Hardware, t: Train): Train[] => (flexible(line, hw, t) ? [t, { ...t, alt: !t.alt }] : [t]);
 
 /** 掉頭要幾秒：在多月台直接換方向，比開進袋狀軌快 */
 export const turnTime = (kind: string | undefined, p: Params) => (kind === 'loop' ? Math.min(p.turnback, p.quickTurn) : p.turnback);
-/** 往 dir 的車到了這一站，掉頭要幾秒 */
-export const backAt = (line: Line, hw: Hardware, station: number, dir: Dir, p: Params) => turnTime(turnAt(line, hw, station, dir > 0 ? 'to' : 'from')?.kind, p);
+/** 往 dir 的車到了這一站，掉頭要幾秒；far 是車從哪裡來 */
+export const backAt = (line: Line, hw: Hardware, station: number, dir: Dir, p: Params, far?: number) => turnTime(turnAt(line, hw, station, dir > 0 ? 'to' : 'from', far)?.kind, p);
 
-/** 中途哪些站能當終點（to）或起點（from）；不含路線兩端 */
-export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line.stations.map((_, i) => i).slice(1, -1).filter((i) => turnAt(line, hw, i, side));
+/** 中途哪些站能當終點（to）或起點（from）；不含路線的端點 */
+export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line.stations.map((_, i) => i).filter((i) => !isEnd(line, i) && turnAt(line, hw, i, side));
 
 /** 起訖站無法掉頭的車種 */
 export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) =>
-  (['from', 'to'] as const).filter((e) => !turnAt(line, plan.hardware, s[e], e)).map((e) => ({ service, station: s[e] })));
+  (['from', 'to'] as const).filter((e) => !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
 
-/** siding、loop：佔用側線；cross：穿越正線，dir 是被擋住的方向 */
-export interface Use { train: number; kind: 'siding' | 'loop' | 'cross'; at: number; start: number; end: number; dir: Dir; turn: boolean }
+/** siding、loop：佔用側線；cross：穿越正線，dir 是被擋住的方向。via：在分岔站掉頭時穿越的區間，只擋到走這條支線的車 */
+export interface Use { train: number; kind: 'siding' | 'loop' | 'cross'; at: number; start: number; end: number; dir: Dir; turn: boolean; via?: number }
 
 /** wait：到終點後幾秒開下一班；側線要佔用到那時候。還不知道接哪一班時，用最短的折返時間 */
-export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Params, wait = backAt(line, plan.hardware, t.run.at(-1)!.i, t.dir, p)): Use[] {
+export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Params, wait = backAt(line, plan.hardware, t.run.at(-1)!.i, t.dir, p, t.run[0].i)): Use[] {
   const out: Use[] = [], s = plan.services[t.service], last = t.run.at(-1)!;
   t.run.forEach((r, k) => {
     if (!Number.isInteger(r.i)) { if (r.dep > r.arr) out.push({ train, kind: 'siding', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false }); }
@@ -67,7 +83,7 @@ export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Param
   if (turn?.kind === 'loop') {
     const opp = turn.cross === 'opp';
     out.push({ train, kind: 'loop', at: last.i, start: last.arr, end, dir: opp ? other : t.dir, turn: true });
-    out.push({ train, kind: 'cross', at: last.i, start: opp ? last.arr : end - p.crossTime, end: opp ? last.arr + p.crossTime : end, dir: opp ? other : t.dir, turn: true });
+    out.push({ train, kind: 'cross', at: last.i, start: opp ? last.arr : end - p.crossTime, end: opp ? last.arr + p.crossTime : end, dir: opp ? other : t.dir, turn: true, ...(t.dir < 0 && isFork(line, last.i) && { via: nearOf(t) }) });
   }
   return out;
 }
@@ -87,6 +103,8 @@ export function blocks(u: Use, t: Train, p: Params) {
   if (u.kind !== 'cross' || t.dir !== u.dir) return 0;
   const k = t.run.findIndex((r) => r.i === u.at);
   if (k < 1) return 0; // 不經過，或由這站開出
+  const next = u.via !== undefined && t.run[k + t.dir];
+  if (next && sectionOf(u.at, next.i) !== u.via) return 0; // 走另一條支線
   const d = gap(t.run[k].arr - u.start), len = u.end - u.start;
   return d > -p.headway && d < len ? Math.min(len - d, d + p.headway) : 0;
 }

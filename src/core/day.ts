@@ -1,8 +1,8 @@
-import type { Level } from '../data/level.ts';
-import { lineAt, lineOf, periodAt, PERIODS, type PeriodId } from '../data/day.ts';
+import type { LineDef } from '../data/line.ts';
+import { periodAt, PERIODS, type PeriodId } from '../data/periods.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { evaluate, reload } from './evaluate.ts';
-import type { Params } from './params.ts';
+import { paramsOf } from './params.ts';
 import { perHour } from './timetable.ts';
 import type { Dir, Plan, Result, Service } from './types.ts';
 
@@ -35,8 +35,8 @@ export function withoutService(p: Plan, service: string): Plan {
 }
 
 /** 算一個時段的代表小時。沿用早尖峰的時段要先有早尖峰的結果，才能照同一份時刻行駛 */
-export function evaluatePeriod(level: Level, p: Plan, id: PeriodId, q: Params, am?: Result): Result {
-  const line = lineOf(id), plan = planAt(p, id);
+export function evaluatePeriod(def: LineDef, p: Plan, id: PeriodId, am?: Result): Result {
+  const line = def.lineOf(id), level = def.levelOf(id), q = paramsOf(line), plan = planAt(p, id);
   if (!differs(p, id)) return evaluate(line, level, plan, q, id === 'am' ? undefined : am?.dwell);
   // 班距和早尖峰不同，時刻要重排。先排哪個方向都可以，取撞線最少的
   const dwell = am && plan.services.map((s) => am.dwell[p.services.findIndex((x) => x.id === s.id)]);
@@ -49,7 +49,10 @@ export function evaluatePeriod(level: Level, p: Plan, id: PeriodId, q: Params, a
   return best!;
 }
 /** 時段裡其他小時：列車相同，只換旅客 */
-export const evaluateHour = (level: Level, p: Plan, hour: number, period: Result, q: Params): Result => reload(lineAt(hour), level, planAt(p, periodAt(hour).id), period, q);
+export function evaluateHour(def: LineDef, p: Plan, hour: number, period: Result): Result {
+  const line = def.lineAt(hour), { id } = periodAt(hour);
+  return reload(line, def.levelOf(id), planAt(p, id), period, paramsOf(line));
+}
 /** 兩個方向中最擠的混雜率 */
 export const crowdOf = (r: Pick<Result, 'up' | 'down'>) => Math.max(0, ...[r.up, r.down].flatMap((a) => a.crowd.flat().map((v) => v ?? 0)));
 

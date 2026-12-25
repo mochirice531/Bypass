@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { earned, mostTrust, price, spentOn, STAR_PAY, works } from '../src/core/trust.ts';
 import { toolsAt } from '../src/core/unlock.ts';
 import { HINTS, type Now } from '../src/data/hints.ts';
-import { ALL_EVENTS } from '../src/data/events.ts';
-import { course, level } from '../src/data/level.ts';
-import { line } from '../src/data/day.ts';
-import { load, parse, type Save } from '../src/ui/save.ts';
+import { ALL_EVENTS } from './R.ts';
+import { course, level } from './R.ts';
+import { line } from './R.ts';
+import { R } from './R.ts';
+import { EMPTY, fundOf, jointTrust, load, othersTrust, parse, trustOf, type CitySave } from '../src/ui/save.ts';
 
 const start = level.start.hardware;
 describe('建設額度', () => {
@@ -32,42 +33,63 @@ describe('建設額度', () => {
 });
 
 describe('存檔', () => {
-  const save: Save = { v: 2, plan: { ...level.start, times: { pm: { full: 8 }, noon: { full: 4 } } }, best: 6, lean: 22, fewest: null, extra: ['far'], duo: false, records: { concert: { grade: 3, used: 2 } }, temps: { concert: level.start.services }, told: ['direction'], guide: true, all: false };
-  it('存了再讀，內容相同', () => { expect(parse(JSON.stringify(save))).toEqual(save); });
+  const mine = { plan: { ...level.start, times: { pm: { full: 8 }, noon: { full: 4 } } }, best: 6, lean: 22, fewest: null, extra: ['far'], duo: false, records: { concert: { grade: 3, used: 2 } }, temps: { concert: level.start.services }, told: ['direction'], guide: true, all: false, sum: { peak: 120, reserve: 4, ok: true } };
+  /** 只有一條路線時的檔案 */
+  const save = { v: 2, ...mine }, city: CitySave = { ...EMPTY, last: 'R', lines: { R: mine }, joint: { 'new-year': { grade: 2, used: 4 } }, seen: ['tutorial'] };
+  it('存了再讀，內容相同；只有一條線的舊檔變成淡水信義線的進度', () => {
+    expect(parse(JSON.stringify(city))).toEqual(city);
+    expect(parse(JSON.stringify(save))).toEqual({ ...EMPTY, last: 'R', lines: { R: mine } });
+    expect(trustOf(R, mine)).toBe(7 + 2 + 1);
+    expect(trustOf(R, undefined)).toBe(0);
+  });
+  it('城市事件讓兩條線各得一份額度，也算進解鎖新路線的門檻', () => {
+    const save: CitySave = { ...EMPTY, lines: { R: mine }, joint: { 'new-year-city': { grade: 3, used: 3 } } };
+    expect([jointTrust('R', save), jointTrust('BL', save), jointTrust('G', save)]).toEqual([2, 2, 0]);
+    expect(fundOf(R, save)).toBe(trustOf(R, mine) + 2);
+    expect(othersTrust('Y', save)).toBe(trustOf(R, mine) + 4);
+    expect(jointTrust('R', EMPTY)).toBe(0);
+  });
+  it('某條線的內容壞掉時略過，其他照常；全部壞掉才不採用', () => {
+    expect(parse(JSON.stringify({ ...city, lines: { R: mine, ZZ: mine } }))).toEqual(city);
+    expect(parse(JSON.stringify({ ...city, lines: { R: { ...mine, best: 99 } } }))).toBeNull();
+    expect(parse(JSON.stringify({ ...city, last: 'ZZ', seen: [3], joint: { a: 1 } }))).toEqual({ ...city, last: null, seen: [], joint: {} });
+  });
   const v1 = (n: number, best: number) => JSON.stringify({ ...save, v: 1, best, flow: 'am', plan: { ...level.start, services: [{ ...level.start.services[0], name: `舊${n}` }] } });
-  const from = (box: Record<string, string>) => { const real = globalThis.localStorage; Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => box[k] ?? null } }); try { return load(); } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: real }); } };
+  const from = (box: Record<string, string>) => load(() => ({ getItem: (k) => box[k] ?? null }));
   it('舊版進度帶過來：班表、設施與臨時班表保留，成績重新判定', () => {
-    const s = parse(v1(1, 5))!;
-    expect(s).toMatchObject({ v: 2, best: 0, records: {}, extra: [], moved: true, temps: save.temps, told: save.told });
+    const s = parse(v1(1, 5))!.lines.R!;
+    expect(s).toMatchObject({ best: 0, records: {}, extra: [], moved: true, temps: save.temps, told: save.told });
     expect(s.plan.services[0].name).toBe('舊1');
-    expect(parse(JSON.stringify(s))!.moved).toBeUndefined();
+    expect(parse(JSON.stringify({ ...city, lines: { R: s } }))!.lines.R!.moved).toBeUndefined();
   });
   it('有新進度就用新的；沒有時，先帶最後玩的那一份舊進度，壞掉的跳過', () => {
     const old = { 'kuaiman-save': v1(1, 3), 'kuaiman-save-pm': v1(3, 2) };
-    expect(from({ ...old, 'kuaiman-day': JSON.stringify(save) })).toEqual(save);
-    expect(from({ ...old, 'kuaiman-flow': 'pm' })!.plan.services[0].name).toBe('舊3');
-    expect(from(old)!.plan.services[0].name).toBe('舊1');
-    expect(from({ ...old, 'kuaiman-save': '{' })!.plan.services[0].name).toBe('舊3');
-    expect(from({})).toBeNull();
+    expect(from({ ...old, 'kuaiman-day': JSON.stringify(save), 'bypass-city': JSON.stringify(city) })).toEqual(city);
+    expect(from({ ...old, 'kuaiman-day': JSON.stringify(save) }).lines.R).toEqual(mine);
+    expect(from({ ...old, 'kuaiman-flow': 'pm' }).lines.R!.plan.services[0].name).toBe('舊3');
+    expect(from(old).lines.R!.plan.services[0].name).toBe('舊1');
+    expect(from({ ...old, 'kuaiman-save': '{' }).lines.R!.plan.services[0].name).toBe('舊3');
+    expect(from({})).toEqual(EMPTY);
   });
   it('格式不對、版本不同或內容不合理的檔案不採用', () => {
     const bad = (patch: object) => parse(JSON.stringify({ ...save, ...patch })), hw = (h: object) => bad({ plan: { ...level.start, hardware: { ...start, ...h } } }), one = (s: object) => bad({ plan: { ...level.start, services: [{ ...level.start.services[0], ...s }] } });
-    for (const x of [parse(''), parse('[]'), parse('null'), bad({ v: 3 }), bad({ best: 9 }), ...[{ dawn: { full: 6 } }, { am: { full: 6 } }, { pm: { full: 0 } }, { pm: { full: 6, ghost: 2 } }, { pm: { full: 2.5 } }].map((times) => bad({ plan: { ...level.start, times } })), bad({ plan: null }), bad({ plan: { ...level.start, services: [] } }), bad({ records: { a: { grade: 9, used: 1 } } }), bad({ temps: { a: [{}] } }), hw({ passing: [99] }), hw({ quad: undefined }), hw({ depot: [1] }), hw({ points: { 3: 'z' } }), one({ from: 9, to: 3 }), one({ color: 'red' }), one({ departs: [[-5], [0]] })]) expect(x).toBeNull();
+    for (const x of [parse(''), parse('[]'), parse('null'), bad({ v: 4 }), bad({ best: 9 }), ...[{ dawn: { full: 6 } }, { am: { full: 6 } }, { pm: { full: 0 } }, { pm: { full: 6, ghost: 2 } }, { pm: { full: 2.5 } }].map((times) => bad({ plan: { ...level.start, times } })), bad({ plan: null }), bad({ plan: { ...level.start, services: [] } }), bad({ records: { a: { grade: 9, used: 1 } } }), bad({ temps: { a: [{}] } }), hw({ passing: [99] }), hw({ quad: undefined }), hw({ depot: [1] }), hw({ points: { 3: 'z' } }), one({ from: 9, to: 3 }), one({ color: 'red' }), one({ departs: [[-5], [0]] })]) expect(x).toBeNull();
   });
 });
 
 describe('新手引導', () => {
-  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, short: 0, spent: 0, loops: 0, sites: 0, surge: null, desk: 'track', placed: 0, ...n });
+  const now = (n: Partial<Now> = {}): Now => ({ best: 0, tools: toolsAt(n.best ?? 0, false), mode: 'route', diagram: false, period: 'am', own: false, full: 6, spent: 0, loops: 0, sites: 0, surge: null, desk: 'track', placed: 0, ...n });
   const first = (n: Now, told: string[] = []) => HINTS.find((h) => !told.includes(h.id) && h.ready(n) && !h.done?.(n))?.id;
-  it('開場不出現，達成第一級後先教換方向，再教加密班次', () => {
+  it('開場不出現，達成第一級後先教加密班次；換方向等傍晚人潮反過來才教', () => {
     expect(first(now())).toBeUndefined();
-    expect(first(now({ best: 1, short: 4 }))).toBe('direction');
-    expect(first(now({ best: 1, short: 4 }), ['direction'])).toBe('headway');
+    expect(first(now({ best: 1, full: 6 }))).toBe('headway');
+    expect(first(now({ best: 1, full: 8 }))).toBeUndefined();
+    expect(HINTS.find((h) => h.id === 'direction')!.ready(now({ best: 5, period: 'pm', own: true }))).toBe(true);
   });
-  it('已經自己做過的不再教', () => { expect(first(now({ best: 1, short: 6 }), ['direction'])).toBeUndefined(); });
+  it('已經自己做過的不再教', () => { expect(first(now({ best: 1, full: 8 }), ['direction'])).toBeUndefined(); });
   it('第一次動工後才講額度；疏運中只教疏運的操作', () => {
-    expect(first(now({ best: 2, sites: 3, short: 6 }), ['direction', 'day'])).toBe('site');
-    expect(first(now({ best: 2, spent: 1, short: 6, mode: 'hard' }), ['direction', 'day'])).toBe('trust');
+    expect(first(now({ best: 2, sites: 3, full: 8 }), ['direction', 'day'])).toBe('site');
+    expect(first(now({ best: 2, spent: 1, full: 8, mode: 'hard' }), ['direction', 'day'])).toBe('trust');
     expect(first(now({ best: 4, surge: 'plan' }), [])).toBe('lane');
     expect(first(now({ best: 4, surge: 'plan', placed: 1 }), [])).toBe('begin');
     expect(first(now({ best: 5, surge: 'run', placed: 1 }), [])).toBeUndefined();

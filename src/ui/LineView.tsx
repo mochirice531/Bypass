@@ -1,15 +1,17 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Dir, Line, Plan, Result, Train } from '../core/types.ts';
-import { HOUR, PARAMS } from '../core/params.ts';
+import { HOUR, paramsOf } from '../core/params.ts';
 import { carPos, CROWD, type Car } from '../core/live.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { EventIcon, STAR } from './icons.tsx';
-import { LINKS } from '../data/stations.ts';
+import { useLine } from './line.ts';
+import { Beside } from './Beside.tsx';
+import type { LineId } from '../data/line.ts';
 import { EXTRA_COLOR, places } from '../core/surge.ts';
 import { linePoses, TRACK, trackPoses, type Pose } from '../core/pose.ts';
 import type { Tool } from '../core/unlock.ts';
 import { shortDwells } from '../core/goals.ts';
-import { stopsAt } from '../core/schedule.ts';
+import { hops, isEnd, leavesOf, linked, parentOf, stopsAt, within } from '../core/route.ts';
 import type { Theme } from '../theme.ts';
 import { current, jumps, live as daily, subscribe } from './clock.ts';
 
@@ -28,8 +30,19 @@ interface Props {
   airy?: boolean;
   /** 可以接的疏運標記 */
   marks?: { i: number; text: string; /** 任務的圖示 */ icon?: string; /** 緊急事件 */ alarm?: boolean; /** 已完成時的星數 */ stars?: number; /** 待避線的候選站 */ site?: boolean; onOpen: (el: Element) => void }[];
+  /** 平行排列：上下相鄰的路線 */
+  up?: LineId; down?: LineId; onLine?: (id: LineId) => void;
   onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; strip: Strip; onStrip: (s: Strip) => void; onFillDwell: () => void;
 }
+
+/**
+ * 支線接在同一列的右邊，隔一格，開頭重複標一次分岔站：…迴龍　　大橋頭 – 三重國小…蘆洲。
+ * 位置 p 是站號或區間裡的小數；區間 k 的左端在 colOf(starts, k, true)。
+ */
+export const branchStarts = (line: Line) => (line.parent ? line.stations.map((_, i) => i).filter((i) => i > 0 && parentOf(line, i) !== i - 1) : []);
+export const colOf = (starts: number[], p: number, section = false) => p + starts.filter((b) => (section ? p >= b - 1 : p > b - 1)).length;
+/** 撞線或標籤在兩點中間；兩點分屬主線與支線時，算支線的那個區間 */
+export const midOf = (line: Line, a: number, b: number) => { const hi = Math.max(a, b), lo = Math.min(a, b), k = Math.ceil(hi) - 1; return (line.parent && lo < k ? (parentOf(line, k + 1) === k ? lo : k) + hi : a + b) / 2; };
 
 const LEFT = 40, RIGHT = 74, STEP = [42, 48]; // 【兩站最小距離】電腦、手機
 const ZOOM = 1.6; // 【大螢幕最多放大幾倍】
@@ -39,7 +52,7 @@ let kept = 1, keptLeft = 0; // 切到別的畫面再回來，維持原本的縮�
 const BIG = 1.25; // 【路線檢視的列車放大倍率】
 const AIRY = 2; // 【路線檢視的圓點，一個代表幾倍的人】點少一點，才不會黑成一片
 /** 站名後的色點順序：全程車在前，再來是快車、區間車 */
-const dotOrder = (plan: Plan) => plan.services.map((s, k) => ({ s, k })).sort((a, b) => (b.s.to - b.s.from) - (a.s.to - a.s.from) || a.s.skip.length - b.s.skip.length);
+const dotOrder = (plan: Plan, line: Line) => plan.services.map((s, k) => ({ s, k })).sort((a, b) => hops(line, b.s.from, b.s.to) - hops(line, a.s.from, a.s.to) || a.s.skip.length - b.s.skip.length);
 /** 色帶順序就是 plan.services 的順序，由玩家決定 */
 export const bandOrder = (plan: Plan) => plan.services.map((s, k) => ({ s, k }));
 
@@ -57,7 +70,7 @@ export function trainPos(tr: Train, t: number): number | null {
   for (let k = 0; k < tr.run.length - 1; k++) {
     const p = tr.run[k], q = tr.run[k + 1];
     if (u <= p.dep) return p.i;
-    if (u < q.arr) return p.i + ((u - p.dep) / (q.arr - p.dep)) * (q.i - p.i);
+    if (u < q.arr) { const f = (u - p.dep) / (q.arr - p.dep), hi = Math.max(p.i, q.i); return hi - Math.min(p.i, q.i) > 1 ? hi - (q.i === hi ? 1 - f : f) : p.i + f * (q.i - p.i); } // 進出支線時站號不連續
   }
   return tr.run.at(-1)!.i;
 }
@@ -160,9 +173,9 @@ function LiveLayer({ W, H, dir, x, y, top, step, track, surge, n, long, z, high,
 
 export const LineView = memo(function LineView(props: Props) {
   const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy } = props;
-  const route = mode === 'route', marks = props.marks?.filter((m) => mode !== 'system' || m.site);
-  const n = line.stations.length, bands = bandOrder(plan), dots = dotOrder(plan), BH = 17, GAP = 2, RH = route ? 12 : 22;
-  const links = (s: string) => (airy && route ? LINKS[s] ?? [] : []);
+  const { links: all } = useLine(), { up, down, onLine } = props, route = mode === 'route', marks = props.marks?.filter((m) => mode !== 'system' || m.site);
+  const n = line.stations.length, starts = useMemo(() => branchStarts(line), [line]), cols = n + starts.length, bands = bandOrder(plan), dots = dotOrder(plan, line), BH = 17, GAP = 2, RH = route ? 12 : 22;
+  const links = (s: string) => (airy && route ? all[s] ?? [] : []);
   // 站名斜排 45 度，色點與轉乘標示越多越高
   const lineTop = Math.round(19 + Math.SQRT1_2 * ((airy && route ? 106 : 92) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) : mode === 'hard' ? 80 : 72;
   const mid = mode === 'hard' ? lineTop + 29 : route ? lineTop + 19 : lineTop + bodyH / 2, platY = lineTop + bodyH + 9;
@@ -170,13 +183,22 @@ export const LineView = memo(function LineView(props: Props) {
   const rest = platY + countH + markH + rows * (RH + 2) + (surge ? 20 : 10), zoomable = mode === 'system' && n > MANY, bar = showCrowd || zoomable ? 34 : 0;
   // 高度不夠時先收緊說明與月台，還有餘裕才整張放大
   const tight = !surge && rest + PLATFORM.normal + bar > room, barH = !tight ? bar : zoomable || (showCrowd && tools.has('dwell')) ? 30 : 6, low = tight || (surge && rest + PLATFORM.normal + bar > room) ? PLATFORM.low : PLATFORM.normal;
-  const min = STEP[width < 1000 ? 1 : 0], z = Math.max(1, Math.min(ZOOM, Math.floor(Math.min(width / (LEFT + RIGHT + min * (n - 1)), room / (rest + low + barH)) * 20) / 20));
+  const min = STEP[width < 1000 ? 1 : 0], z = Math.max(1, Math.min(ZOOM, Math.floor(Math.min(width / (LEFT + RIGHT + min * (cols - 1)), room / (rest + low + barH)) * 20) / 20));
   const high = low;
   // 縮放只拉開站距，文字與高度不變，畫面才不會跳動
-  const fit = Math.max(min, (width / z - LEFT - RIGHT) / (n - 1)), most = Math.max(1.5, SPREAD / (fit * z));
+  const fit = Math.max(min, (width / z - LEFT - RIGHT) / (cols - 1)), most = Math.max(1.5, SPREAD / (fit * z));
   const [zoom, setZoom] = useState(kept), spread = zoomable ? Math.min(zoom, most) : 1;
-  const step = fit * spread, W = LEFT + RIGHT + step * (n - 1);
-  const X = useCallback((i: number) => LEFT + i * step, [step]);
+  const step = fit * spread, W = LEFT + RIGHT + step * (cols - 1);
+  const X = useCallback((p: number) => LEFT + colOf(starts, p) * step, [step, starts]);
+  /** 區間 k 的左端 */
+  const SX = (k: number) => LEFT + colOf(starts, k, true) * step;
+  /** 畫面上連續的每一段：左右的 x，以及左端是不是重複標的分岔站 */
+  const pieces = [0, ...starts].map((a, k) => ({ a, z: (starts[k] ?? n) - 1, x: k ? SX(a - 1) : X(0), fork: k ? parentOf(line, a) : -1 }));
+  /** 某種車經過的部分 */
+  const runsOf = (s: { from: number; to: number; skip: number[] }) => pieces.flatMap((p) => {
+    const on = line.stations.map((_, i) => i).filter((i) => i >= p.a && i <= p.z && within(s as Plan['services'][number], i, line));
+    return on.length ? [{ x: p.fork >= 0 && s.from <= p.fork ? p.x : X(on[0]), end: X(on.at(-1)!) }] : [];
+  });
   const countY = platY + high + 11, markY = platY + high + countH + 19, barY = platY + high + countH + markH + 4, crowdY = barY + barH;
 
   const box = useRef<HTMLDivElement>(null), /** 縮放時固定不動的位置：第幾站、在畫面上的 x */ hold = useRef<{ at: number; px: number } | null>(null), /** 剛拖曳過，放開時不算點擊 */ dragged = useRef(false);
@@ -230,10 +252,13 @@ export const LineView = memo(function LineView(props: Props) {
         {!route && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text fontSize={14} fontWeight={600}>{s.name}</text>
         {links(s.name).map((l, k) => <g key={l.name}><rect x={len + 4 + k * 25} y={-13} width={22} height={16} rx={2} fill={l.color} /><text x={len + 15 + k * 25} y={-0.5} textAnchor="middle" fontSize={12} fontWeight={700} fill={l.ink}>{l.code}</text></g>)}
-        {dots.filter(({ s: v }) => stopsAt(v, i)).map(({ s: v }, k) => <circle key={v.id} cx={len + 10 + links(s.name).length * 25 + k * 13} cy={-5} r={5} fill={v.color} />)}
+        {dots.filter(({ s: v }) => stopsAt(v, i, line)).map(({ s: v }, k) => <circle key={v.id} cx={len + 10 + links(s.name).length * 25 + k * 13} cy={-5} r={5} fill={v.color} />)}
       </g>
     );
   });
+  const forks = pieces.filter((p) => p.fork >= 0).map((p) => <text key={`fork${p.a}`} transform={`translate(${p.x - 1},${lineTop - 13}) rotate(${theme.labelAngle})`} fontSize={14} fill="#5C5C5C">{line.stations[p.fork].name}分岔</text>);
+  /** 支線從主線的哪一站分出去：一條細線接到右邊那一段的開頭 */
+  const tieY = route ? mid + 25 : mode === 'system' ? lineTop + bodyH + 3 : mid + 53, ties = pieces.filter((p) => p.fork >= 0).map((p) => <path key={`tie${p.a}`} d={`M${X(p.fork) + (mode === 'hard' ? 14 : 0)} ${mode === 'system' ? lineTop + bodyH - 4 : mid + 19}V${tieY}H${p.x}V${mode === 'system' ? lineTop + bodyH - 4 : mid + 8}`} fill="none" stroke="#8A867E" strokeWidth={1.5} strokeLinejoin="round" />);
 
   const counts = flow && line.stations.map((s, i) => (
     <g key={i} className="count" fontSize={12} fontWeight={500} textAnchor="middle">
@@ -248,9 +273,9 @@ export const LineView = memo(function LineView(props: Props) {
     const { w, h, r, stroke } = theme.stationBox;
     trainY = () => mid + h / 2 + 18;
     body = <>
-      <line x1={X(0)} x2={X(n - 1)} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={10} />
+      {pieces.map((p) => <g key={p.a}><line x1={p.x} x2={X(p.z)} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={10} />{p.fork >= 0 && <circle cx={p.x} cy={mid} r={7} fill="#fff" stroke="var(--line)" strokeWidth={4} />}</g>)}
       {line.stations.map((s, i) => {
-        const end = i === 0 || i === n - 1;
+        const end = isEnd(line, i);
         return (
           <g key={i} className="st" aria-label={s.name} {...activate((el) => onPick({ kind: 'station', i }, el))}>
             <rect x={X(i) - 20} y={mid - 21} width={40} height={42} fill="transparent" />
@@ -266,10 +291,10 @@ export const LineView = memo(function LineView(props: Props) {
     const row = new Map(bands.map((b, k) => [b.k, k])), Y = (k: number) => lineTop + k * (BH + GAP) + BH / 2;
     trainY = (id) => { const b = bands.findIndex((x) => x.s.id === id); return b < 0 ? -99 : Y(b); };
     body = <>
-      {bands.map(({ s }, k) => (s.from > 0 || s.to < n - 1) && <line key={s.id} x1={X(0)} x2={X(n - 1)} y1={Y(k)} y2={Y(k)} stroke="#BBB" strokeWidth={1.5} strokeDasharray="2 5" />)}
-      {bands.map(({ s }, k) => <rect key={s.id} x={X(s.from)} y={lineTop + k * (BH + GAP)} width={X(s.to) - X(s.from)} height={BH} fill={s.color} />)}
+      {bands.map(({ s }, k) => (starts.length > 0 || s.from > 0 || s.to < n - 1) && pieces.map((p) => <line key={s.id + p.a} x1={p.x} x2={X(p.z)} y1={Y(k)} y2={Y(k)} stroke="#BBB" strokeWidth={1.5} strokeDasharray="2 5" />))}
+      {bands.map(({ s }, k) => runsOf(s).map((r) => <rect key={s.id + r.x} x={r.x} y={lineTop + k * (BH + GAP)} width={r.end - r.x} height={BH} fill={s.color} />))}
       {line.stations.map((_, i) => {
-        const on = bands.map((b, k) => (stopsAt(b.s, i) ? k : -1)).filter((k) => k >= 0);
+        const on = bands.map((b, k) => (stopsAt(b.s, i, line) ? k : -1)).filter((k) => k >= 0);
         if (!on.length) return null;
         const groups: number[][] = [];
         on.forEach((k) => { const l = groups.at(-1); if (l && l.at(-1) === k - 1) l.push(k); else groups.push([k]); });
@@ -285,7 +310,8 @@ export const LineView = memo(function LineView(props: Props) {
       })}
       {tools.has('stops') && bands.map(({ s, k }) => line.stations.map((st, i) => {
         if (inner && (i <= s.from || i >= s.to)) return null;
-        const on = stopsAt(s, i), least = on && s.to - s.from + 1 - s.skip.length <= 2;
+        if (starts.length && !linked(line, i, s.to)) return null; // 另一條支線的站：要換支線，用下面的起訖站
+        const on = stopsAt(s, i, line), least = on && line.stations.filter((_, k) => stopsAt(s, k, line)).length <= 2;
         const label = least ? `${s.name}至少要停兩站` : on ? `${s.name}取消停靠${st.name}` : `${s.name}停靠${st.name}`;
         return (
           <rect key={`${s.id}-${i}`} className="hit" x={X(i) - step / 2} y={lineTop + row.get(k)! * (BH + GAP) - 1} width={step} height={BH + GAP}
@@ -299,18 +325,18 @@ export const LineView = memo(function LineView(props: Props) {
     const d = TRACK.main;
     const rail = (a: number, b: number, c: number, e: number, col = '#000', w = 3) => <path d={`M${a} ${b}L${c} ${e}`} stroke={col} strokeWidth={w} fill="none" />;
     body = <>
-      {rail(X(0), mid - d, X(n - 1), mid - d, 'var(--line)', 7)}{rail(X(0), mid + d, X(n - 1), mid + d, 'var(--line)', 7)}
+      {pieces.map((p) => <g key={p.a}>{rail(p.x, mid - d, X(p.z), mid - d, 'var(--line)', 7)}{rail(p.x, mid + d, X(p.z), mid + d, 'var(--line)', 7)}{p.fork >= 0 && <circle cx={p.x} cy={mid} r={5} fill="#fff" stroke="var(--line)" strokeWidth={3} />}</g>)}
       {/* 端點站後方的尾軌：掉頭，也停預備車 */}
-      {[[X(0), -1], [X(n - 1), 1]].map(([a, m]) => <path key={m} d={`M${a} ${mid - d}L${a + m * 12} ${mid}H${a + m * 37}M${a} ${mid + d}L${a + m * 12} ${mid}`} fill="none" stroke="#000" strokeWidth={3} />)}
+      {[[X(0), -1], ...leavesOf(line).map((i) => [X(i), 1])].map(([a, m]) => <path key={a} d={`M${a} ${mid - d}L${a + m * 12} ${mid}H${a + m * 37}M${a} ${mid + d}L${a + m * 12} ${mid}`} fill="none" stroke="#000" strokeWidth={3} />)}
       {/* 增建的軌道：相鄰兩段都有時，經過車站也不匯回正線 */}
       {plan.hardware.quad.map((i) => [-1, 1].map((m) => {
-        const q = plan.hardware.quad, y = mid + m * d, o = m * TRACK.loop, a = X(i) + TRACK.quad, z = X(i + 1) - TRACK.quad;
-        return <path key={`${i}${m}`} d={`${q.includes(i - 1) ? `M${X(i)} ${y + o}` : `M${a} ${y}l${TRACK.ramp} ${o}`}${q.includes(i + 1) ? `H${X(i + 1)}` : `H${z - TRACK.ramp}l${TRACK.ramp} ${-o}`}`} fill="none" stroke="var(--line)" strokeWidth={5} />;
+        const q = plan.hardware.quad, y = mid + m * d, o = m * TRACK.loop, a = SX(i) + TRACK.quad, z = X(i + 1) - TRACK.quad;
+        return <path key={`${i}${m}`} d={`${q.includes(i - 1) && !starts.includes(i + 1) ? `M${SX(i)} ${y + o}` : `M${a} ${y}l${TRACK.ramp} ${o}`}${q.includes(i + 1) && !starts.includes(i + 2) ? `H${X(i + 1)}` : `H${z - TRACK.ramp}l${TRACK.ramp} ${-o}`}`} fill="none" stroke="var(--line)" strokeWidth={5} />;
       }))}
       {/* 正線的固定行駛方向 */}
       <path d={line.stations.map((_, i) => `M${X(i) + 2} ${mid - d - 2.5}l-3 2.5l3 2.5M${X(i) - 2} ${mid + d - 2.5}l3 2.5l-3 2.5`).join('')} fill="none" stroke="#fff" strokeWidth={1.6} />
       {line.stations.map((s, i) => {
-        const g = plan.hardware.points[i], c = X(i) + step / 2, a = X(i) + TRACK.siding, z = X(i) + step - TRACK.siding;
+        const g = plan.hardware.points[i], c = SX(i) + step / 2, a = SX(i) + TRACK.siding, z = SX(i) + step - TRACK.siding;
         return (
           <g key={i}>
             {plan.hardware.passing.includes(i) && [-1, 1].map((m) => <path key={m} d={`M${X(i) - TRACK.loopHalf} ${mid + m * d}l${TRACK.ramp} ${m * TRACK.loop}h${2 * (TRACK.loopHalf - TRACK.ramp)}l${TRACK.ramp} ${-m * TRACK.loop}`} fill="none" stroke="#000" strokeWidth={3.5} />)}
@@ -326,7 +352,7 @@ export const LineView = memo(function LineView(props: Props) {
             {(g === '\\' || g === 'x') && rail(c - 8, mid - d, c + 8, mid + d)}
             {g === 'siding' && <path d={`M${a} ${mid - d}L${a + 7} ${mid}H${z - 7}L${z} ${mid - d}M${a} ${mid + d}L${a + 7} ${mid}M${z - 7} ${mid}L${z} ${mid + d}`} fill="none" stroke="#000" strokeWidth={3} />}
             <rect className="hit" data-hint={plan.hardware.passing[0] === i ? 'loop' : undefined} x={X(i) - 12} y={mid - 29} width={24} height={78} rx={5} aria-label={`${s.name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title></rect>
-            {i < n - 1 && (tools.has('gear') || tools.has('works')) && <rect className="hit" data-hint={i === 16 ? 'section' : undefined} x={X(i) + 12} y={mid - 29} width={step - 24} height={58} rx={5} aria-label={`${s.name}到${line.stations[i + 1].name}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${s.name} ─ ${line.stations[i + 1].name}`}</title></rect>}
+            {i < n - 1 && (tools.has('gear') || tools.has('works')) && <rect className="hit" data-hint={i === 16 ? 'section' : undefined} x={SX(i) + 12} y={mid - 29} width={step - 24} height={58} rx={5} aria-label={`${line.stations[parentOf(line, i + 1)].name}到${line.stations[i + 1].name}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${s.name} ─ ${line.stations[i + 1].name}`}</title></rect>}
           </g>
         );
       })}
@@ -338,7 +364,7 @@ export const LineView = memo(function LineView(props: Props) {
   const yOf = useCallback((id: string) => latest.current(id), []);
   // 撞線的位置，兩個方向一起標
   const hits = new Map<number, number>();
-  if (shown) for (const c of shown.result.conflicts) { const at = (c.at + c.to) / 2; hits.set(at, (hits.get(at) ?? 0) + 1); }
+  if (shown) for (const c of shown.result.conflicts) { const at = midOf(line, c.at, c.to); hits.set(at, (hits.get(at) ?? 0) + 1); }
 
   // 各區間混雜率：運行系統檢視逐車種列出，其他檢視只列最擠的車種
   const strips: { label: string; color: string | null; cells: ({ v: number; service: number } | null)[] }[] = [];
@@ -354,8 +380,8 @@ export const LineView = memo(function LineView(props: Props) {
   const dwells = showCrowd && strip === 'dwell' ? bands.map(({ s, k }) => {
     const old = shown?.plan.services.findIndex((x) => x.id === s.id) ?? -1;
     return { s, k, cells: line.stations.map((_, i) => {
-      if (i < s.from || i > s.to || !stopsAt(s, i)) return null;
-      const end = i === s.from || i === s.to, set = s.dwell?.[i] ?? shown?.plan.services[old]?.dwell?.[i] ?? PARAMS.dwell, need = old < 0 ? null : shown!.result.need[old][i];
+      if (!stopsAt(s, i, line)) return null;
+      const end = i === s.from || i === s.to, set = s.dwell?.[i] ?? shown?.plan.services[old]?.dwell?.[i] ?? paramsOf(line).dwell, need = old < 0 ? null : shown!.result.need[old][i];
       const wait = !end && !!shown?.result.trains.some((t) => t.service === old && t.run.some((r) => r.i === i && r.dep - r.arr > (shown.plan.services[old].dwell?.[i] ?? 0)));
       return { end, set, wait, short: need !== null && need > set ? need : 0 };
     }) };
@@ -370,17 +396,18 @@ export const LineView = memo(function LineView(props: Props) {
     const near = daily.cars.filter((c) => c.ride.dir === dir).map((car) => ({ car, d: Math.abs(X(carPos(car, daily.time)) - x) })).sort((p, q) => p.d - q.d)[0];
     return near && near.d < 26 ? { car: near.car, rect: new DOMRect(b.left + X(carPos(near.car, daily.time)) * z - 18, b.top + trainY('') * z - 10, 36, 20) } : null;
   };
-  return (
+  return <>
+    {up && <Beside id={up} onLine={onLine!} />}
     <div ref={box} className={`layers ${zoomable ? 'zoomable' : ''}`} style={{ width: W * z }}
       onPointerDown={zoomable ? drag : undefined} onClickCapture={zoomable ? (e) => { if (dragged.current) { dragged.current = false; e.stopPropagation(); } } : undefined}
       onMouseMove={route ? (e) => { e.currentTarget.style.cursor = trainAt(e) ? 'pointer' : ''; } : undefined}
       onClick={route ? (e) => { if ((e.target as Element).closest('.st,.mark')) return; const t = trainAt(e); if (t) onPick({ kind: 'train', car: t.car }, e.currentTarget, t.rect); } : undefined}>
     <svg className="lineview" width={W * z} height={H * z} viewBox={`0 0 ${W} ${H}`}>
-      {labels}{body}{counts}
+      {ties}{labels}{forks}{body}{counts}
       {marks?.map((mark) => <g key={mark.i} data-hint={mark.site ? 'site' : mark.stars ? undefined : 'mark'} className={`mark ${mark.site ? 'site' : mark.stars ? 'done' : mark.alarm ? 'alarm' : ''}`} data-pop transform={`translate(${X(mark.i)},${markY})`} aria-label={`${line.stations[mark.i].name}：${mark.text}`} {...activate(mark.onOpen)}><title>{mark.text}</title>{mark.site ? <><rect x={-23} y={-11} width={46} height={22} /><text y={4.5} textAnchor="middle">{mark.text}</text></>
         : mark.stars ? <><rect x={-41} y={-14} width={82} height={28} rx={14} /><g transform="translate(-26,0) scale(.82)"><EventIcon id={mark.icon!} /></g>{[0, 1, 2].map((k) => <path key={k} className={`star ${k < mark.stars! ? 'on' : ''}`} transform={`translate(${-13 + k * 16},-8)`} d={STAR} />)}</>
           : <><circle r={17} /><EventIcon id={mark.icon!} /></>}</g>)}
-      {[...hits].map(([at, c]) => <g key={at} className="clash" pointerEvents="none" transform={`translate(${X(Math.floor(at)) + (at % 1) * step},${mid})`}><circle r={22} /><rect x={-24} y={-43} width={48} height={18} rx={9} /><text y={-30} textAnchor="middle">撞線 {c}</text></g>)}
+      {[...hits].map(([at, c]) => <g key={at} className="clash" pointerEvents="none" transform={`translate(${X(at)},${mid})`}><circle r={22} /><rect x={-24} y={-43} width={48} height={18} rx={9} /><text y={-30} textAnchor="middle">撞線 {c}</text></g>)}
       {dwells.map(({ s, k, cells }, row) => {
         const y = crowdY + row * (RH + 2);
         return (
@@ -401,9 +428,9 @@ export const LineView = memo(function LineView(props: Props) {
           {r.cells.map((c, i) => c && (() => {
             const { fill, text } = crowdShade(c.v), y = crowdY + k * (RH + 2);
             return (
-              <g key={i} className="st" aria-label={`${r.label} ${line.stations[i].name}到${line.stations[i + 1].name} ${Math.round(c.v)}%`} {...activate((el) => onPick({ kind: 'section', i, service: c.service }, el))}>
-                <title>{`${Math.round(c.v)}%`}</title><rect className="cell" x={X(i) + 1} y={y} width={step - 2} height={RH} style={{ fill, transitionDelay: `${(line.peakDir > 0 ? i : n - 2 - i) * 28}ms` }} />
-                {!route && <text x={X(i) + step / 2} y={y + 15.5} textAnchor="middle" fontSize={12} fontWeight={500} fill={text}>{Math.round(c.v)}</text>}
+              <g key={i} className="st" aria-label={`${r.label} ${line.stations[parentOf(line, i + 1)].name}到${line.stations[i + 1].name} ${Math.round(c.v)}%`} {...activate((el) => onPick({ kind: 'section', i, service: c.service }, el))}>
+                <title>{`${Math.round(c.v)}%`}</title><rect className="cell" x={SX(i) + 1} y={y} width={step - 2} height={RH} style={{ fill, transitionDelay: `${(line.peakDir > 0 ? i : n - 2 - i) * 28}ms` }} />
+                {!route && <text x={SX(i) + step / 2} y={y + 15.5} textAnchor="middle" fontSize={12} fontWeight={500} fill={text}>{Math.round(c.v)}</text>}
               </g>
             );
           })())}
@@ -425,5 +452,6 @@ export const LineView = memo(function LineView(props: Props) {
     </div></div>}
     <LiveLayer {...{ W, H, dir, step, surge, n, z, high }} big={route} long={plan.hardware.long} x={X} y={yOf} top={platY} track={mode === 'hard' ? mid : null} />
     </div>
-  );
+    {down && <Beside id={down} below onLine={onLine!} />}
+  </>;
 });

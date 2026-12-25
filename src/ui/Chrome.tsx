@@ -1,0 +1,54 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { HOUR } from '../core/params.ts';
+import { setPlaying, setRate, setTime, useClock, usePlaying, useRate, useSkim, useTime } from './clock.ts';
+import { PauseIcon, PlayIcon } from './icons.tsx';
+
+export function RateButton({ onSteady }: { onSteady: () => void }) {
+  const v = useRate(), skim = useSkim();
+  if (skim > v) return <button className="ico rate skim" aria-label={`沒有事要做，自動快轉 ${skim} 倍。按一下改回原速，這次不再快轉`} title="沒有事要做，自動快轉中。按一下改回原速" onClick={onSteady}><small>快轉</small>{skim}×</button>;
+  return <button className="ico rate" aria-label={`播放速度 ${v} 倍，按一下切換`} title="播放速度" onClick={() => setRate(v === 1 ? 3 : 1)}>{v}×</button>;
+}
+
+export function Clock() { return <time className="now">{useClock()}</time>; }
+
+export function PlayButton() {
+  const playing = usePlaying(), text = playing ? '暫停列車' : '繼續行駛';
+  return <button className="ico" aria-label={text} title={text} onClick={() => setPlaying(!playing)}>{playing ? <PauseIcon /> : <PlayIcon />}</button>;
+}
+
+export function ClockPanel({ when }: { when: string }) {
+  const time = useTime();
+  return <>
+    <h2><Clock /></h2>
+    <label className="row">分鐘<input type="range" min={0} max={HOUR - 1} step={30} value={time} onChange={(e) => setTime(+e.target.value)} /></label>
+    <small>現在是平日{when}。路線檢視從早走到晚，走完從清晨重來；編排班表時，停在這個時段的一小時裡循環。換時段請拖動下方的曲線。</small>
+  </>;
+}
+
+/** 混雜率跟著月台上的人一起降下來，到慶祝時才停 */
+export function Fall({ from, to }: { from: number; to: number }) {
+  const [v, setV] = useState(from);
+  useEffect(() => {
+    const t0 = performance.now();
+    let id = requestAnimationFrame(function step(t) { const f = Math.min(1, Math.max(0, (t - t0 - 900) / 2700)); setV(from + (to - from) * f * f * (3 - 2 * f)); if (f < 1) id = requestAnimationFrame(step); });
+    return () => cancelAnimationFrame(id);
+  }, [from, to]);
+  return <>{Math.round(v)}%</>;
+}
+
+export function Popover({ rect, label, board, onClose, children }: { rect: DOMRect; label: string; board?: boolean; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null), [pos, setPos] = useState({ left: -999, top: 0 });
+  useLayoutEffect(() => {
+    const el = ref.current!, place = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      setPos({ left: Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)), top: rect.bottom + 8 + h > innerHeight ? Math.max(8, rect.top - h - 8) : rect.bottom + 8 });
+    };
+    place();
+    // 內容晚一點才算好時會變高，要重新放，按鈕才不會掉到畫面外
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [rect]);
+  useEffect(() => { ref.current?.focus(); }, [rect]);
+  return <div className={`pop ${board ? 'board' : ''}`} ref={ref} role="dialog" aria-label={label} tabIndex={-1} style={pos}>{!board && <button className="close" aria-label="關閉" onClick={onClose}><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" /></svg></button>}{children}</div>;
+}

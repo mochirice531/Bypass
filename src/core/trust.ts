@@ -1,5 +1,6 @@
-import type { Level } from '../data/level.ts';
+import type { Level } from '../data/line.ts';
 import type { Hardware, Line, Points } from './types.ts';
+import { parentOf } from './route.ts';
 
 /**
  * 建設額度：完成目標、疏運與進階要求後，市議會核准你最多能蓋多少。蓋設施佔用額度，拆除就空出來。
@@ -22,8 +23,6 @@ export const COST = {
   busy: [0.75, 1.5], // 【人流分界】平均人流的幾倍以上，加 1、再加 1
   under: 1, // 【地下施工的加價】
 };
-/** 開局就在地下的車站，索引到這裡為止（含） */
-const UNDER = 12;
 
 export type Work = 'passing' | 'platform' | 'quad' | 'long' | 'crossover' | 'siding';
 export interface Price { total: number; base: number; busy: number; under: number }
@@ -31,12 +30,12 @@ export interface Price { total: number; base: number; busy: number; under: numbe
 const folk = (line: Line, i: number) => line.busy?.[i] ?? line.stations[i].inn + line.stations[i].out;
 const mean = (line: Line) => line.stations.reduce((a, _, i) => a + folk(line, i), 0) / line.stations.length;
 
-/** at：車站，或區間（k 站到 k+1 站） */
+/** at：車站，或區間（k 站到 k+1 站，有支線時是 k+1 站的上游到 k+1 站） */
 export function price(line: Line, work: Work, at: number): Price {
   const base = COST[work];
   if (work === 'long' || work === 'platform') return { total: base, base, busy: 0, under: 0 };
-  const between = work !== 'passing', v = (between ? (folk(line, at) + folk(line, at + 1)) / 2 : folk(line, at)) / mean(line);
-  const busy = COST.busy.filter((x) => v >= x).length, under = (between ? at + 1 : at) <= UNDER ? COST.under : 0;
+  const between = work !== 'passing', v = (between ? (folk(line, parentOf(line, at + 1)) + folk(line, at + 1)) / 2 : folk(line, at)) / mean(line);
+  const busy = COST.busy.filter((x) => v >= x).length, under = (between ? [parentOf(line, at + 1), at + 1] : [at]).every((i) => line.under?.includes(i)) ? COST.under : 0;
   return { total: base + busy + under, base, busy, under };
 }
 

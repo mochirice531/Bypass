@@ -1,0 +1,94 @@
+import { PARAMS, type Params } from '../core/params.ts';
+import type { Dir, Line, Meet, Plan, Service } from '../core/types.ts';
+import type { SurgeEvent } from './events.ts';
+import { DAY, periodAt, periodOf, PERIODS, type PeriodId } from './periods.ts';
+import { MONTH, type RealFlow } from './realFlow.ts';
+import type { Link } from './links.ts';
+import type { LineId } from './network.ts';
+
+export type { LineId } from './network.ts';
+
+/** far：遠程旅客平均幾分內到達；wait：從別線轉來的人平均等幾分內的車；reserve：要留下幾組預備車 */
+export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number }
+/** 達成全部目標後的進階要求；順序不限，各給 1 億。都要先符合最後一級的混雜率與遠程時間，不要求預備車 */
+export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number }
+export interface Level {
+  start: Plan;
+  fleet: number; // 車輛上限
+  spot?: boolean; // 預備車不夠時，直接指出哪一種車比較空
+  goals: Goal[]; // 由易到難
+  extras: Extra[];
+  far: { label: string; from: number[]; to: number[] };
+  local: { label: string; from: number[]; /** 沒有寫就是任何一站 */ to?: number[]; max: number };
+}
+export type Template = 'full' | 'express' | 'short';
+
+/** 一條路線要準備的內容。計算規則全部共用，不寫在這裡 */
+export interface LineSpec {
+  id: LineId;
+  /** 站名與距離，人數由客流填入 */ base: Line;
+  color: string; ink: string;
+  flows: RealFlow[];
+  /** 客流從哪裡來，寫在選單下方 */ source: string;
+  /** 各時段人比較多的方向 */ dirs: Record<PeriodId, Dir>;
+  /** 【時段倍率】真實人數乘上幾倍，只能在 0.85 到 1.15 之間 */ scale?: Partial<Record<PeriodId, number>>;
+  /** 和共用參數不同的地方，例如車型與行車間隔 */ params?: Partial<Params>;
+  /** 這條線的問題，第一次進來時顯示的一句話 */ question: string;
+  /** 選擇路線的頁面上補充的一句話 */ note?: string;
+  /** 開局班表最擠多少 %（看轉乘時間的路線是平均等幾分），寫在選擇路線的頁面。由測試檢查 */ opening: number;
+  /** 往站號遞增、遞減方向的說法，例如「往淡水」 */ ways: [string, string];
+  level: Level;
+  /** 晚尖峰的目標接在早尖峰後面 */ evening: Omit<Level, 'start' | 'fleet' | 'extras'>;
+  templates: Record<Template, Omit<Service, 'id'>>;
+  /** 車種多過樣板時，依序使用的顏色 */ extraColors: string[];
+  /** 疏運，依出現順序 */ surges: SurgeEvent[];
+  /** 緊急事件；完成 after 件疏運後出現 */ emergency?: SurgeEvent & { after: number };
+  /** 新手教學：工具逐步開放，搭配聚光提示。其他路線一開始就有全部工具 */ tutorial?: boolean;
+  /** 各站可以轉乘的路線：站名 → 路線 */ links: Record<string, Link[]>;
+  /** 車站小知識：站名 → 一句話 */ facts: Record<string, string>;
+  /** 別線的車何時到站。人少、不會擠的路線改看轉乘要等多久，畫面上取代混雜率 */ meets?: Omit<Meet, 'people'>[];
+  /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
+}
+export interface LineDef extends LineSpec {
+  /** 早尖峰的路線，也用來查站名、距離與施工額度 */ line: Line;
+  /** 某一小時的路線與客流；半夜沒有資料，用最後一小時的 */ lineAt(hour: number): Line;
+  lineOf(id: PeriodId): Line;
+  pm: Level;
+  levelOf(id: PeriodId): Level;
+  /** 整條路線的全部目標，依達成的順序 */ course: Level;
+  /** 全部事件，依出現順序 */ events: SurgeEvent[];
+}
+export const SOURCE = `客流取自臺北捷運 ${MONTH}平日平均（政府資料開放授權條款第 1 版），依真實客流微調，在哪一站轉乘是推估的。`;
+
+const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+const off = (od: number[][], i: number) => sum(od.map((r) => r[i]));
+
+export function defineLine(spec: LineSpec): LineDef {
+  const { base, flows, level } = spec, params = spec.params && { ...PARAMS, ...spec.params };
+  const lines = new Map<number, Line>();
+  let known: { busy: number[]; homes: NonNullable<Line['homes']> } | null = null;
+  /** 各站一整天上下車的人數決定施工要佔多少額度，不隨時段改變。早上從各站上車、下車的人數，代表住在附近與在附近上班的人 */
+  const folk = () => { if (!known) { const dawn = flows.find((f) => f.hour === PERIODS[0].hour)!.od; known = { busy: base.stations.map((_, i) => sum(flows.map((f) => sum(f.od[i]) + off(f.od, i)))), homes: { live: dawn.map(sum), work: dawn.map((_, i) => off(dawn, i)) } }; } return known; };
+  /** 進出站只算在這一站進出閘門的人；從別線轉來或要轉走的另外列 */
+  const lineAt = (hour: number): Line => {
+    const h = hour < DAY.from || hour >= DAY.to ? DAY.to - 1 : hour, old = lines.get(h);
+    if (old) return old;
+    const f = flows.find((x) => x.hour === h)!, id = periodAt(h).id, k = spec.scale?.[id] ?? 1, od = k === 1 ? f.od : f.od.map((r) => r.map((v) => v * k));
+    const line: Line = {
+      ...base, id: `${base.id}-${h}`, peakDir: spec.dirs[id], first: spec.dirs.am, od, ...folk(), ...(params && { params }), ...(spec.meets && { meets: spec.meets.map((m) => ({ ...m, people: f.tin[m.i] * k })) }),
+      stations: base.stations.map((s, i) => { const by = (f.tin[i] + f.tout[i]) * k; return { ...s, inn: Math.round(Math.max(0, sum(od[i]) - f.tin[i] * k)), out: Math.round(Math.max(0, off(od, i) - f.tout[i] * k)), transfer: Math.round(by) || null }; }),
+    };
+    lines.set(h, line);
+    return line;
+  };
+  const lineOf = (id: PeriodId) => lineAt(periodOf(id).hour);
+  const pm: Level = { ...level, extras: [], ...spec.evening };
+  /** 日間與夜間沒有要求，只看班表能不能成立 */
+  const quiet: Level = { ...pm, goals: [], local: { ...pm.local, max: Infinity } };
+  return {
+    ...spec, get line() { return lineOf('am'); }, lineAt, lineOf, pm,
+    levelOf: (id) => ({ am: level, noon: quiet, pm, night: quiet })[id],
+    course: { ...level, goals: [...level.goals, ...pm.goals] },
+    events: [...spec.surges, ...(spec.emergency ? [spec.emergency] : [])],
+  };
+}

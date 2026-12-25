@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EMERGENCY, EVENTS } from '../src/data/events.ts';
+import { EMERGENCY, EVENTS } from './R.ts';
 import { idle, news } from '../src/core/brief.ts';
 import { crowdest, park, simulate, suggest, type SurgeBase } from '../src/core/surge.ts';
 import { mix, surge } from './day.ts';

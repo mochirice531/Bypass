@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Dir } from '../core/types.ts';
+import { leavesOf, linked } from '../core/route.ts';
 import { EXTRA_COLOR, fullOf, places } from '../core/surge.ts';
 import { aboard, alighted, hasOuter, placed, visits, type Visit } from '../core/platform.ts';
 import { SurgeScene } from '../core/scene.ts';
@@ -33,21 +34,22 @@ const fmt = (v: number) => v.toLocaleString('en-US');
 
 export function PlatformView({ ev, width, room }: { ev: Surge; width: number; room: number }) {
   const { base } = ev, { event: e, line } = base, all = useMemo(() => places(e).sort((a, b) => a - b), [e]);
-  const [at, setAt] = useState(e.place), last = line.stations.length - 1;
+  const [at, setAt] = useState(e.place);
   const lists = useMemo(() => { const trips = scene()?.trips ?? []; return DIRS.map((d) => visits(base, trips, at, d)); }, [base, ev.out, at]);
   const H = Math.round(Math.max(150, Math.min(430, room - 64, Math.max(200, width * 0.18))));
-  const end = (d: Dir) => (d > 0 ? last : 0);
+  /** 這個方向的終點；有支線時不只一個 */
+  const ends = (d: Dir) => (d > 0 ? leavesOf(line).filter((i) => i === at || linked(line, at, i)) : [0]), way = (d: Dir) => ends(d).map((i) => line.stations[i].name).join('・');
   return <div className="platform">
     <div className="edge">
       <span className="mini stops" role="group" aria-label="看哪一站的月台">{all.map((i) => <button key={i} aria-pressed={i === at} onClick={() => setAt(i)}>{line.stations[i].name}<Count i={i} limit={e.limit} /></button>)}</span>
       <span className="mute cap">上限 {fmt(e.limit)} 人</span>
-      <Bound dir={-1} name={line.stations[end(-1)].name} here={at === end(-1)} list={lists[0]} />
+      <Bound dir={-1} name={way(-1)} here={ends(-1).includes(at)} list={lists[0]} />
     </div>
     <Floor {...{ ev, at, lists, H }} W={width} />
     <div className="edge">
       <span className="mute cap">一個人形約 {PER} 人，<b>黑色是上不了前一班車的人</b>。</span>
       <Feed ev={ev} />
-      <Bound dir={1} name={line.stations[end(1)].name} here={at === end(1)} list={lists[1]} />
+      <Bound dir={1} name={way(1)} here={ends(1).includes(at)} list={lists[1]} />
     </div>
   </div>;
 }

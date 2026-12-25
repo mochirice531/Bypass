@@ -2,8 +2,11 @@ import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
 import type { Plan } from '../src/core/types.ts';
 import { packed } from '../src/core/goals.ts';
+import { LINES } from '../src/data/lines/index.ts';
 import { CROWD, leftBehind, Live, makeFlow } from '../src/core/live.ts';
 import { PARAMS } from '../src/core/params.ts';
+import { evaluate } from '../src/core/evaluate.ts';
+import { perHour } from '../src/core/timetable.ts';
 import { n, svc, plan, run } from './helpers.ts';
 
 describe('月台人潮', () => {
@@ -36,4 +39,17 @@ describe('月台人潮', () => {
     a.settle(f, 1000); b.settle(f, 1000 + 3600);
     for (let i = 0; i < n; i++) expect(a.waiting(-1, i)).toBeCloseTo(b.waiting(-1, i), 5);
   });
+});
+
+it('還沒有班表時，月台上有人在等；第一班車來了就載走', () => {
+  const { line, templates } = LINES.LG!, hw = LINES.LG!.level.start.hardware, go = (p: Plan) => makeFlow(line, p, evaluate(line, LINES.LG!.level, p, line.params ?? PARAMS)), v = new Live(line.stations.length);
+  const sum = () => v.left.flat().reduce((a, b) => a + b, 0);
+  v.settle(go({ services: [], hardware: hw }));
+  const before = sum();
+  expect(before).toBeGreaterThan(1000);
+  v.advance(600);
+  expect(sum()).toBe(before);
+  v.change(go({ services: [{ id: 'full', ...templates.full, departs: perHour(20) }], hardware: hw }));
+  for (let k = 0; k < 120; k++) v.advance(30);
+  expect(sum()).toBeLessThan(before / 2);
 });

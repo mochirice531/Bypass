@@ -24,6 +24,8 @@ export const PARAMS = {
   gravityKm: 18, // 【旅行距離傾向】
 };
 export type Params = typeof PARAMS;
+/** 這條路線的參數：車型與行車間隔可以和別條不同 */
+export const paramsOf = (line: { params?: Params }): Params => line.params ?? PARAMS;
 /** 每列車定員，依車輛有沒有加長 */
 export const seats = (hw: { long: boolean }, p: Params = PARAMS) => Math.round(p.capacity * (hw.long ? p.longer : 1));
 

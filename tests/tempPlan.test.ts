@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EVENTS as REAL } from '../src/data/events.ts';
-import { lineAt } from '../src/data/day.ts';
+import { EVENTS as REAL } from './R.ts';
+import { lineAt } from './R.ts';
 import { EVENTS, level, packed as line } from './packed.ts';
 import type { Plan } from '../src/core/types.ts';
-import { addedBy, arriveAt, BOARD, callOf, EXTRA_COLOR, fit, HOLD, jam, orderOf, park, places, prepare, reapply, remaining, route, simulate, TIGHT, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
+import { addedBy, arriveAt, BOARD, callOf, EXTRA_COLOR, fit, HOLD, jam, orderOf, park, places, prepare, reapply, remaining, route, simulate, tight, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { trackPoses } from '../src/core/pose.ts';
 import { PARAMS } from '../src/core/params.ts';
@@ -44,7 +44,7 @@ describe('臨時班表', () => {
     got.xs.forEach((x) => expect(Math.min(...xs.map((o) => Math.abs(callOf(a, o).arr - callOf(b, x).arr)))).toBeLessThan(300));
     expect(jam(b, got.parking, got.xs)).toBeUndefined();
     const extra = got.xs.flatMap((x) => x.legs.map((l) => l.train));
-    extra.forEach((t) => { const all = [...b.trains, ...extra].filter((v) => v.dir === t.dir); expect(checkTrains(line, { ...b.plan, services: b.services }, all, TIGHT, all.indexOf(t))).toEqual([]); });
+    extra.forEach((t) => { const all = [...b.trains, ...extra].filter((v) => v.dir === t.dir); expect(checkTrains(line, { ...b.plan, services: b.services }, all, tight(line), all.indexOf(t))).toEqual([]); });
     expect(reapply(a, a, pa, xs).xs.map((x) => callOf(a, x).arr)).toEqual(xs.map((x) => callOf(a, x).arr));
   }, 30000);
 });

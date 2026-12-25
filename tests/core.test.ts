@@ -114,7 +114,9 @@ describe('編輯', () => {
     expect(toggleStop(two, 6)).toBe(two);
   });
   it('用選單改端點，規則相同', () => {
-    expect(setEnd(svc('short'), 'to', 27).skip).toEqual([22, 23, 24, 25, 26]);
+    // 每站都停的車種，延長後仍然每站停；快車延長的部分通過
+    expect(setEnd(svc('short'), 'to', 27).skip).toEqual([]);
+    expect(setEnd(svc('express', { to: 21, skip: [5] }), 'to', 27).skip).toEqual([5, 22, 23, 24, 25, 26]);
     const a = setEnd(svc('full'), 'from', 4);
     expect([a.from, a.to, a.skip]).toEqual([4, 27, []]);
   });

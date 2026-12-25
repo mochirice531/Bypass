@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
+import { EVENTS } from './R.ts';
 import { eventPeriod, eventPlan } from '../src/core/day.ts';
 import { evaluate } from '../src/core/evaluate.ts';
 import { judge } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { arriveAt, callOf, park, places, plain, remaining, simulate, soonest, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import type { Dir, Plan } from '../src/core/types.ts';
-import { lineOf } from '../src/data/day.ts';
-import { levelOf } from '../src/data/level.ts';
+import { lineOf } from './R.ts';
+import { levelOf } from './R.ts';
 import { mix, surge } from './day.ts';
 
 const M = 60;

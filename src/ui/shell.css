@@ -1,0 +1,87 @@
+/* 主選單與選擇路線。沿用站內標示：深色吊牌、黃色是現在的位置 */
+.shell{height:100dvh;overflow:auto;background:#fff}
+.code{flex:none;display:grid;place-items:center;min-width:30px;height:30px;padding:0 5px;border-radius:4px;font-size:15px;font-style:normal;font-weight:800;line-height:1}
+.net-cars{pointer-events:none}
+
+/* 主選單：左邊是站內指標牌，右邊是會動的路網 */
+.home{position:relative;display:grid;grid-template-columns:minmax(330px,440px) 1fr;min-height:100%;overflow:hidden}
+.home .home-map{grid-column:2;grid-row:1;align-self:center;justify-self:center;width:min(100%,calc(100dvh*1.2));height:auto;max-height:100dvh;padding:28px 36px 28px 12px}
+.home-panel{grid-column:1;grid-row:1;z-index:1;display:flex;flex-direction:column;justify-content:center;padding:32px 0 32px 48px}
+.home h1{margin-bottom:26px;font-size:46px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.home h1 small{display:block;margin-top:10px;font-size:var(--t-lead);font-weight:500;letter-spacing:0;color:var(--mute)}
+.home nav{display:grid;background:var(--sign);color:#fff}
+.home nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 20px;text-align:left;font-size:17px;font-weight:700;line-height:1.25}
+.home nav button+button{border-top:1px solid #fff3}
+.home nav button>small{margin-left:auto;font-size:var(--t-note);font-weight:400;color:#FFFC}
+.home nav .go{min-height:92px;background:var(--board);color:#111;font-size:28px;font-weight:800}
+.home nav .go span{flex:1}.home nav .go small{display:block;margin-top:2px;font-size:var(--t-body);font-weight:500;color:inherit}
+.home .go .arrow,.city-go .arrow{width:20px;height:30px;transform:rotate(90deg)}
+.home-set{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4A4A4A;color:#fff;border-top:1px solid #4A4A4A}
+.home-set button{display:flex;justify-content:space-between;min-height:42px;padding:9px 20px;background:#333;text-align:left}
+.home-set p{grid-column:1/-1;padding:10px 20px;background:#333}
+.home-foot{max-width:34em;margin-top:18px;font-size:var(--t-note);color:var(--mute)}
+
+/* 選擇路線：上方吊牌選城市，中間點路網，右邊是那條線的現況 */
+.city{display:flex;flex-direction:column;height:100%}
+.city-top{height:64px;padding:0 0 0 28px;gap:22px;background:var(--sign);color:#fff}
+.city-top h1{font-size:19px}
+.city-tabs{align-self:stretch;display:flex;order:0}
+.city-tabs button,.back{display:grid;align-content:center;padding:0 20px;font-size:17px;font-weight:700;line-height:1.2;text-align:left}
+.city-tabs button[aria-pressed=true]{background:var(--board);color:#111}
+.city-tabs small,.back small{display:block;font-size:12px;font-weight:400}
+.back{align-self:stretch;margin-left:auto;padding:0 28px}
+.city-sum{display:flex;gap:6px;margin-left:auto;padding:6px 12px;font-size:var(--t-body);color:#fff;text-underline-offset:4px}.city-sum span{white-space:nowrap}.city-sum span+span{margin-left:12px}.city-sum[aria-pressed=true]{text-decoration:underline}
+.city-sum+.back{margin-left:0}
+.city-name.event{flex-wrap:wrap;gap:8px 6px}.city-name.event h2{flex:1 0 100%}.city-name.event .code{min-width:32px;height:32px;font-size:16px}
+.city-top :focus-visible,.home nav :focus-visible{outline-color:#8CC2FF;outline-offset:-4px}
+.city-lines dt button{display:flex;align-items:center;gap:6px;min-height:32px;text-align:left;text-decoration:underline #0000;text-underline-offset:4px}.city-lines dt button:hover{text-decoration-color:currentColor}
+.city-lines dt{display:flex;align-items:center;gap:6px;color:var(--ink)}.city-lines dt .code{min-width:26px;height:26px;font-size:13px}.city-lines dd{font-size:15px!important;text-align:right}.city-lines dd small{font-size:12px;color:var(--mute)}.city-lines dd>small:last-child{display:block}.city-lines dd .ok{color:#111;font-weight:700}
+.city-body{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 372px}
+.city-map{align-self:center;justify-self:center;width:100%;height:100%;padding:18px 12px 18px 28px}
+.city-card{display:flex;flex-direction:column;gap:12px;overflow:auto;padding:0 0 24px;background:var(--soft)}
+.city-card>:not(.city-name){margin-left:24px;margin-right:24px}
+.city-name{display:flex;align-items:center;gap:14px;padding:20px 24px;background:var(--line);color:var(--on-line)}
+.city-name:not(.event) .code{min-width:46px;height:46px;font-size:24px;background:var(--on-line)!important;color:var(--line)!important}
+.city-name h2{font-size:23px;font-weight:800;line-height:1.25}.city-name small{display:block;font-size:var(--t-note);font-weight:500}
+.city-card>p{font-size:15px;line-height:1.6}
+.city-card>.city-why{font-size:var(--t-body)}.city-why b{margin-right:8px;padding:2px 7px;background:var(--board);color:#111}
+.city-card dl{display:block}
+.city-card dl>div{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--rule)}
+.city-card dt{font-size:var(--t-body);color:var(--mute)}.city-card dd{height:auto;font-size:var(--t-title);line-height:1.4}
+.city-stars{display:flex;gap:12px}
+.city-lock b{white-space:nowrap}
+.city-go{display:flex;align-items:center;justify-content:space-between;min-height:62px;padding:0 20px;background:var(--ink);color:#fff;font-size:21px;font-weight:800}
+.city-ask{display:flex;flex-wrap:wrap;gap:8px}.city-ask p{flex:1 0 100%;line-height:1.6}.city-ask .txt{height:42px;padding:0 18px}
+
+/* 左上角的路線牌也是切換路線的按鈕 */
+header .badge{display:flex;align-items:center;gap:12px;text-align:left}
+.badge .names{display:block;padding-right:18px;background:linear-gradient(45deg,#0000 50%,currentColor 50%) 100% 8px/7px 7px no-repeat}
+.badge .names small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.badge:disabled{opacity:1;cursor:default}.badge:disabled .names{background:none}
+.pop:has(.lines){width:min(430px,calc(100vw - 16px))}
+.lines>button:not(.link){display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:0 12px;width:calc(100% + 32px);margin:0 -16px;padding:8px 16px;text-align:left}
+.lines>button+button:not(.link){border-top:1px solid var(--rule)}
+.lines .code{grid-row:1/3}.lines small{grid-column:2}.lines b{font-size:var(--t-lead)}
+.lines strong{grid-column:3;grid-row:1/3;font-size:var(--t-title);font-variant-numeric:tabular-nums}
+.lines strong.warn{font-size:var(--t-body)}
+.lines em{margin-left:8px;padding:1px 6px;background:var(--board);font-size:12px;font-style:normal}
+.lines [aria-current=true]{background:var(--soft)}
+.lines .link{margin-top:10px}
+
+/* 手機的平行與路網切換：貼在路線圖右上角，不跟著捲動 */
+.layout{position:relative;z-index:2;flex:none;height:0}
+.layout button{position:absolute;right:10px;top:4px;width:44px;height:44px;padding:0;background:#fffd}
+.app.still .layout{transition:opacity .2s}.app.idle .layout{opacity:0;pointer-events:none;transition:opacity 1.2s}
+
+/* 平行排列：上下相鄰的路線 */
+.beside{position:sticky;left:14px;display:flex;flex:none;align-items:center;gap:6px;width:max-content;height:32px;padding:0 8px 0 0;color:#444;font-size:13px;font-weight:500;white-space:nowrap}
+.beside .code{min-width:22px;height:20px;font-size:11px}
+@media(hover:hover){.home nav button:hover:not(.go),.home-set button:hover:not(:disabled){background:#444}.home nav .go:hover{background:#FFE34A}.city-go:hover{background:#3A3A3A}.back:hover{background:#fff2}.lines>button:hover:not(:disabled):not(.link){background:var(--soft)}.beside:hover{color:#111;text-decoration:underline;text-underline-offset:4px}.badge:hover:not(:disabled) h1{text-decoration:underline;text-underline-offset:4px}}
+@media(max-width:900px){
+  .home{display:flex;flex-direction:column}.home .home-map{order:0;width:100%;max-height:38dvh;padding:14px 14px 0}
+  .home-panel{flex:1;justify-content:flex-start;padding:12px 18px 20px}.home h1{margin-bottom:16px;font-size:34px}.home h1 small{margin-top:4px}
+  .city{height:auto;min-height:100%}.city-top{height:58px;padding:0;gap:12px}.city-top h1{font-size:16px}.back{padding:0 16px}
+  .city-sum{padding:4px;font-size:12px;gap:2px;flex-direction:column}.city-sum span+span{margin:0}.city-body{display:block}.city-map{height:auto;padding:12px}.city-card{overflow:visible}.city-name{padding:14px 18px}.city-card>:not(.city-name){margin-left:18px;margin-right:18px}
+  .badge .names small{display:none}.beside{left:8px}
+}
+@media(max-height:700px) and (min-width:901px){.home h1{margin-bottom:16px;font-size:36px}.home nav .go{min-height:74px;font-size:23px}.home nav button{min-height:46px}}

@@ -1,0 +1,100 @@
+/** 路網圖：自行繪製的示意座標，線條只走水平、垂直與 45 度，不照比例。
+ * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
+export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG';
+type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
+export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
+export interface NetLine {
+  id: LineId;
+  stations: NetStation[];
+  names: string[];
+  /** 只記支線的第一站：站的索引 → 分岔站的索引 */
+  parent?: Record<number, number>;
+  /** 區間 k（前一站到第 k+1 站）途中的轉折點 */
+  bends: Record<number, [number, number][]>;
+}
+export const SIZE = { w: 1270, h: 1070 };
+
+/** 「x,y,站名位置」是車站；「@x,y」是到下一站之前的轉折；「>n」之後是從第 n 站分出去的支線 */
+function net(id: LineId, names: string, at: string): NetLine {
+  const l: NetLine = { id, stations: [], names: names.split(' '), bends: {} };
+  for (const s of at.split(' ')) {
+    const n = l.stations.length;
+    if (s[0] === '>') { (l.parent ??= {})[n] = +s.slice(1); continue; }
+    const [x, y, side] = s.replace('@', '').split(',');
+    if (s[0] === '@') (l.bends[n - 1] ??= []).push([+x, +y]);
+    else l.stations.push({ x: +x, y: +y, side: side as Side });
+  }
+  return l;
+}
+
+export const NETWORK: Record<LineId, NetLine> = {
+  R: net('R', '廣慈/奉天宮 象山 台北101/世貿 信義安和 大安 大安森林公園 東門 中正紀念堂 台大醫院 台北車站 中山 雙連 民權西路 圓山 劍潭 士林 芝山 明德 石牌 唭哩岸 奇岩 北投 復興崗 忠義 關渡 竹圍 紅樹林 淡水 新北投',
+    '928,660,se @898,690 886,690,s 834,690,n 782,690,s 730,690,ne 680,690,s 630,690,ne 530,690,ne 530,648,e 530,606,se 530,534,ne 530,496,e 530,458,se 530,420,e 530,382,e 530,344,e 530,306,e 530,268,e 530,230,e @530,218 507,195,ne 476,164,ne @468,156 434,156,s 386,156,s 338,156,s 290,156,s @278,156 253,131,ne 220,98,ne 187,65,ne >21 462,128,e'),
+  BL: net('BL', '頂埔 永寧 土城 海山 亞東醫院 府中 板橋 新埔 江子翠 龍山寺 西門 台北車站 善導寺 忠孝新生 忠孝復興 忠孝敦化 國父紀念館 市政府 永春 後山埤 昆陽 南港 南港展覽館',
+    '90,934,nw 122,902,nw 154,870,nw 186,838,nw 218,806,nw 250,774,nw @284,740 284,732,e 284,688,e @284,680 @318,646 348,646,s @420,646 428,638,nw 460,606,nw 530,606,se 580,606,n 630,606,ne 730,606,ne 782,606,s 834,606,n 886,606,s 938,606,n 990,606,s @1002,606 1040,568,se @1082,526 1099,526,s 1154,526,nw'),
+  G: net('G', '松山 南京三民 台北小巨蛋 南京復興 松江南京 中山 北門 西門 小南門 中正紀念堂 古亭 台電大樓 公館 萬隆 景美 大坪林 七張 新店區公所 新店 小碧潭',
+    '886,534,n 834,534,s 782,534,n 730,534,se 630,534,ne 530,534,ne @500,534 480,554,nw @460,574 460,606,nw 460,648,e @460,660 @490,690 530,690,ne 580,740,e 608,768,ne 636,796,ne 664,824,ne @674,834 674,858,e 674,896,sw 674,932,e 674,968,e 674,1004,e >16 642,964,w'),
+  O: net('O', '南勢角 景安 永安市場 頂溪 古亭 東門 忠孝新生 松江南京 行天宮 中山國小 民權西路 大橋頭 台北橋 菜寮 三重 先嗇宮 頭前庄 新莊 輔大 丹鳳 迴龍 三重國小 三和國中 徐匯中學 三民高中 蘆洲',
+    '490,946,e 490,896,se @490,830 496,824,se 536,784,se 580,740,e 630,690,ne 630,606,ne 630,534,ne 630,492,e @630,478 @610,458 590,458,n 530,458,se 480,458,s 434,458,s @414,458 386,486,se 347,525,se 308,564,se 270,602,se 236,636,nw @226,646 192,646,s 144,646,s 96,646,s >11 448,426,ne 416,394,ne 384,362,ne 352,330,ne 320,298,ne'),
+  BR: net('BR', '動物園 木柵 萬芳社區 萬芳醫院 辛亥 麟光 六張犁 科技大樓 大安 忠孝復興 南京復興 中山國中 松山機場 大直 劍南路 西湖 港墘 文德 內湖 大湖公園 葫洲 東湖 南港軟體園區 南港展覽館',
+    '970,886,s 920,886,s 866,886,s 806,886,s @796,886 @784,874 784,854,e 784,811,e @784,802 755,773,ne @730,748 730,736,e 730,690,ne 730,606,se 730,534,se 730,488,e @730,472 752,450,se @762,440 762,406,e @762,398 789,371,se @794,366 838,366,n 890,366,n 942,366,n 994,366,n 1046,366,n 1098,366,n @1110,366 1142,398,ne @1154,410 1154,460,e 1154,526,ne'),
+  Y: net('Y', '大坪林 十四張 秀朗橋 景平 景安 中和 橋和 中原 板新 板橋 新埔民生 頭前庄 幸福 新北產業園區',
+    '674,896,sw 628,896,n 582,896,n 536,896,n 490,896,se 420,896,se @360,896 350,886,sw 309,845,sw @270,806 270,796,e 270,732,w 270,688,w 270,602,se 270,558,w 270,514,w'),
+  // 萬大線第一期，興建中。永和永平國小、連城錦和是改名後的站名
+  LG: net('LG', '中正紀念堂 植物園 廈安 加蚋 永和永平國小 中和 連城錦和 中和高中 莒光',
+    '530,690,ne 495,725,nw 460,760,nw 425,795,nw @420,800 420,846,w 420,896,se 388,928,se 356,960,se @346,970 310,970,s'),
+};
+
+/** 前一站；支線的第一站是分岔站，起點是 -1 */
+export const parentOf = (l: NetLine, i: number) => l.parent?.[i] ?? i - 1;
+
+/** 區間 k 的折線，從前一站到第 k+1 站，包含兩端 */
+export function sectionPath(l: NetLine, k: number): [number, number][] {
+  const a = l.stations[parentOf(l, k + 1)], b = l.stations[k + 1];
+  return [[a.x, a.y], ...(l.bends[k] ?? []), [b.x, b.y]];
+}
+
+/** 區間 k 走到 f（0 到 1，依長度）的位置；angle 是往站號遞增方向前進的角度，0 向右、90 向下 */
+export function pointAt(l: NetLine, k: number, f: number): { x: number; y: number; angle: number } {
+  const p = sectionPath(l, k), d = p.slice(1).map(([x, y], i) => Math.hypot(x - p[i][0], y - p[i][1]));
+  let left = Math.min(1, Math.max(0, f)) * d.reduce((a, b) => a + b, 0), i = 0;
+  while (i < d.length - 1 && left > d[i]) left -= d[i++];
+  const [x, y] = p[i], [u, v] = p[i + 1], r = Math.min(1, left / d[i]);
+  return { x: x + (u - x) * r, y: y + (v - y) * r, angle: Math.atan2(v - y, u - x) * 180 / Math.PI };
+}
+
+export interface Joint { x: number; y: number; ids: [LineId, number][] }
+/** 轉乘站：不同路線相距 14 以內的車站算同一處，座標取中點 */
+export const JOINTS: Joint[] = (() => {
+  const all = Object.values(NETWORK).flatMap((l) => l.stations.map((s, i) => ({ s, id: [l.id, i] as [LineId, number] })));
+  const groups: (typeof all)[] = [];
+  for (const a of all) {
+    const g = groups.find((g) => g.some((b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) <= 14));
+    if (g) g.push(a); else groups.push([a]);
+  }
+  const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+  return groups.filter((g) => g.length > 1).map((g) => ({ x: mid(g.map((a) => a.s.x)), y: mid(g.map((a) => a.s.y)), ids: g.map((a) => a.id) }));
+})();
+export const jointAt = (id: LineId, i: number) => JOINTS.find((j) => j.ids.some(([a, b]) => a === id && b === i));
+
+export const LABEL = 13;
+/** 站名的文字起點、對齊與佔用的範圍（約略：全形字 13，其他 7.5） */
+export function labelAt(id: LineId, i: number) {
+  const { x, y, side } = NETWORK[id].stations[i], j = jointAt(id, i) ? 3 : 0;
+  const w = [...NETWORK[id].names[i]].reduce((a, c) => a + (c > '\u2e80' ? LABEL : 7.5), 0), h = LABEL + 1;
+  const dx = side.includes('e') ? 1 : side.includes('w') ? -1 : 0, dy = side.includes('n') ? -1 : side.includes('s') ? 1 : 0;
+  const tx = x + dx * (dy ? 8 + j : j ? 16 : 11), cy = y + dy * (dx ? (j ? 14 : 9) : tagsOf(id).some((t) => t.i === i) ? 21 : 16 + j); // 端點旁邊有路線標牌，站名離遠一點
+  const left = dx > 0 ? tx : dx < 0 ? tx - w : tx - w / 2;
+  return { x: tx, y: cy + 4.7, anchor: dx > 0 ? 'start' as const : dx < 0 ? 'end' as const : 'middle' as const, box: { x: left, y: cy - h / 2, w, h } };
+}
+
+/** 路線代號牌的邊長，以及它在端點外側的位置。支線只有一站時不放；端點有三條線交會時也不放 */
+export const TAG = 24;
+export function tagsOf(id: LineId, d = 32): { x: number; y: number; i: number }[] {
+  const l = NETWORK[id], n = l.stations.length, starts = Object.keys(l.parent ?? {}).map(Number);
+  const ends = [0, ...[...starts, n].filter((e) => !starts.includes(e - 1)).map((e) => e - 1)];
+  return ends.filter((i) => (jointAt(id, i)?.ids.length ?? 1) < 3).map((i) => {
+    const a = i ? pointAt(l, i - 1, 1).angle : pointAt(l, 0, 0).angle + 180, r = a * Math.PI / 180;
+    return { i, x: l.stations[i].x + Math.cos(r) * d, y: l.stations[i].y + Math.sin(r) * d };
+  });
+}

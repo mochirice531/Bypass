@@ -40,6 +40,12 @@ export interface SurgeActs {
 const FULL = '前後的車太密，排不進去。換個時刻試試。';
 export const endOf = (o: Outcome, b: SurgeBase) => (o.fail ? o.fail.t : Math.min(b.event.end, o.clear! + 60));
 
+/** 現在加派或提早，來不來得及在失敗前到站 */
+function help({ base: b, parking, xs }: Surge, t: number, fail: number) {
+  const first = openAt(b.event, t), rest = xs.filter((x) => gone(x, t));
+  return b.yards.some((y) => { if (remaining(parking, rest, y.id) <= 0) return false; const x = soonest(b, parking, rest, usual(b, y.id), first); return !!x && callOf(b, x).arr < fail; });
+}
+
 export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) => void) {
   const [ev, setEv] = useState<Surge | null>(null), now = useRef<Surge | null>(null), done = useRef(onClear);
   done.current = onClear;
@@ -85,7 +91,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       const l = live(), x = l?.v.xs[k];
       if (!l || !x || gone(x, l.t)) return;
       const y = find(l.v, x, l.v.xs.filter((_, i) => i !== k), l.first);
-      if (!y) { say(l.v, FULL); return; }
+      if (!y) { const near = soonest(l.v.base, l.v.parking, l.v.xs.filter((_, i) => i !== k), orderOf(x), l.first); say(l.v, near && x.t - near.t < 45 ? `第 ${k + 1} 組已經是最早開出。要更早到，就停近一點。` : FULL); return; }
       const xs = l.v.xs.map((z, i) => (i === k ? y : z)), bad = jam(l.v.base, l.v.parking, xs);
       if (bad) { stuck({ ...l.v, xs }, bad); return; }
       set(l.v, { xs, sel: k, note: null });
@@ -191,7 +197,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       if (!v.warned && out.fail?.kind === 'platform' && playingNow() && t < until && out.fail.t - e.grace - t <= AHEAD) {
         setPlaying(false);
         play('alarm');
-        put({ ...v, warned: true, note: { text: `照目前的安排，${eventClock(e, out.fail.t - e.grace)} ${b.line.stations[out.fail.i].name}月台會超過上限。先暫停，看看能不能加派或提早。`, t } });
+        put({ ...v, warned: true, note: { text: `照目前的安排，${eventClock(e, out.fail.t - e.grace)} ${b.line.stations[out.fail.i].name}月台會超過上限。先暫停，${help(v, t, out.fail.t) ? '看看能不能加派或提早。' : '現在派車已經來不及，按「重來」提早排。'}`, t } });
         return;
       }
       if (t < until) return;

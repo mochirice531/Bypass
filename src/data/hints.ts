@@ -1,12 +1,12 @@
 import type { Tool } from '../core/unlock.ts';
 import type { Mode } from '../ui/LineView.tsx';
-import type { PeriodId } from './day.ts';
+import type { PeriodId } from './periods.ts';
 
 /** 判斷提示時機用的現況 */
 export interface Now {
   best: number; tools: Set<Tool>; mode: Mode; diagram: boolean;
   period: PeriodId; own: boolean; // 正在看哪個時段；晚尖峰的班距是否已經另外設定
-  short: number; // 區間車每小時幾班
+  full: number; // 全程車每小時幾班
   spent: number; // 已用的建設額度
   loops: number; // 有待避線的站數
   sites: number; // 路線圖上標出幾個待避線候選站
@@ -32,12 +32,12 @@ export interface Hint {
 }
 const calm = (n: Now) => !n.surge;
 export const HINTS: Hint[] = [
-  { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向', ready: (n) => calm(n) && n.best >= 1 },
-  { id: 'headway', target: 'more-short', title: '按 ＋，車來得更密', more: '先看哪一段最擠，再決定加哪種車', mode: 'system', idle: 20, ready: (n) => calm(n) && n.best === 1 && n.short > 0, done: (n) => n.short > 4 },
+  { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向。傍晚的人潮會反過來', ready: (n) => calm(n) && n.best >= 5 && n.period === 'pm' && n.own },
+  { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
   { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites }, // 正在選候選站時先不打斷
   { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', ready: (n) => calm(n) && n.sites > 1 },
   { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'route' },
-  { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「硬體」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
+  { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「軌道」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
   { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
   { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && n.best >= 4 },
   { id: 'lane', target: 'lane', title: '點這條軸，排一班車', more: '人多的時候到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },

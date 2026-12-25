@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
-import { line } from '../src/data/day.ts';
-import { arrived, BOARD, callOf, fit, homes, jam, park, people, places, remaining, simulate, suggest, TIGHT, usual, type Dispatch, type Parking, type SurgeBase } from '../src/core/surge.ts';
+import { EVENTS } from './R.ts';
+import { line } from './R.ts';
+import { arrived, BOARD, callOf, fit, homes, jam, park, people, places, remaining, simulate, suggest, tight, usual, type Dispatch, type Parking, type SurgeBase } from '../src/core/surge.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { trackPoses, TRACK } from '../src/core/pose.ts';
 import { checkTrains } from '../src/core/schedule.ts';
@@ -62,7 +62,7 @@ export const suite = (e: (typeof EVENTS)[number], smart = demo) => describe(e.na
       if (x.legs[1]) { expect(x.legs[1].train.run[0].i).toBe(x.legs[0].train.run.at(-1)!.i); expect(x.legs[1].train.run[0].dep).toBeGreaterThanOrEqual(x.legs[0].train.run.at(-1)!.arr + PARAMS.turnback); }
     }
     const services = [...b.services, best[0].legs[0].service];
-    extra.forEach((t) => { const all = [...b.trains, ...extra].filter((v) => v.dir === t.dir); expect(checkTrains(line, { ...b.plan, services }, all, TIGHT, all.indexOf(t))).toEqual([]); });
+    extra.forEach((t) => { const all = [...b.trains, ...extra].filter((v) => v.dir === t.dir); expect(checkTrains(line, { ...b.plan, services }, all, tight(line), all.indexOf(t))).toEqual([]); });
     expect(jam(b, parking, best)).toBeUndefined();
   });
   it('派車只影響之後：到出庫為止的月台人數完全相同，已排好的車也不會被移動', () => {

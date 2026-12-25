@@ -1,3 +1,4 @@
+import { hops } from './route.ts';
 import { crowdest, fullOf, most, places, remaining, type Dispatch, type Outcome, type Parking, type SurgeBase } from './surge.ts';
 
 /** 疏運途中的一則回報：預備車離開散場站時載走幾人、哪一站的月台清空了 */
@@ -40,7 +41,7 @@ export function idle(b: SurgeBase, p: Parking, xs: Dispatch[], o: Outcome, t: nu
   // 故障發生前後都要看著
   if (e.block && t < e.block.to) return false;
   // 預備車停得遠、又還沒排夠時，要提早決定，不能替玩家把時間快轉掉
-  if (left && xs.length < e.best && !yards.some((y) => at.some((i) => Math.abs(y.at - i) <= SKIM.reach)) && t < Math.max(...e.waves.map((w) => w.peak))) return false;
+  if (left && xs.length < e.best && !yards.some((y) => at.some((i) => hops(b.line, y.at, i) <= SKIM.reach)) && t < Math.max(...e.waves.map((w) => w.peak))) return false;
   // 預備車正在散場站載客
   for (const x of o.trips) if (x.of) for (const c of x.train.run) if (c.stops && at.includes(c.i) && t > c.arr - 90 && t < c.dep + 60) return false;
   for (let k = 0; k <= SKIM.ahead; k += 30) if (crowdest(b, o, Math.min(e.end, t + k)).v > e.limit * (left ? SKIM.busy : SKIM.sent)) return false;

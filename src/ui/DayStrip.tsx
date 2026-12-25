@@ -1,6 +1,7 @@
 import { memo, useRef } from 'react';
 import type { Dir } from '../core/types.ts';
-import { DAY, HOURS, periodAt, PERIODS, type PeriodId } from '../data/day.ts';
+import { DAY, HOURS, periodAt, PERIODS, type PeriodId } from '../data/periods.ts';
+import { useLine } from './line.ts';
 import { useDayTime } from './clock.ts';
 
 /** 兩個方向在這個小時最擠的混雜率 */
@@ -19,7 +20,7 @@ interface Props {
 }
 const SPAN = DAY.to - DAY.from;
 const at = (hour: number) => ((hour - DAY.from) / SPAN) * 100;
-/** 兩條線之間的色塊，分成「往市區較擠」與「往淡水較擠」；相交處切開 */
+/** 兩條線之間的色塊，分成兩個方向各自較擠的部分；相交處切開 */
 function gaps(l: { x: number; a: number; b: number }[]) {
   const out: { key: keyof Crowd; points: string }[] = [], pt = (x: number, v: number) => `${x.toFixed(2)},${v.toFixed(1)}`;
   for (let i = 1; i < l.length; i++) {
@@ -34,7 +35,7 @@ function gaps(l: { x: number; a: number; b: number }[]) {
 
 /** 一整天的擁擠曲線：看得到傍晚人潮反向，也用來切換時段 */
 export const DayStrip = memo(function DayStrip({ crowds, hour, dir, whole, bad, goal, onPick }: Props) {
-  const box = useRef<HTMLDivElement>(null), now = periodAt(hour);
+  const { ways } = useLine(), box = useRef<HTMLDivElement>(null), now = periodAt(hour);
   const pick = (x: number) => { const b = box.current!.getBoundingClientRect(), h = Math.max(DAY.from, Math.min(DAY.to - 1, DAY.from + Math.floor(((x - b.left) / b.width) * SPAN))); onPick(whole ? periodAt(h).hour : h); };
   const grab = (e: React.PointerEvent) => {
     if (e.button) return;
@@ -50,8 +51,8 @@ export const DayStrip = memo(function DayStrip({ crowds, hour, dir, whole, bad, 
   return (
     <div className="day" data-hint="day" role="group" aria-label="一整天的擁擠程度">
       <div className="key">
-        <span className={dir < 0 ? 'on' : ''}><i className="in" />往市區<b>{say(c?.in)}</b></span>
-        <span className={dir > 0 ? 'on' : ''}><i className="out" />往淡水<b>{say(c?.out)}</b></span>
+        <span className={dir < 0 ? 'on' : ''}><i className="in" />{ways[1]}<b>{say(c?.in)}</b></span>
+        <span className={dir > 0 ? 'on' : ''}><i className="out" />{ways[0]}<b>{say(c?.out)}</b></span>
       </div>
       <div className="plot" ref={box} onPointerDown={grab}>
         {PERIODS.map((p) => (

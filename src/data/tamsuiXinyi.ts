@@ -40,6 +40,7 @@ export const tamsuiXinyi: Line = {
   name: '淡水信義線',
   name2: 'Tamsui-Xinyi Line',
   peakDir: -1,
+  under: Array.from({ length: 13 }, (_, i) => i), // 廣慈/奉天宮到民權西路
   stations: RAW.map(([name, en, d], i) => ({
     code: String(i + 1).padStart(2, '0'), name, en, km: (km = Math.round((km + d) * 100) / 100), inn: 0, out: 0, transfer: null,
   })),

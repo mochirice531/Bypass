@@ -1,17 +1,18 @@
 import type { ReactNode } from 'react';
+import { farEnd, parentOf } from '../core/route.ts';
 import type { Line, Plan, Points } from '../core/types.ts';
 import { turnAt, turnTime } from '../core/hardware.ts';
-import { PARAMS } from '../core/params.ts';
+import { paramsOf } from '../core/params.ts';
 import { COST, FUND, money, price, type Price, type Work } from '../core/trust.ts';
 import type { Tool } from '../core/unlock.ts';
-import { level } from '../data/level.ts';
 import { Coin } from './icons.tsx';
+import { useLine } from './line.ts';
 import { Pic, type Picture } from './Pictures.tsx';
 
 const TURN = { free: '不擋正線', siding: '袋狀軌', loop: '多月台' };
 
 /** 掉頭要幾分鐘 */
-const QUICK = `${turnTime('loop', PARAMS) / 60} 分鐘`, SLOW = `${PARAMS.turnback / 60} 分鐘`;
+const minutes = (line: Line) => { const p = paramsOf(line), m = (v: number) => `${Math.round(v / 6) / 10} 分鐘`; return { QUICK: m(turnTime('loop', p)), SLOW: m(p.turnback) }; };
 
 const OPTIONS: { id: Points; name: string; /** 圖示下的短名 */ tag: string }[] = [
   { id: '/', name: '右上橫渡線', tag: '右上' }, { id: '\\', name: '右下橫渡線', tag: '右下' }, { id: 'x', name: '交叉橫渡線', tag: '交叉' }, { id: 'siding', name: '袋狀軌', tag: '袋狀軌' },
@@ -32,13 +33,13 @@ const Item = ({ pic, name, on, why, children, action }: { pic: Picture; name: st
 );
 
 export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { line: Line; plan: Plan; i: number; tools: Set<Tool>; /** 還能用的額度 */ left: number; onSet: (v: Points | null) => void; onQuad: () => void }) {
-  const hw = plan.hardware, start = level.start.hardware, now = hw.points[i] ?? null, n = (k: number) => line.stations[k].name;
-  const high = n(line.stations.length - 1), low = n(0);
+  const { QUICK, SLOW } = minutes(line), hw = plan.hardware, start = useLine().level.start.hardware, now = hw.points[i] ?? null, n = (k: number) => line.stations[k].name, up = parentOf(line, i + 1);
+  const high = n(farEnd(line, i + 1, 1)), low = n(0);
   const kind = (o: Points | null): Work | null => (o === null ? null : o === 'siding' ? 'siding' : 'crossover'), cost = (o: Points | null) => { const k = kind(o); return !k || kind(start.points[i] ?? null) === k ? 0 : price(line, k, i).total; };
   const lack = (o: Points | null) => cost(o) - cost(now) - left;
   // 這裡的設備讓哪些終點能掉頭
-  const does = ([['to', high, now === 'siding' ? i : i + 1], ['from', low, now === 'siding' ? i + 1 : i]] as const).map(([side, way, at]) => {
-    const ok = now && turnAt(line, hw, at, side);
+  const does = ([['to', high, now === 'siding' ? up : i + 1], ['from', low, now === 'siding' ? i + 1 : up]] as const).map(([side, way, at]) => {
+    const ok = now && turnAt(line, hw, at, side, side === 'to' ? 0 : farEnd(line, i + 1, 1));
     return { text: `往${way}的車，終點${n(at)}`, ok: Boolean(ok), note: ok ? TURN[ok.kind] : `${n(at)}還不是多月台` };
   });
   const NOTE: Record<string, string> = {
@@ -49,7 +50,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
   };
   const quad = price(line, 'quad', i), wide = hw.quad.includes(i);
   return <>
-    <h2>{n(i)} ─ {n(i + 1)}</h2>
+    <h2>{n(up)} ─ {n(i + 1)}</h2>
     <Why p={tools.has('gear') ? price(line, 'siding', i) : quad} />
     {tools.has('gear') && <>
       <div className="gear" role="group" aria-label="區間設備">
@@ -72,8 +73,8 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
 
 /** 沒開放袋狀軌時，不顯示掉頭相關的資訊 */
 export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPlatform }: { line: Line; plan: Plan; i: number; tools: Set<Tool>; left: number; /** 每小時有幾次快慢車同時停靠 */ meets: number | null; onPassing: () => void; onPlatform: () => void }) {
-  const hw = plan.hardware, end = line.stations.length - 1, simple = !tools.has('gear');
-  const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side), near: side === 'to' ? i - 1 : i, origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
+  const { QUICK } = minutes(line), hw = plan.hardware, end = farEnd(line, i, 1), simple = !tools.has('gear');
+  const ends = ([['to', end], ['from', 0]] as const).map(([side, e]) => ({ way: line.stations[e].name, turn: turnAt(line, hw, i, side, side === 'to' ? 0 : end), near: side === 'to' ? i - 1 : i, origin: i === (side === 'to' ? 0 : end) })).filter((e) => !e.origin);
   const depot = hw.depot.includes(i), has = hw.passing.includes(i), wide = hw.platform.includes(i), p = price(line, 'passing', i);
   return <>
     <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" onClick={onPassing} />}>慢車等候，讓通過的快車先走</Item>
@@ -87,8 +88,8 @@ export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPl
 
 /** 全線一起加長 */
 export function LongTrains({ plan, left, onToggle }: { plan: Plan; left: number; onToggle: () => void }) {
-  const on = plan.hardware.long;
-  return <Item pic="long" name="加長列車" on={on} action={<Build on={on} cost={COST.long} left={left} name="加長列車" words={['加長', '改回']} onClick={onToggle} />}>全線月台與車輛由 6 節加長為 8 節，每班多載三分之一</Item>;
+  const on = plan.hardware.long, { longer } = useLine();
+  return <Item pic="long" name="加長列車" on={on} action={<Build on={on} cost={COST.long} left={left} name="加長列車" words={['加長', '改回']} onClick={onToggle} />}>{longer}</Item>;
 }
 
 /** 建設額度：總額最大，下面一格一億，深色是已用、黃色是可用 */

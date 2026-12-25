@@ -1,3 +1,5 @@
+import type { Params } from './params.ts';
+
 /** 時間一律用整數秒；距離用公里。 */
 export type Dir = 1 | -1; // 1：站號遞增方向，-1：站號遞減方向
 
@@ -18,7 +20,9 @@ export interface Line {
   code: string;
   name: string;
   name2: string;
-  stations: Station[];
+  stations: Station[]; // km 是離第 0 站的距離；支線上的站是分岔站的 km 加上之後的距離
+  /** 有支線時，各站往第 0 站的前一站；第 0 站是 -1。支線接在主線後面編號。沒有寫就是 i - 1。沿線移動一律用 route.ts */
+  parent?: number[];
   /** 尖峰主要方向 */
   peakDir: Dir;
   /** 排班時先排哪個方向，全天相同，同一份班表才不會到了傍晚就換一套時刻。沒有時是 peakDir */
@@ -29,7 +33,16 @@ export interface Line {
   busy?: number[];
   /** 住在各站附近、在各站附近上班的人數，決定散場的人往哪裡去。沒有時用進出人數 */
   homes?: { live: number[]; work: number[] };
+  /** 別線的車固定到站時，會有一批人走過來轉乘 */
+  meets?: Meet[];
+  /** 車型與行車間隔。沒有寫就用共用的參數 */
+  params?: Params;
+  /** 在地下的車站，施工較貴 */
+  under?: number[];
 }
+
+/** 轉乘：別線的車每 every 秒到一班，第一班在整點後 at 秒，走 walk 秒到月台。people 是一小時走過來的人數 */
+export interface Meet { i: number; from: string; every: number; at: number; walk: number; people: number }
 
 /** [往站號遞增方向, 往站號遞減方向] */
 export type Departs = [number[], number[]];
@@ -38,7 +51,7 @@ export interface Service {
   id: string;
   name: string;
   color: string;
-  from: number; // 站索引，from < to
+  from: number; // 站索引，from < to；有支線時 from 要在 to 的上游
   to: number;
   skip: number[];
   /** 從起站發車的時刻（整點起的秒數），每小時重複 */
@@ -53,7 +66,7 @@ export interface Service {
 export type Points = '/' | '\\' | 'x' | 'siding';
 
 export interface Hardware {
-  /** 兩站之間的設備，索引 k 表示 k 站到 k+1 站 */
+  /** 兩站之間的設備，索引 k 表示 k 站到 k+1 站；有支線時是 k+1 站的上游到 k+1 站 */
   points: Record<number, Points>;
   passing: number[]; // 有待避線的站：通過的快車可以超車，要停靠的快車不行
   platform: number[]; // 其中改建成多月台的站：快慢車同時停靠，換車更快
@@ -70,7 +83,7 @@ export interface Plan {
 }
 
 export interface Stop {
-  i: number; // 站索引；.5 表示兩站之間的袋狀軌
+  i: number; // 站索引；k + .5 表示區間 k 的袋狀軌
   arr: number;
   dep: number;
   stops: boolean;

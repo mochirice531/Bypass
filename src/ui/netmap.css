@@ -1,0 +1,29 @@
+/* 路網圖。底色不是白色時，在外層設定 --net-paper */
+.net{display:block;width:100%;height:auto;overflow:visible;font-family:"Noto Sans TC Variable","Noto Sans TC",sans-serif}
+.net-line>path,.net-joint path{fill:none;stroke-linejoin:round}
+.net-rail{stroke-linecap:round;stroke-width:var(--w);transition:stroke-width .15s ease-out}
+.net-dot{fill:var(--net-paper,#fff)}
+.net-hit{stroke:#000;stroke-opacity:0;stroke-width:var(--hit);pointer-events:stroke}
+.net-line:not([role=button]),.net-top{pointer-events:none}
+.net-line[role=button]{cursor:pointer;outline:none}
+.net-focus{stroke:#0A5BD3;stroke-width:calc(var(--w) + 13px);stroke-linecap:round;visibility:hidden}
+.net-focus.gap{stroke:var(--net-paper,#fff);stroke-width:calc(var(--w) + 7px)}
+.net-line:focus-visible .net-focus{visibility:visible}
+.net-line:focus-visible .net-rail{stroke-width:calc(var(--w) + 3px)}
+.net-label{font-size:var(--label,13px);font-weight:500;fill:#111;stroke:var(--net-paper,#fff);stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke}
+.net-label.main{font-weight:700}
+.net-label.dim{fill:#5C5C5C;font-weight:400}
+.net-tag text{font-size:14px;font-weight:800;text-anchor:middle}
+.net-joint path{stroke-linecap:round}
+@media(hover:hover){.net-line[role=button]:hover .net-rail{stroke-width:calc(var(--w) + 4px)}}
+@media(prefers-reduced-motion:reduce){.net-rail{transition:none}}
+.net-event{cursor:pointer;outline:none}
+.net-event circle:first-of-type{fill:var(--board,#FFD400);stroke:#fff;stroke-width:3}
+.net-event .event-icon{fill:none;stroke:#111;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.net-event .event-icon .solid{fill:#111}
+.net-event.wait circle:first-of-type{fill:#DAD7D0}.net-event.wait .event-icon{stroke:#5F5B54}.net-event.wait .event-icon .solid{fill:#5F5B54}
+.net-event .reach{fill:#0000;stroke:none!important}
+.net-event.on circle:first-of-type{stroke:#111}.net-event:focus-visible circle:first-of-type{stroke:#0A5BD3;stroke-width:5}
+/* 剛開放的路線：由灰線畫成彩色 */
+.net-line.opened .net-rail{stroke-dasharray:1;animation:net-open 1.6s .3s ease-out both}
+@keyframes net-open{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.net-line.opened .net-rail{animation:none;stroke-dasharray:none}}

@@ -1,6 +1,7 @@
 import type { Dir } from './types.ts';
 import { backOf, carPos, fullness, TURN, type Car, type Turning } from './live.ts';
 import type { Stage } from './scene.ts';
+import { parentOf } from './route.ts';
 
 /** 軌道圖的尺寸（像素），畫軌道與畫列車共用 */
 export const TRACK = {
@@ -19,7 +20,7 @@ const LOOP = TRACK.loop / TRACK.main;
 export interface Pose {
   id: string; // 車種
   dir: Dir; // 掉頭前的方向
-  x: number; // 站索引，可為小數
+  x: number; // 站索引；小數是在區間裡的位置，見 carPos
   dx: number; // 額外的水平位移，像素
   lane: number; // 1：下方正線，-1：上方正線，0：袋狀軌，超過 1 是待避線
   spin: number; // 箭頭轉了多少，1 是半圈
@@ -34,15 +35,17 @@ const ramp = (v: number) => { const x = Math.min(1, Math.max(0, v)); return x * 
 const inSiding = (d: number, step: number) => ramp((step / 2 - TRACK.siding - Math.abs(d)) / TRACK.ramp);
 const inLoop = (d: number) => ramp((TRACK.loopHalf - Math.abs(d)) / TRACK.ramp);
 
-/** 在增建軌道上的程度；相鄰兩段都增建時，經過車站也不匯回正線 */
-function outer(quad: number[], x: number, step: number) {
-  const k = Math.floor(x), d = (x - k) * step, edge = (v: number) => ramp((v - TRACK.quad) / TRACK.ramp);
-  return !quad.includes(k) ? 0 : Math.min(quad.includes(k - 1) ? 1 : edge(d), quad.includes(k + 1) ? 1 : edge(step - d));
+/** 在增建軌道上的程度；相鄰兩段都增建時，經過車站也不匯回正線。next 是 i 站之後的區間，prev 是區間 k 之前的區間 */
+function outer(quad: number[], x: number, step: number, next: (i: number) => number, prev: (k: number) => number) {
+  const k = Number.isInteger(x) ? next(x) : Math.floor(x), d = (x - Math.floor(x)) * step, edge = (v: number) => ramp((v - TRACK.quad) / TRACK.ramp);
+  return !quad.includes(k) ? 0 : Math.min(quad.includes(prev(k)) ? 1 : edge(d), quad.includes(next(k + 1)) ? 1 : edge(step - d));
 }
 
 /** step：兩站之間的像素寬度，用來對準畫面上的橫渡線與斜坡 */
 export function carPose(c: Car, time: number, step: number): Pose {
-  const { ride, from, cross } = c, { dir, run } = ride, x = carPos(c, time), first = run[0].i, last = run.at(-1)!.i;
+  const { ride, from, cross } = c, { dir, run } = ride, x = carPos(c, time), tree = c.flow, off = !Number.isInteger(x) && parentOf(tree, Math.ceil(x));
+  /** 站的位置，和 x 用同一種寫法：在支線的第一個區間裡，分岔站寫成區間的編號 */
+  const at = (i: number) => (off === i ? Math.floor(x) : i), first = at(run[0].i), last = at(run.at(-1)!.i);
   const past = (center: number) => ramp(((x - center) * dir * step + TRACK.cross + 2) / (2 * TRACK.cross + 4));
   // 1 是自己的正線，-1 是對向
   let own = 1, out = 0, mid = 0;
@@ -50,8 +53,8 @@ export function carPose(c: Car, time: number, step: number): Pose {
   if (cross) own *= 1 - 2 * past(last - dir / 2);
   if (from.loop) out = inLoop((x - first) * step);
   if (ride.turn?.kind === 'loop') out = Math.max(out, inLoop((x - last) * step));
-  for (const i of ride.aside) out = Math.max(out, inLoop((x - i) * step));
-  if (ride.fast) out = Math.max(out, outer(c.flow.quad, x, step));
+  for (const i of ride.aside) out = Math.max(out, inLoop((x - at(i)) * step));
+  if (ride.fast) out = Math.max(out, outer(c.flow.quad, x, step, (i) => { const r = run.find((v) => Number.isInteger(v.i) && v.i > i && parentOf(tree, v.i) === i); return r ? r.i - 1 : i; }, (k) => parentOf(tree, k + 1) - 1));
   for (const r of run) if (!Number.isInteger(r.i) && (r.dep > r.arr || r === run[0] || r === run.at(-1))) mid = Math.max(mid, inSiding((x - r.i) * step, step));
   return {
     id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: dir * own * (1 + out * LOOP) * (1 - mid), spin: 0,
@@ -77,8 +80,8 @@ export function turnPose(t: Turning, time: number, step: number): Pose {
   const enter = ramp((u - TURN.wait) / TURN.out), start = early ?? (leave === null ? Infinity : leave - TURN.board - TURN.out), exit = ramp((time - start) / TURN.out);
   if (turn?.kind === 'loop') pose.lane *= 1 + LOOP;
   if (turn?.kind === 'siding') {
-    const c = turn.section + 0.5;
-    pose.x = station + (c - station) * enter * (1 - exit);
+    const c = turn.section + 0.5, q = enter * (1 - exit), from = c > station ? turn.section : station; // 在分岔站時從區間的編號算起
+    pose.x = q ? from + (c - from) * q : station;
     pose.lane = (exit > 0 ? -dir : dir) * (1 - inSiding((pose.x - c) * step, step));
     pose.spin = ramp((u - 2 * TURN.wait - TURN.out) / TURN.spin);
   }

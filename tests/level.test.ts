@@ -5,8 +5,8 @@ import { earned } from '../src/core/trust.ts';
 import type { Plan } from '../src/core/types.ts';
 import { newTools, toolsAt, UNLOCKS } from '../src/core/unlock.ts';
 import { PARAMS } from '../src/core/params.ts';
-import { lineOf } from '../src/data/day.ts';
-import { course, level } from '../src/data/level.ts';
+import { lineOf } from './R.ts';
+import { course, level } from './R.ts';
 import { at, cost, day, mix } from './day.ts';
 
 const M = { many: true }, L = { long: true };

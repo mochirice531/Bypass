@@ -5,13 +5,14 @@ import { judge, judgeDay } from '../src/core/goals.ts';
 import { PARAMS } from '../src/core/params.ts';
 import { spentOn } from '../src/core/trust.ts';
 import type { Plan, Result } from '../src/core/types.ts';
-import { line, lineAt, lineOf, type PeriodId } from '../src/data/day.ts';
+import type { PeriodId } from '../src/data/periods.ts';
+import { line, lineAt, lineOf } from './R.ts';
 import type { SurgeEvent } from '../src/data/events.ts';
-import { level, levelOf } from '../src/data/level.ts';
+import { level, levelOf, R } from './R.ts';
 import { only, plan, svc } from './helpers.ts';
 
 /** 遊戲裡實際的客流。算一份班表的某個時段，傍晚先算早上 */
-export const at = (p: Plan, id: PeriodId, am?: Result) => { const r = evaluatePeriod(levelOf(id), p, id, PARAMS, id === 'am' ? undefined : am ?? evaluatePeriod(level, p, 'am', PARAMS)), v = judge(lineOf(id), levelOf(id), planAt(p, id), r); return { r, v }; };
+export const at = (p: Plan, id: PeriodId, am?: Result) => { const r = evaluatePeriod(R, p, id, id === 'am' ? undefined : am ?? evaluatePeriod(R, p, 'am')), v = judge(lineOf(id), levelOf(id), planAt(p, id), r); return { r, v }; };
 /** 早晚兩個尖峰一起判定，與畫面上相同 */
 export const day = (p: Plan) => { const am = at(p, 'am'), pm = at(p, 'pm', am.r); return { am, pm, v: judgeDay(am.v, pm.v, level), cost: cost(p) }; };
 export const cost = (p: Plan) => spentOn(line, level.start.hardware, p.hardware);

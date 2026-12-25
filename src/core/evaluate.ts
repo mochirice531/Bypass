@@ -1,12 +1,13 @@
 import type { Line, Plan, Result, Service, Train } from './types.ts';
 import { seats, type Params } from './params.ts';
-import { assign } from './assign.ts';
+import { assignBoth } from './assign.ts';
 import { stopsOf } from './edit.ts';
 import { buildOD } from './demand.ts';
-import { buildTrains, checkTrains, fleetSize, stopsAt } from './schedule.ts';
+import { buildTrains, checkTrains, fleetSize } from './schedule.ts';
+import { hops, isEnd, stopsAt, within } from './route.ts';
 import { missingTurns } from './hardware.ts';
 import { price } from './trust.ts';
-import type { Level } from '../data/level.ts';
+import type { Level } from '../data/line.ts';
 
 const cache = new Map<string, number[][]>();
 export function getOD(line: Line, p: Params) {
@@ -41,7 +42,7 @@ export function evaluate(line: Line, level: Level, plan: Plan, q: Params, from?:
 
 /** 停車時間取 5 秒一格；沒有手動指定的站，不夠就延長再算一次 */
 function settle(line: Line, level: Level, plan: Plan, p: Params, from?: Result['dwell']): Result {
-  const dwell = plan.services.map((s, k) => Object.fromEntries(stopsOf(s).map((i) => [i, s.dwell?.[i] ?? from?.[k][i] ?? p.dwell])) as Record<number, number>);
+  const dwell = plan.services.map((s, k) => Object.fromEntries(stopsOf(s, line).map((i) => [i, s.dwell?.[i] ?? from?.[k][i] ?? p.dwell])) as Record<number, number>);
   for (let round = 0; ; round++) {
     const r = run(line, level, { ...plan, services: plan.services.map((s, k) => ({ ...s, dwell: dwell[k] })) }, p);
     let short = false;
@@ -76,8 +77,8 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
   const count = (add: number[]) => { const k = key(add); if (!guess.has(k)) { const x = { services: timed, hardware: built(add) }; guess.set(k, checkTrains(line, x, buildTrains(line, x, q), q).length); } return guess.get(k)!; };
   const exact = (add: number[]) => { const k = key(add); if (!real.has(k)) { const v = settle(line, level, { services, hardware: built(add) }, q); real.set(k, { left: v.conflicts.length, peak: v.peak?.value ?? Infinity, far: v.farMin }); } return real.get(k)!; };
   // 待避線只讓通過的車超車，所以要找快車通過、慢車停靠的站
-  const inside = (s: Service, i: number) => i > s.from && i < s.to;
-  const sites = line.stations.map((_, i) => i).filter((i) => i > 0 && i < line.stations.length - 1 && !hw.passing.includes(i) && services.some((s) => inside(s, i) && !stopsAt(s, i)) && services.some((s) => inside(s, i) && stopsAt(s, i)));
+  const inside = (s: Service, i: number) => i > s.from && i < s.to && within(s, i, line);
+  const sites = line.stations.map((_, i) => i).filter((i) => !isEnd(line, i) && !hw.passing.includes(i) && services.some((s) => inside(s, i) && !stopsAt(s, i, line)) && services.some((s) => inside(s, i) && stopsAt(s, i, line)));
   const search = (room: number): Omit<Advice, 'sites'> | null => {
     let beam: number[][] = [[]], best: (Omit<Advice, 'sites'> & { peak: number }) | null = null;
     /** 能解開的優先，再來是撞線少的，再來是不擠的 */
@@ -113,7 +114,7 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
     const all = [...real].filter(([k]) => k && !k.includes(',')).map(([k, v]): Site => ({ i: +k, ...v, cost: cost([+k]) })).filter((s) => s.cost <= points && (s.left < r.conflicts.length || must.includes(s.i)))
       .sort((a, b) => a.left - b.left || a.peak - b.peak);
     const picked = all.filter((s) => must.includes(s.i));
-    for (const apart of [2, 1]) for (const s of all) if (picked.length < SITES && picked.every((x) => Math.abs(x.i - s.i) >= apart)) picked.push(s);
+    for (const apart of [2, 1]) for (const s of all) if (picked.length < SITES && picked.every((x) => hops(line, x.i, s.i) >= apart)) picked.push(s);
     return picked.sort((a, b) => a.i - b.i);
   };
   const tidy = (a: Omit<Advice, 'sites'>): Advice => { const stations = [...a.stations].sort((x, y) => count([x]) - count([y])); return { stations, left: a.left, cost: a.cost, sites: compare(a.left ? stations.filter((i) => exact([i]).left < r.conflicts.length) : stations) }; };
@@ -138,8 +139,7 @@ function serve(line: Line, level: Level, plan: Plan, trains: Train[], p: Params,
   const od = getOD(line, p), n = line.stations.length;
   // 旅客只在車站上下車，袋狀軌的停留已算在行駛時間內
   const calls = trains.map((t) => ({ ...t, run: t.run.filter((x) => Number.isInteger(x.i)) }));
-  const up = assign(n, od, plan, calls, line.peakDir, p, iters);
-  const down = assign(n, od, plan, calls, -line.peakDir as 1 | -1, p, 8);
+  const [up, down] = assignBoth(line, od, plan, calls, p, iters);
   let peak: Result['peak'] = null;
   up.crowd.forEach((r, service) => r.forEach((v, section) => { if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
   const nth = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
@@ -147,7 +147,7 @@ function serve(line: Line, level: Level, plan: Plan, trains: Train[], p: Params,
     riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),
     up, down, peak,
     need: plan.services.map((s, k) => Array.from({ length: n }, (_, i) =>
-      i > s.from && i < s.to && stopsAt(s, i) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / p.doorRate) : null)),
+      i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / p.doorRate) : null)),
     farMin: meanMinutes(od, up.time, level.far.from, level.far.to),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
   };

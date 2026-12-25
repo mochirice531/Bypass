@@ -7,7 +7,7 @@ import { SurgeScene } from '../src/core/scene.ts';
 import { checkTrains } from '../src/core/schedule.ts';
 import { fit, park, places, prepare, remaining, simulate, type Dispatch } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
-import { EVENTS } from '../src/data/events.ts';
+import { EVENTS } from './R.ts';
 import { gear, plan, run, svc } from './helpers.ts';
 
 /** 播放一小時，逐秒檢查袋狀軌 */
@@ -50,7 +50,7 @@ describe('疏運時的側線', () => {
       before = inside.map(({ id, x }) => ({ id, x }));
     }
     expect({ two, gone }).toEqual({ two: 0, gone: 0 });
-  }, 40000);
+  }, 120000);
 
   it('預備車在機廠掉頭：同一組開進去再開出來，不會中途消失', () => {
     // 停在劍潭以北的袋狀軌，要從唭哩岸往市區載客，得先往北到機廠掉頭

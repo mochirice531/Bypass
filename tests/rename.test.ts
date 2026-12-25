@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { freeName, NAME_MAX, rename } from '../src/core/edit.ts';
 import { withService } from '../src/core/services.ts';
 import { plan, svc } from './helpers.ts';
+import { R } from './R.ts';
 
 const two = [svc('full'), svc('express')];
 it('改名只換名稱，其他設定不動，別的車種維持同一份', () => {
@@ -16,6 +17,6 @@ it('和別的車種同名時加上數字，太長時截短', () => {
   expect(freeName('快車', ['快車', '快車2'])).toBe('快車3');
 });
 it('新加的車種不會和改過名的重複', () => {
-  const p = plan(rename(two, 'full', '區間車')), added = withService(p, 'short').plan.services;
+  const p = plan(rename(two, 'full', '區間車')), added = withService(R, p, 'short').plan.services;
   expect(new Set(added.map((s) => s.name)).size).toBe(3);
 });

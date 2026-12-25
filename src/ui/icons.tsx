@@ -4,6 +4,8 @@ const I = ({ children }: { children: ReactNode }) => <svg className="i" viewBox=
 export const RouteIcon = () => <I><path d="M11 17h12" /><rect x="2" y="12" width="9" height="10" rx="2.5" /><rect x="23" y="12" width="9" height="10" rx="2.5" /></I>;
 export const SystemIcon = () => <I><rect x="9" y="2.5" width="16" height="17" rx="4" /><path d="M9.5 11h15" /><path d="M4 28.5h26" /><g fill="currentColor" stroke="none"><circle cx="13.5" cy="15.3" r="1.5" /><circle cx="20.5" cy="15.3" r="1.5" /><circle cx="5" cy="28.5" r="3.6" /><circle cx="17" cy="28.5" r="3.6" /><circle cx="29" cy="28.5" r="3.6" /></g></I>;
 export const HardIcon = () => <I><path d="M3 11h28M3 23h28M11 11l12 12M23 11L11 23" /></I>;
+/** 摺起來的地圖：切換平行路線與路網圖 */
+export const MapIcon = () => <I><path d="M3 8.500l9-4l10 4l9-4v21l-9 4l-10-4l-9 4zM12 4.500v21M22 8.500v21" /></I>;
 export const PlatformIcon = () => <I><path d="M3 7h28M3 27h28" /><path d="M4 13h26v8H4z" fill="currentColor" /></I>;
 export const DiagramIcon = () => <I><path d="M4 4v25h27" /><path d="M9 9h5l9 13h7" /></I>;
 export const PauseIcon = () => <I><path d="M11 7v20M23 7v20" strokeWidth="5" /></I>;
@@ -19,6 +21,11 @@ const EVENT: Record<string, ReactNode> = {
   fireworks: <path d="M0 -3.500V-9.500M0 3.500V9.500M-3.500 0H-9.500M3.500 0H9.500M-2.500 -2.500L-6.700 -6.700M2.500 2.500L6.700 6.700M2.500 -2.500L6.700 -6.700M-2.500 2.500L-6.700 6.700" />,
   'new-year': <path className="solid" d="M-.8 -11h1.600l.6 4h1.300l-.5 2h1.800l-1 4h2l-1 4h2l-1 4h1.500v3h-13v-3h1.500l-1 -4h2l-1 -4h2l-1 -4h1.800l-.5 -2h1.300z" />,
   concert: <><path d="M-3.500 6V-7.500L6 -9.500V4" /><path className="solid" d="M-3.500 6a3 2.500 0 1 1 -6 0a3 2.500 0 1 1 6 0M6 4a3 2.500 0 1 1 -6 0a3 2.500 0 1 1 6 0" /></>,
+  dome: <><path className="solid" d="M-10 1.500a10 8.500 0 0 1 20 0z" /><path d="M-9 4.500V8.500H9V4.500" /></>,
+  arena: <><path className="solid" d="M-10.500 -2.500L0 -8.500L10.500 -2.500z" /><path d="M-8.500 .5C-8.500 9.500 8.500 9.500 8.500 .5M-3 1V6.500M3 1V6.500" /></>,
+  typhoon: <><circle className="solid" r="4" /><path d="M-6 1C-6.500 -5 -2 -9.500 7 -9M6 -1C6.500 5 2 9.500 -7 9" /></>,
+  riverside: <><path d="M0 -6.500V-10.500M-3 -4L-6.500 -7.500M3 -4L6.500 -7.500M-4 0H-9M4 0H9" /><path d="M-10 5Q-7.500 2.500 -5 5T0 5T5 5T10 5M-7.500 9.500Q-5 7 -2.500 9.500T2.500 9.500T7.500 9.500" /></>,
+  opening: <><path d="M-6 10V-9.500" /><path className="solid" d="M-6 -9.500H8L4.500 -5L8 -.5H-6z" /></>,
   breakdown: <><path d="M0 -9L10 8H-10z" /><path d="M0 -3V2.500M0 5.300V5.400" /></>,
 };
 export const EventIcon = ({ id }: { id: string }) => <g className="event-icon">{EVENT[id]}</g>;

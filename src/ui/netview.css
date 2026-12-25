@@ -1,0 +1,45 @@
+/* 路網圖排列。大小用 px 決定的部分，由 NetView 依縮放倍率換算後放在變數裡 */
+.netview{position:relative;overflow:hidden;background:#fff;touch-action:none;user-select:none;cursor:grab;flex:none}
+.netview.dragging,.netview.dragging *{cursor:grabbing!important}
+.nv-map{position:absolute;left:0;top:0;transform-origin:0 0}
+.netview.dragging .nv-map{will-change:transform}
+.nv-top{position:absolute;left:0;top:0;pointer-events:none}
+.nv-top path{fill:none;stroke-linejoin:miter;stroke-miterlimit:3}
+
+/* 底圖：線條的粗細不跟著放大；目前的路線由上面那一層畫 */
+.netview .net-rail{stroke-width:calc(var(--w) * var(--thin));transition:none}
+.netview .net-dot{r:calc(var(--w) * .3 * var(--thin))}
+.netview .net-hit{stroke-width:var(--hit-w)}
+.netview .net-joint path{stroke-width:var(--joint)}
+.netview .net-joint path:first-child{stroke-width:calc(var(--joint) + var(--ring) * 1.6)}
+.netview .net-joint g:has([stroke="#333"]),.netview .net-line[aria-current] .net-rail,.netview .net-line[aria-current] .net-dot{visibility:hidden}
+.netview .net-focus{stroke-width:calc(var(--w) * var(--thin) + var(--ring) * 5)}
+.netview .net-focus.gap{stroke-width:calc(var(--w) * var(--thin) + var(--ring) * 2.5)}
+.netview .net-line:focus-visible .net-rail{stroke-width:calc(var(--w) * var(--thin) + var(--ring))}
+@media(hover:hover){.netview .net-line[role=button]:hover .net-rail{stroke-width:calc(var(--w) * var(--thin) + var(--ring))}}
+.netview.near .net-line[aria-current]{cursor:grab}
+.netview.on-train,.netview.on-train .net-line[aria-current]{cursor:pointer}
+
+/* 目前的路線 */
+.nv-hit,.nv-ring{stroke:#000;stroke-opacity:0;pointer-events:all;cursor:pointer;outline:none}
+.nv-top .nv-hit{pointer-events:stroke}
+.nv-ring{fill:transparent}
+.nv-top .st{outline:none}
+.nv-hit:focus-visible,.nv-top .st:focus-visible .nv-ring{stroke:#0A5BD3;stroke-opacity:.5}
+.nv-top .st:focus-visible .nv-ring{stroke-opacity:1}
+@media(hover:hover){.nv-hit:hover{stroke-opacity:.13}.nv-top .st:hover .nv-ring{stroke-opacity:.75}}
+.nv-name{font-weight:500;fill:#5C5C5C;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke}
+.nv-name.own{font-weight:600;fill:#111}
+.nv-peak rect{fill:#111}
+.nv-peak text{font-size:13px;font-weight:700;fill:#fff}
+.nv-depot polygon{fill:#111;stroke:none}
+.nv-depot path{stroke:#fff;stroke-width:1.8}
+.nv-top .mark{pointer-events:auto}
+.nv-top .event-icon .solid{fill:#111}.nv-top .star{fill:#fff}.nv-top .star.on{fill:#111}
+
+.nv-bar{position:absolute;right:12px;bottom:12px;left:12px;display:flex;align-items:center;gap:12px;pointer-events:none;font-size:12px}
+.nv-bar .mute{padding:3px 8px;background:#fffd}
+.nv-bar .zoom{pointer-events:auto;cursor:auto;padding:3px;background:#fff;border-radius:var(--r)}
+.nv-bar .txt{height:28px;padding:0 10px;font-size:12px}
+@media(pointer:coarse),(max-width:900px){.nv-bar .txt{height:36px}.nv-bar .txt[aria-label]{min-width:40px}}
+@media(max-width:560px){.nv-bar{top:8px;right:8px;bottom:8px;left:8px;align-items:flex-end;justify-content:flex-end}.nv-bar .mute{position:absolute;left:0;top:0;margin:0}}

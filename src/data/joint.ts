@@ -1,0 +1,67 @@
+import type { SurgeEvent, Wave } from './events.ts';
+import type { LineId } from './line.ts';
+
+/**
+ * 城市事件：兩條線同時散場，預備車合在一起，開始前先分好。兩邊的旅客互不影響，所以每一邊就是一件普通的疏運。
+ * 人數調整後要重跑 tests/joint*.test.ts：不同的平常班表，最好的分法必須不同，否則這件事件不成立。
+ */
+export interface JointEvent {
+  id: string; name: string;
+  lines: [LineId, LineId];
+  hour: number;
+  story: string; tip: string;
+  /** 人數從哪裡來 */ source: string;
+  /** 每一邊的人潮。預備車要幾組、用幾組算幾顆星，由這件事件一起決定 */ sides: Partial<Record<LineId, SurgeEvent>>;
+  per: number; // 【幾組抽一組】其他車站也有人潮，兩條線平常省下的車合起來，每幾組只能抽一組來支援散場
+  best: number; // 兩條線合計出動幾組以內是 3 顆星
+  good: number; // 出動幾組以內是 2 顆星
+}
+
+const M = 60;
+/** 幾站同時湧入的一波：share 是 [站, 佔幾成, 晚幾分鐘] */
+const wave = (people: number, [from, peak, to]: [number, number, number], share: [number, number, number][]): Wave[] =>
+  share.map(([i, part, late]) => ({ i, people: Math.round(people * part), from: (from + late) * M, peak: (peak + late) * M, to: (to + late) * M }));
+/** 兩邊共用的規則。best 與 good 看的是兩條線的合計，放在各邊只給自動快轉與提示參考 */
+const RULE = { hour: 0, end: 70 * M, limit: 5000, grace: 240, dwell: 75, background: 1, perDot: 100, best: 2, good: 3 };
+const R_SHARE: [number, number, number][] = [[2, 0.52, 0], [1, 0.27, 0], [3, 0.21, 1]], BL_SHARE: [number, number, number][] = [[17, 0.53, 0], [16, 0.33, 1], [18, 0.14, 0]];
+
+export const JOINTS_EVENTS: JointEvent[] = [
+  {
+    id: 'new-year-city', name: '跨年散場', lines: ['R', 'BL'], hour: 0,
+    story: '台北101的煙火一結束，看煙火的人先湧進淡水信義線。市民廣場的晚會晚一點散場，更多人走向板南線。',
+    tip: '看每一邊會超過上限幾分鐘。板南線的車比較遠，同樣的分鐘數要多分一倍的車。',
+    source: '人數依 2025 年跨年夜的真實運量改編，先後兩波是遊戲的設計。',
+    per: 4, best: 3, good: 5,
+    sides: {
+      R: {
+        ...RULE, id: 'new-year-city-R', name: '跨年散場', place: 2, dirs: [1], park: { t0: 3 },
+        story: '看煙火的人先到，台北101/世貿最擠。', tip: '第一波馬上就來。預備車停在廣慈/奉天宮站後面，幾分鐘就到。',
+        waves: [...wave(20000, [3, 11, 24], R_SHARE), ...wave(15500, [32, 41, 54], R_SHARE)],
+      },
+      BL: {
+        ...RULE, id: 'new-year-city-BL', name: '跨年散場', place: 17, dirs: [-1], park: {},
+        story: '晚會散場的人比較晚到，但是更多。', tip: '第二波才是最多人的時候。車從昆陽機廠開來，要先排好。',
+        waves: [...wave(18000, [8, 17, 29], BL_SHARE), ...wave(35500, [33, 46, 60], BL_SHARE)],
+      },
+    },
+  },
+  {
+    id: 'riverside-city', name: '大稻埕煙火大會', lines: ['G', 'O'], hour: 21,
+    story: '大稻埕的煙火放完了。往松山新店線的人分到北門和中山；往中和新蘆線的人都擠在大橋頭，還要分去迴龍和蘆洲。',
+    tip: '北門一帶每超過上限十幾分鐘，大約要 1 組。大橋頭的一組車只能去一條支線，也要留車。',
+    source: '人數依 2026 年夏天三場煙火的真實運量改編：大橋頭放大得比北門多，中山的人數是遊戲的設計。',
+    per: 4, best: 3, good: 5,
+    sides: {
+      G: {
+        ...RULE, hour: 21, grace: 150, id: 'riverside-city-G', name: '大稻埕煙火大會', place: 6, dirs: [1], park: { t0: 3 },
+        story: '看煙火的人先走到北門和中山。', tip: '人很快就來。太早到的車載不滿，等月台人多一點再進站。',
+        waves: wave(32000, [11, 19, 35], [[6, 0.65, 0], [5, 0.35, 0]]),
+      },
+      O: {
+        ...RULE, hour: 21, grace: 150, id: 'riverside-city-O', name: '大稻埕煙火大會', place: 11, dirs: [1], park: { t0: 3 },
+        story: '走到大橋頭的人晚一點到，有人要去迴龍，也有人要去蘆洲。', tip: '往迴龍的車載不走要去蘆洲的人。先看哪一條支線等車的人多，再決定開往哪裡。車從南勢角開來，要先排好。',
+        waves: wave(30000, [15, 30, 48], [[11, 1, 0]]),
+      },
+    },
+  },
+];

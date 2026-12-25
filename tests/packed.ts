@@ -1,7 +1,8 @@
 import { tamsuiXinyi } from '../src/data/tamsuiXinyi.ts';
-import { level as real, type Level } from '../src/data/level.ts';
+import type { Level } from '../src/data/line.ts';
+import { level as real } from './R.ts';
 import { perHour } from '../src/core/timetable.ts';
-import { EVENTS as all } from '../src/data/events.ts';
+import { EVENTS as all } from './R.ts';
 import type { Line } from '../src/core/types.ts';
 
 /** 測試用的客流：各站進出人數是示意值，起訖由程式推算。用來檢查計算本身對不對，和遊戲裡的客流無關 */

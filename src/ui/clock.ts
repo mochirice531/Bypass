@@ -2,10 +2,17 @@ import { useSyncExternalStore } from 'react';
 import { HOUR } from '../core/params.ts';
 import { Live, type Flow } from '../core/live.ts';
 import type { Scene } from '../core/scene.ts';
-import { DAY, line, PERIODS } from '../data/day.ts';
+import { DAY, PERIODS } from '../data/periods.ts';
 
 /** 時刻與列車獨立於畫面狀態，只有訂閱的元件會重畫 */
-export const live = new Live(line.stations.length);
+export let live = new Live(1);
+/** 換一條路線：時刻接續，列車與月台由新的路線重新鋪上 */
+export function openLine(stations: number) {
+  const next = new Live(stations);
+  next.time = live.time;
+  if (scene === live) scene = next;
+  live = next; flowOf = () => null; walking = false; hold = rushTo = 0; jumped++;
+}
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = 60; // 【平常的播放倍率】現實 1 秒等於遊戲 1 分鐘
 const WALK = { busy: 120, easy: 360 }; // 【走完一天的播放倍率】很擠的小時 30 秒走完，其餘 10 秒
@@ -99,7 +106,8 @@ export function finishRush() {
   while (live.time < changed + SPREAD) live.advance(10);
   emit();
 }
-export function restartFlow(flow: Flow) { hold = rushTo = 0; live.settle(flow, 24 * 60); emit(); }
+/** t 是從幾秒開始；沒有寫就接著現在的時刻 */
+export function restartFlow(flow: Flow, t = live.time) { hold = rushTo = 0; live.settle(flow, t); emit(); }
 export function setTime(t: number) { setPlaying(false); live.settle(live.flow, t); emit(); }
 const at = () => (scene === live ? ((live.time % HOUR) + HOUR) % HOUR : scene.time);
 export const useTime = () => useSyncExternalStore(subscribe, at);

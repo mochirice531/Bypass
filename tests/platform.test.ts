@@ -1,6 +1,6 @@
 import { level, packed as line } from './packed.ts';
 import { describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
+import { EVENTS } from './R.ts';
 import { aboard, alighted, hasOuter, placed, visits } from '../src/core/platform.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { park, places, prepare, remaining, simulate, soonest, usual, type Dispatch } from '../src/core/surge.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EVENTS } from '../src/data/events.ts';
+import { EVENTS } from './R.ts';
 import { places, park, remaining, simulate, soonest, callOf, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
 import { at, mix, surge } from './day.ts';

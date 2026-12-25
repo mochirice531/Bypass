@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { trackPoses } from '../src/core/pose.ts';
 import { SurgeScene } from '../src/core/scene.ts';
 import { checkTrains } from '../src/core/schedule.ts';
-import { callOf, fit, most, openAt, HURRY, park, prepare, simulate, TIGHT, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
+import { callOf, fit, most, openAt, HURRY, park, prepare, simulate, tight, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
-import { EMERGENCY as e } from '../src/data/events.ts';
-import { line, lineAt } from '../src/data/day.ts';
-import { level } from '../src/data/level.ts';
+import { EMERGENCY as e } from './R.ts';
+import { line, lineAt } from './R.ts';
+import { level } from './R.ts';
 import { at, mix } from './day.ts';
 import { gear } from './helpers.ts';
 
@@ -27,7 +27,7 @@ describe('緊急事件：民權西路列車故障', () => {
         t.run.forEach((q, r) => expect(q.arr).toBeGreaterThanOrEqual(old[j].run[r].arr - 1e-6));
       });
       expect(b.trains.some((t, j) => t.run.at(-1)!.arr > old[j].run.at(-1)!.arr + 60)).toBe(true);
-      expect(checkTrains(line, { ...p, services: b.services }, b.trains, { ...TIGHT, ...HURRY[1], headway: 45 }).filter((c) => c.kind !== 'platform')).toEqual([]);
+      expect(checkTrains(line, { ...p, services: b.services }, b.trains, { ...tight(line), ...HURRY[1], headway: 45 }).filter((c) => c.kind !== 'platform')).toEqual([]);
     }, 20000);
 
     it(`${name}：不派車會失敗，一發生就派也會失敗；蓋好袋狀軌再等一會，一組就夠`, () => {
