@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import type { Dir, Plan, Result } from '../core/types.ts';
 import { carPos, type Car } from '../core/live.ts';
-import { carPose, linePoses, TRACK, turnPose, type Pose } from '../core/pose.ts';
+import { carPose, linePoses, TRACK, turnPose, type Pose, halfOf } from '../core/pose.ts';
 import { leavesOf, linked, parentOf as before, pathOf, stopsAt } from '../core/route.ts';
 import type { Tool } from '../core/unlock.ts';
 import { jointAt, nameOver, NETWORK, parentOf, sectionPath, SHORT, SIZE, systemOf, TAG, tagsOf, type LineId, type NetLine, type SystemId } from '../data/network.ts';
@@ -236,7 +236,7 @@ function arrange({ id, geo, k, near, lines, tagScale, room, things, marks, clash
 
 /** 和平行路線的列車相同，只是沿著路線轉向。字不跟著轉 */
 function drawCar(g: CanvasRenderingContext2D, p: Pose, at: { x: number; y: number; angle: number }, k: number, long: boolean, full: boolean) {
-  const half = long ? 15.5 : 12;
+  const half = halfOf(p, long);
   g.save(); g.translate(at.x, at.y); g.globalAlpha = p.alpha;
   g.save(); g.rotate(at.angle); g.scale(k, k);
   g.beginPath(); g.roundRect(-half, -5.5, half * 2, 11, 3.5); g.fillStyle = '#fff'; g.fill();
@@ -265,8 +265,8 @@ interface View { k: number; x: number; y: number; fit: boolean }
 const kept = new Map<LineId, View>(); // 切到別的畫面或別條線再回來，維持原本的縮放與位置
 const EDGE = 70; // 【拖到邊緣時，路網外面最多露出幾 px】
 /** 有畫東西的範圍，含路線代號牌 */
-const boundsOf = (sys: SystemId) => { const p = (Object.keys(NETWORK) as LineId[]).filter((o) => systemOf(o) === sys).flatMap((o) => NETWORK[o].stations), edge = sys === 'hankyu' ? 62 : 40; /* 阪急的路線標上下還有線名 */ return { x: Math.min(...p.map((s) => s.x)) - 40, y: Math.min(...p.map((s) => s.y)) - edge, r: Math.max(...p.map((s) => s.x)) + 40, b: Math.max(...p.map((s) => s.y)) + edge }; };
-const BOUNDS = { taipei: boundsOf('taipei'), hankyu: boundsOf('hankyu') };
+const boundsOf = (sys: SystemId) => { const p = (Object.keys(NETWORK) as LineId[]).filter((o) => systemOf(o) === sys).flatMap((o) => NETWORK[o].stations), edge = sys === 'hankyu' || sys === 'keikyu' ? 62 : 40; /* 阪急的路線標上下還有線名 */ return { x: Math.min(...p.map((s) => s.x)) - 40, y: Math.min(...p.map((s) => s.y)) - edge, r: Math.max(...p.map((s) => s.x)) + 40, b: Math.max(...p.map((s) => s.y)) + edge }; };
+const BOUNDS = Object.fromEntries((['taipei', 'hankyu', 'taoyuan', 'keikyu'] as SystemId[]).map((id) => [id, boundsOf(id)])) as Record<SystemId, ReturnType<typeof boundsOf>>;
 export const fitOf = (b: { x: number; y: number; r: number; b: number }, W: number, H: number, pad: number) => Math.min((W - 2 * pad) / (b.r - b.x), (H - 2 * pad) / (b.b - b.y));
 const wholeOf = (b: typeof BOUNDS.taipei, W: number, H: number): View => ({ k: fitOf(b, W, H, 14), x: (b.x + b.r) / 2, y: (b.y + b.b) / 2, fit: true });
 /** 整張放得下就置中，放不下時不能拖到看不見 */

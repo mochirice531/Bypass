@@ -3,11 +3,12 @@ import { branches, breaksAt, jointOutcome, overtime, regular, type Pair, type Pa
 import { arrived, callOf, crowdest, gone, people, places, type Outcome, type SurgeBase } from './core/surge.ts';
 import type { JointEvent } from './data/joint.ts';
 import { LINES } from './data/lines/index.ts';
-import { taipeiMetro as theme } from './theme.ts';
+import { systemFor } from './data/systems.ts';
 import { Clock, RateButton } from './ui/Chrome.tsx';
 import { setPlaying, useClock, usePlaying, useTime } from './ui/clock.ts';
 import { ArrowIcon, ClockIcon, NextIcon, Say, Stars } from './ui/icons.tsx';
 import { LineContext } from './ui/line.ts';
+import { LINE_INFO } from './ui/NetMap.tsx';
 import { PlatformView } from './ui/Platform.tsx';
 import { eventClock, near, RunText, SurgePanel } from './ui/Surge.tsx';
 import { fmt } from './ui/text.ts';
@@ -17,14 +18,14 @@ import './ui/joint.css';
 
 const SIDES = [0, 1] as const;
 const tone = (id: Side['id']) => { const d = LINES[id]!; return { '--line': d.color, '--on-line': d.ink } as React.CSSProperties; };
-const Code = ({ id }: { id: Side['id'] }) => <b className="code" aria-hidden="true" style={{ background: LINES[id]!.color, color: LINES[id]!.ink }}>{id}</b>;
+const Code = ({ id }: { id: Side['id'] }) => { const l = LINE_INFO[id]; return <b className={l.ring ? 'code ring' : 'code'} aria-hidden="true" style={l.ring ? { color: l.color } : { background: l.color, color: l.ink }}>{l.code}</b>; };
 const spotOf = (b: SurgeBase, i = b.event.place) => b.line.stations[i].name;
 const allOf = (p: Pair<Part>) => p.reduce((a, q) => a + q.xs.length, 0);
 
 /** 城市事件：兩條線同時疏運，預備車合起來分。成績由 onDone 交給外面存 */
 export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { event: JointEvent; /** 以前拿到幾顆星 */ got?: number; /** 完成時顯示的獎勵 */ reward?: ReactNode; onLeave: () => void; onDone: (grade: number, used: number) => void }) {
   const { j, halt, acts, refs } = useJoint(e, onDone), main = useRef<HTMLElement>(null), [size, setSize] = useState({ width: 1200, tall: 400 }), playing = usePlaying();
-  const plan = j?.phase === 'plan', desk = !!j?.desk, view = useMemo(() => j && viewOf(j, j.at), [j]);
+  const { theme } = systemFor(e.lines[0]), plan = j?.phase === 'plan', desk = !!j?.desk, view = useMemo(() => j && viewOf(j, j.at), [j]);
   useEffect(() => {
     const el = main.current!, fit = () => setSize({ width: el.clientWidth, tall: el.clientHeight }), ro = new ResizeObserver(fit);
     ro.observe(el); fit();
@@ -44,7 +45,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     return () => removeEventListener('keydown', key);
   }, [j, acts, playing]);
   const sum = j && jointOutcome(e, j.parts), used = j ? allOf(j.parts) : 0, grade = j?.phase === 'done' && sum ? (j.helped ? Math.min(1, sum.grade) : sum.grade) : 0;
-  return <div className="app joint" data-ink={j && !desk && LINES[j.sides[j.at].id]!.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
+  return <div className="app joint" data-sign={theme.sign} data-ink={j && !desk && LINES[j.sides[j.at].id]!.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
     <header>
       <span className="logos" aria-hidden="true">{e.lines.map((id) => <Code key={id} id={id} />)}</span>
       <span className="names"><h1>{e.name}</h1><small>城市事件</small></span>

@@ -3,6 +3,7 @@ import { HOUR, type Params } from './params.ts';
 import { dirIndex, evenGap } from './timetable.ts';
 import { backAt, blocks, enters, flexible, leaves, overlap, turnAt, ways, usesOf, type Use } from './hardware.ts';
 import { rotate, unfed } from './rotation.ts';
+import { carsOf, joinedOf } from './cars.ts';
 import { hops, isFork, kidsOf, kmAt, meetOf, parentOf, pathOf, sectionOf, sidesOf, stopsAt, within, type Tree } from './route.ts';
 
 export { stopsAt };
@@ -50,15 +51,15 @@ function expand(line: Line, plan: Plan, /** 不借用袋狀軌待避 */ spare = 
   const sidings = real.flatMap((v, k) => (Number.isInteger(v) ? [] : [k]));
   return {
     line: grown, real, sidings: new Set(sidings),
-    services: plan.services.map((s) => ({ ...s, from: x(s.from), to: x(s.to), skip: [...s.skip.map(x), ...sidings], dwell: Object.fromEntries(Object.entries(s.dwell ?? {}).map(([i, v]) => [x(Number(i)), v])) })),
-    tracks: tracksOf(line, plan, real, spare ? new Set(real.filter((v) => !Number.isInteger(v))) : turning),
+    services: plan.services.map((s) => ({ ...s, from: x(s.from), to: x(s.to), skip: [...s.skip.map(x), ...sidings], ...(s.yields && { yields: s.yields.map(x) }), dwell: Object.fromEntries(Object.entries(s.dwell ?? {}).map(([i, v]) => [x(Number(i)), v])) })),
+    tracks: byDir(line, (dir) => tracksOf(line, plan, real, spare ? new Set(real.filter((v) => !Number.isInteger(v))) : turning, dir)),
   };
 }
 
 /** 哪裡能超車。i、j 是點的編號，real 換成實際位置 */
 export interface Tracks { has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; quad: (i: number, j: number) => boolean; /** 由 i 開到 j 之後，增建的軌道是不是還繼續；分岔後每條支線都有才算 */ on: (i: number, j: number) => boolean; /** 是不是分岔站 */ fork: (i: number) => boolean }
-export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning: Set<number>): Tracks {
-  const { passing, platform, quad, points } = plan.hardware, at = (i: number) => (real ? real[i] : i);
+export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning: Set<number>, /** 有些待避線只有一個方向能用 */ dir?: Dir): Tracks {
+  const { platform, quad, points } = plan.hardware, at = (i: number) => (real ? real[i] : i), passing = line.oneway && dir ? plan.hardware.passing.filter((i) => (line.oneway![i] ?? dir) === dir) : plan.hardware.passing;
   const loop = new Set([...passing, ...Object.entries(points).flatMap(([k, v]) => (v === 'siding' && !turning.has(+k + 0.5) ? [+k + 0.5] : []))]), wide = new Set(platform), four = new Set(quad);
   const has = (i: number) => loop.has(at(i));
   // 待避線只有一座月台：通過的車可以超車，兩班都要停就得有多月台
@@ -66,6 +67,8 @@ export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning:
     on: !four.size ? () => false : (i, j) => { const v = at(j); if (!Number.isInteger(v)) return four.has(Math.floor(v)); if (j < i) return four.has(v - 1); const next = kidsOf(line, v); return next.length > 0 && next.every((c) => four.has(c - 1)); },
     fork: (i) => isFork(line, at(i)) };
 }
+/** 兩個方向各一份；沒有單方向的待避線時共用同一份 */
+const byDir = <T,>(line: Line, make: (dir: Dir) => T) => { const up = make(1), down = line.oneway ? make(-1) : up; return (dir: Dir) => (dir > 0 ? up : down); };
 /** 停站較少的車走增建的軌道 */
 export const isFast = (line: Tree, s: Service, sidings?: Set<number>) => s.skip.some((i) => i > s.from && i < s.to && within(s, i, line) && !sidings?.has(i));
 
@@ -112,7 +115,8 @@ function place(line: Line, s: Service, idx: number, dir: Dir, start: number, oth
   let bad = 0, back = 0;
   const run: Stop[] = [], was = [{ t: start, bad: 0 }]; // was：到各站時的時刻與撞線數。多等之後只重算那一站以後
   const given = new Set<string>();
-  simulate: for (let guard = 0; guard < 80; guard++) {
+  // 【最多重試 80 次】最後一次不再多等，撞線照實記下，每一班都開完全程
+  simulate: for (let guard = 1; guard <= 80; guard++) {
     run.length = back;
     let { t } = was[back];
     bad = was[back].bad;
@@ -127,7 +131,7 @@ function place(line: Line, s: Service, idx: number, dir: Dir, start: number, oth
         const c = clash(me, b, i, j, tracks, p);
         if (!c) continue;
         const key = `${others.indexOf(b)}:${i}`;
-        if (!given.has(key)) {
+        if (guard < 80 && !given.has(key)) {
           if (c.ahead) {
             // 前車在前：在本站多等一下即可
             // 空車經過袋狀軌時不能停在那裡，匯入分岔站前是袋狀軌時也一樣，退到前一站等
@@ -140,7 +144,7 @@ function place(line: Line, s: Service, idx: number, dir: Dir, start: number, oth
             for (let z = r; z > 0; z--) {
               const k = path[z], mine = run[z], theirs = b.at[k];
               if (!theirs) break;
-              if (tracks.lets(k, theirs.stops) && canWait(k, mine.stops)) {
+              if (tracks.lets(k, theirs.stops) && canWait(k, mine.stops) && (!s.yields || s.yields.includes(k))) {
                 const need = wrap(theirs.dep - mine.dep) + p.headway;
                 if (need > 0 && hold[k] + need <= p.maxHold) {
                   hold[k] += need;
@@ -249,7 +253,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
         for (const t0 of times) {
           let pick: { r: Placed; t: Train; u: Use[]; cost: number } | null = null;
           for (const v of shifts) {
-            const r = place(x.line, x.services[k], k, dir, t0 + o + v, [...placed, ...group], x.tracks, x.sidings, p, !s.auto || (!!pinned && dir > 0));
+            const r = place(x.line, x.services[k], k, dir, t0 + o + v, [...placed, ...group], x.tracks(dir), x.sidings, p, !s.auto || (!!pinned && dir > 0));
             let t = back(r.train), u: Use[] = [], more = Infinity;
             for (const w of ways(line, plan.hardware, t)) {
               const v = usesOf(line, plan, w, 0, p);
@@ -294,7 +298,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
           for (const v of [...moves, ...exact].sort((a, b) => Math.abs(a) - Math.abs(b))) {
             const a = slotA(want + v);
             if (come.length && (a < 0 || used.has(a))) continue;
-            const g = place(x.line, x.services[k], k, dir, want + v, [...placed, ...group], x.tracks, x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
+            const g = place(x.line, x.services[k], k, dir, want + v, [...placed, ...group], x.tracks(dir), x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
             const u = usesOf(line, plan, t, 0, p), fail = g.bad + (leave.length && (b < 0 || taken.has(b)) ? 1 : 0) + [...uses, ...mine].filter((c) => u.some((q) => overlap(q, c)) || blocks(c, t, p)).length + [...all, ...real].filter((c) => u.some((q) => blocks(q, c, p))).length;
             const cost = fail * 100000 + g.hold + Math.abs(v);
             if (!pick || cost < pick.cost) pick = { r: g.train, t, u, cost, a, b };
@@ -356,7 +360,7 @@ export function insertTrain(line: Line, plan: Plan, s: Service, idx: number, dir
     for (const c of run) at[c.i] = c;
     return { ...o, run, at, fast: !!o.fast };
   });
-  const r = place(x.line, x.services[0], idx, dir, t, placed, x.tracks, x.sidings, p, true, true);
+  const r = place(x.line, x.services[0], idx, dir, t, placed, x.tracks(dir), x.sidings, p, true, true);
   if (r.bad) return null;
   const train: Train = { service: idx, dir, fast: r.train.fast, run: r.train.run.map((c) => ({ ...c, i: x.real[c.i] })) };
   return checkTrains(line, plan, [...others, train], p, others.length).length ? null : train;
@@ -364,12 +368,13 @@ export function insertTrain(line: Line, plan: Plan, s: Service, idx: number, dir
 
 /** 檢查整份班表；同一對列車只回報第一個問題。focus：只檢查這一班和其他車的前後關係 */
 export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, focus?: number): Conflict[] {
-  const tracks = tracksOf(line, plan, null, new Set());
+  const tracksBy = byDir(line, (dir) => tracksOf(line, plan, null, new Set(), dir));
   const placed: Placed[] = trains.map((t) => { const at: (Stop | undefined)[] = []; t.run.forEach((r) => (at[r.i] = r)); return { ...t, at, fast: !!t.fast }; });
   const out: Conflict[] = [];
   for (let x = 0; x < placed.length; x++) for (let y = x + 1; y < placed.length; y++) {
     const a = placed[x], b = placed[y];
     if (a.dir !== b.dir || (focus !== undefined && x !== focus && y !== focus)) continue;
+    const tracks = tracksBy(a.dir);
     for (let k = 0; k < a.run.length - 1; k++) {
       const { i, arr, dep } = a.run[k], j = a.run[k + 1].i, next = a.run[k + 1].arr;
       let c = clash({ arr, dep, next, stops: a.run[k + 1].stops, fast: a.fast }, b, i, j, tracks, p);
@@ -430,7 +435,7 @@ export function meetings(trains: Train[], i: number, p: Params): Meeting[] {
  * 直通車在跨線的站不掉頭，只算停車的時間；兩條線各算自己這一半。
  */
 export const fleetSize = (line: Line, plan: Plan, trains: Train[], p: Params) => fleetBy(line, plan, trains, p).reduce((a, b) => a + b, 0);
-/** 各車種需要的車輛數 */
+/** 各車種需要的車輛數；列車長度可以不同的路線，算的是幾節 */
 export function fleetBy(line: Line, plan: Plan, trains: Train[], p: Params): number[] {
   return plan.services.map((s, k) => {
     const runs = ([1, -1] as Dir[]).map((dir) => trains.filter((t) => t.service === k && t.dir === dir).map((t) => (t.link ? t.run.at(-1)!.dep : t.run.at(-1)!.arr) - t.run[0].dep));
@@ -438,6 +443,10 @@ export function fleetBy(line: Line, plan: Plan, trains: Train[], p: Params): num
     const [a, b] = runs, n = Math.max(a.length, b.length);
     if (!n) return 0;
     const ta = mean(a.length ? a : b), tb = mean(b.length ? b : a);
-    return Math.ceil((n * (ta + tb + backAt(line, plan.hardware, s.to, 1, p, s.from) + (s.link ? 0 : backAt(line, plan.hardware, s.from, -1, p, s.to)))) / HOUR - 1e-9);
+    const count = Math.ceil((n * (ta + tb + backAt(line, plan.hardware, s.to, 1, p, s.from) + (s.link ? 0 : backAt(line, plan.hardware, s.from, -1, p, s.to)))) / HOUR - 1e-9);
+    if (!line.cars) return count;
+    // 加掛的那幾節只在一段路上來回，在加掛的站等下一班車
+    const j = joinedOf(s), part = (dir: Dir) => { const l = trains.filter((t) => t.service === k && t.dir === dir).map((t) => { const [a, b] = j!.map((i) => t.run.find((r) => r.i === i)!); return Math.abs(b.arr - a.arr); }); return l.length ? mean(l) : 0; };
+    return count * carsOf(line, s) + (j && s.couple ? Math.ceil((n * (part(1) + part(-1) + 2 * p.quickTurn)) / HOUR - 1e-9) * s.couple.cars : 0);
   });
 }

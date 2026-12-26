@@ -3,7 +3,7 @@ import { parentOf } from '../core/route.ts';
 import { sectionFlow } from '../core/demand.ts';
 import { DWELL_RANGE, stopsOf } from '../core/edit.ts';
 import type { Site } from '../core/evaluate.ts';
-import { CROWD, type Car } from '../core/live.ts';
+import { CROWD, type Car, crammed } from '../core/live.ts';
 import { paramsOf } from '../core/params.ts';
 import { meetings } from '../core/schedule.ts';
 import type { Dir, Plan, Result, Service } from '../core/types.ts';
@@ -63,9 +63,9 @@ export function Effect({ from, to, period }: { from: Result; to: Result | null; 
 export function TrainInfo({ car }: { car: Car }) {
   useTime();
   const { line } = useLine(), name = (v: number) => line.stations[v].name;
-  const { ride, next, load, flow } = car, end = ride.run.at(-1)!.i, stop = ride.run.slice(next).find((x) => x.stops), on = live.cars.includes(car);
+  const { ride, next, load } = car, end = ride.run.at(-1)!.i, stop = ride.run.slice(next).find((x) => x.stops), on = live.cars.includes(car);
   return <><h2>{ride.service.name}</h2><div className="mute">往{name(end)}</div>
-    {on && stop ? <><div className="row"><span>下一站</span><b>{name(stop.i)}</b></div><div className="row"><span>車上</span><b>約 {fmt(Math.round(load / 10) * 10)} 人</b></div><div className="row"><span>擁擠程度</span><b>{Math.round((load / flow.full) * CROWD.limit * 100)}%</b></div></> : <div className="row"><span>已到達終點</span></div>}</>;
+    {on && stop ? <><div className="row"><span>下一站</span><b>{name(stop.i)}</b></div><div className="row"><span>車上</span><b>約 {fmt(Math.round(load / 10) * 10)} 人</b></div><div className="row"><span>擁擠程度</span><b>{Math.round(crammed(car) * CROWD.limit * 100)}%</b></div></> : <div className="row"><span>已到達終點</span></div>}</>;
 }
 
 /** 擠在這個區間的人，從哪裡來、到哪裡去 */

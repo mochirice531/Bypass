@@ -68,7 +68,7 @@ export function eventPlan(p: Plan, e: SurgeEvent): Plan {
   if (e.cut) return { hardware: p.hardware, services: e.cut.services };
   const own = planAt(p, eventPeriod(e));
   if (e.shut?.own) { const { i } = e.shut.own; return { ...own, services: own.services.map((s) => ({ ...s, skip: s.from < i && i < s.to ? [i] : [] })) }; }
-  return e.block || !own.services.some((s) => s.skip.length) ? own : { ...own, services: own.services.map((s) => (s.skip.length ? { ...s, skip: [] } : s)) };
+  return e.block || e.keep || !own.services.some((s) => s.skip.length) ? own : { ...own, services: own.services.map((s) => (s.skip.length ? { ...s, skip: [] } : s)) };
 }
 
 /** 事件當時的路線：沒有車的那一段，起點和終點在那裡的旅客都不來搭；關閉的車站，旅客改用鄰站 */

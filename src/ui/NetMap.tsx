@@ -17,6 +17,10 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   KB: { code: 'HK', name: '神戸線', color: '#0068B7', ink: '#FFFFFF', ring: '神戸' },
   TZ: { code: 'HK', name: '宝塚線', color: '#C74A10', ink: '#FFFFFF', ring: '宝塚' },
   KT: { code: 'HK', name: '京都線', color: '#00794F', ink: '#FFFFFF', ring: '京都' },
+  // 識別色是紫色，沒有找到官方數值，是近似值
+  A: { code: 'A', name: '機場捷運', color: '#7B3F98', ink: '#FFFFFF' },
+  // 京急的站號不分路線都是淺藍圈，圈的顏色是近似值，為了看得清楚調深一點
+  KK: { code: 'KK', name: '京急本線', color: '#1C7FB6', ink: '#FFFFFF', ring: '本線' },
 };
 
 const GREY = '#C2BEB7';

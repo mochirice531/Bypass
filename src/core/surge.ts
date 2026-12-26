@@ -7,6 +7,8 @@ import { backAt, blocks, overlap, turnAt, usesOf, ways, type Use } from './hardw
 import { delayed } from './delay.ts';
 import { buildTrains, checkTrains, fleetBy, insertTrain } from './schedule.ts';
 import { above, ahead, farEnd, heading, hops, isFork, isLeaf, kidsOf, leavesOf, linked, meetOf, pathOf, stopsAt } from './route.ts';
+import { poolUse } from './pools.ts';
+import { ratioAt } from './cars.ts';
 import { rotate, type Link } from './rotation.ts';
 import { norm } from './timetable.ts';
 
@@ -29,8 +31,8 @@ export const TAIL = 3; // 【尾軌容量】端點站後方可停幾列
 export const EXTRA_COLOR = '#0070BD';
 /** 【疏運的行車間隔】預備車可以跟得比平常近，否則按下後要等很久才有空檔 */
 export const tight = (line: Line): Params => { const p = paramsOf(line); return { ...p, headway: p.headway / 2, platformClear: 10 }; };
-/** 每班車最多載幾人 */
-export const fullOf = (b: { line: Line; plan: Plan }) => CROWD.limit * seats(b.plan.hardware, paramsOf(b.line));
+/** 每組預備車最多載幾人 */
+export const fullOf = (b: { line: Line; plan: Plan }) => CROWD.limit * seats(b.plan.hardware, paramsOf(b.line)) * (b.line.cars ? b.line.cars.spare / b.line.cars.base : 1);
 const START = -HOUR; // 提前一小時開始算，讓車上先有平常的旅客
 const DIRS: Dir[] = [1, -1];
 const di = (dir: Dir) => (dir > 0 ? 0 : 1);
@@ -72,9 +74,11 @@ const longer = (e: SurgeEvent, daily: Record<number, number>, sec: number) => Ob
  */
 export function addedBy(line: Line, plan: Plan, r: Result, daily: { plan: Plan }) {
   const fleet = fleetBy(line, plan, r.trains, paramsOf(line)), count = (s?: Service) => (s ? Math.max(s.departs[0].length, s.departs[1].length) : 0);
-  return plan.services.reduce((a, s, k) => { const n = count(s), more = n - count(daily.plan.services.find((x) => x.id === s.id)); return a + (more > 0 ? Math.ceil((fleet[k] * more) / n - 1e-9) : 0); }, 0);
+  return plan.services.reduce((a, s, k) => { const n = count(s), unit = line.cars?.spare ?? 1, more = n - count(daily.plan.services.find((x) => x.id === s.id)); return a + (more > 0 ? Math.ceil((fleet[k] * more) / n / unit - 1e-9) : 0); }, 0);
 }
 
+/** 車分成幾批時，只有最後一批（普通車）能當預備車 */
+const spareOf = (line: Line, plan: Plan, r: Result) => { const p = poolUse(line, plan, r).at(-1)!; return p.all - p.used; };
 /** 班表原封不動；散場的方向在散場站停久一點，由系統重新錯開。plan 是臨時班表時，daily 是平常班表 */
 export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fleet: number, daily?: { plan: Plan }): SurgeBase {
   const p = paramsOf(line), dirs = event.dirs;
@@ -104,7 +108,7 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
     ...leavesOf(line).map((i): Yard => ({ id: `t${i}`, kind: 'tail', at: i, cap: TAIL, busy: false })),
     ...Object.entries(plan.hardware.points).filter(([, v]) => v === 'siding').map(([k]): Yard => ({ id: `s${k}`, kind: 'siding', at: Number(k) + 0.5, cap: 1, busy: uses.some((u) => u.at === Number(k) + 0.5) })),
   ] as Yard[]).filter((y) => y.at >= (event.cut?.i ?? 0));
-  return { event, line, plan, reserve: Math.max(0, fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses };
+  return { event, line, plan, reserve: Math.max(0, line.pools ? spareOf(line, plan, r) : line.cars ? Math.floor((fleet - r.fleet) / line.cars.spare) : fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses };
 }
 
 /** 整場人潮提早或延後幾秒 */
@@ -168,7 +172,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
   // 自己還停在袋狀軌裡時，別的車不能先進去掉頭
   if (y.kind === 'siding' && others.some((x) => turnsOf(x).some((u) => u.at === y.at && u.start < t))) return null;
   const every = line.stations.map((_, i) => i), dwell = Object.fromEntries(places(b.event).map((i) => [i, b.event.dwell])), id = b.services.length;
-  const service = (a: number, z: number, skip: number[], name: string): Service => ({ id: name, name: '預備車', color: EXTRA_COLOR, from: Math.min(a, z), to: Math.max(a, z), skip, departs: [[], []], auto: false, dwell });
+  const service = (a: number, z: number, skip: number[], name: string): Service => ({ id: name, name: '預備車', color: EXTRA_COLOR, from: Math.min(a, z), to: Math.max(a, z), skip, departs: [[], []], auto: false, dwell, ...(line.cars && { cars: line.cars.spare }) });
   const sys = b.services.find((s) => s.id === o.as), end = sys ? (o.dir > 0 ? sys.to : sys.from) : farEnd(line, o.from, o.dir);
   /** 往 o.dir 開，在 a 時還沒過 z */
   const before = (a: number, z: number) => a === z || ahead(line, a, z, o.dir);
@@ -326,7 +330,7 @@ export function crowdest(b: SurgeBase, o: Pick<Outcome, 'platform'>, t: number) 
 }
 
 export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
-  const { event: e, line } = b, n = line.stations.length, od = getOD(line, paramsOf(line)), home = homes(line, e), from = places(e), FULL = fullOf(b), SEATS = seats(b.plan.hardware, paramsOf(line));
+  const { event: e, line } = b, n = line.stations.length, od = getOD(line, paramsOf(line)), home = homes(line, e), from = places(e), SEATS = seats(b.plan.hardware, paramsOf(line));
   const stop = e.end + 20 * 60, first = Math.min(...e.waves.map((w) => w.from));
   const trips: Trip[] = [], onboard: Float64Array[] = [], events: { t: number; k: number; r: number }[] = [];
   const put = (service: Service, train: Train, offset: number, of?: Trip['of']) => {
@@ -355,6 +359,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
   const queue = (o: number, q: number, t: number) => Math.max(0, come(o, q, t) + joined[o * n + q] - taken[o * n + q]);
   for (const { t, k, r } of events) {
     const trip = trips[k], { i, arr, stops } = trip.train.run[r], on = onboard[k], dir = trip.dir;
+    const seat = SEATS * ratioAt(line, trip.service, i, dir), full = CROWD.limit * seat;
     let load = 0;
     if (stops) for (let q = 0; q < n; q++) { const v = on[i * n + q]; if (v) { on[i * n + q] = 0; if (q !== i) joined[i * n + q] += v; } }
     for (let z = 0; z < n * n; z++) load += on[z];
@@ -367,7 +372,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
         all += v;
         if (v > 0 && at[via[i][q]] && ahead(line, i, via[i][q], dir)) { go.push([q, v]); want += v; }
       }
-      const f = want > 0 ? Math.min(1, (FULL - load) / want) : 0;
+      const f = want > 0 ? Math.min(1, Math.max(0, full - load) / want) : 0;
       for (const [q, v] of go) { taken[i * n + q] += v * f; on[via[i][q] * n + q] += v * f; }
       load += want * f;
       const fork = dir > 0 ? forks.find((x) => x.i === i) : undefined;
@@ -382,7 +387,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
       row.push({ arr: Math.min(t, Math.max((r ? arr : arr - BOARD) + trip.offset, row.at(-1)?.dep ?? -Infinity)), dep: t, took: want * f, left: all - want * f });
     }
     trip.loads[i] = load;
-    const pct = (load / SEATS) * 100;
+    const pct = (load / seat) * 100;
     if (t >= first && pct > trip.peak) { trip.peak = pct; trip.at = i; }
   }
   // 月台人數：車停著的時候逐漸上車。先把沿途各站的比例加總，才不用每次重算
@@ -417,7 +422,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
     if (v <= e.limit) delete since[i];
     else { since[i] ??= t; if (t - since[i] >= e.grace) over = { i, t, people: v }; }
   }
-  const emptied = from.flatMap((i) => DIRS.filter((d) => go[di(d)][i] > 0.02).map((d) => ({ i, t: calls[di(d)][i].find((c) => c.dep >= Math.max(...e.waves.filter((w) => w.i === i).map((w) => w.to)) && c.left < 30)?.dep ?? Infinity }))), done = emptied.reduce((p, q) => (q.t > p.t ? q : p));
+  const emptied = from.flatMap((i) => DIRS.filter((d) => go[di(d)][i] > 0.02).map((d) => ({ i, t: calls[di(d)][i].find((c) => c.dep >= Math.max(...e.waves.filter((w) => w.i === i).map((w) => w.to)) && c.left < (e.rest ?? 30))?.dep ?? Infinity }))), done = emptied.reduce((p, q) => (q.t > p.t ? q : p));
   const clears = from.map((i) => ({ i, t: Math.max(...emptied.filter((q) => q.i === i).map((q) => q.t)) })).filter((q) => Number.isFinite(q.t));
   const fail: Outcome['fail'] = over ? { kind: 'platform', ...over } : done.t > e.end ? { kind: 'late', i: done.i, t: e.end, people: platform(done.i, e.end) } : null;
   const used = b.added + xs.filter((x) => gone(x, Number.isFinite(done.t) ? done.t : e.end)).length;

@@ -18,6 +18,8 @@ export const MenuIcon = () => <I><path d="M5 8h24M5 17h24M5 26h24" /></I>;
 export const STAR = 'M8 1.3l2 4.3 4.7.6-3.4 3.2.9 4.7L8 11.8l-4.2 2.3.9-4.7L1.3 6.2 6 5.6z';
 /** 疏運成績：1 到 3 顆星 */
 export const Stars = ({ n }: { n: number }) => <span className="stars" role="img" aria-label={`${n} 顆星`}>{[1, 2, 3].map((k) => <svg key={k} viewBox="0 0 16 16" className={k <= n ? 'on' : ''}><path d={STAR} /></svg>)}</span>;
+/** 難度：5 格長條，和成績的星星分開。只提示，不會鎖住 */
+export const Hard = ({ n }: { n: number }) => <span className="hard-bars" role="img" aria-label={`難度 ${n}，最高 5`}>{[1, 2, 3, 4, 5].map((k) => <i key={k} className={k <= n ? 'on' : ''} style={{ height: 5 + k * 2.5 }} />)}</span>;
 /** 任務圖示，中心在原點，畫在圓形或膠囊形的底上：煙火、高塔、音符、故障 */
 const EVENT: Record<string, ReactNode> = {
   fireworks: <path d="M0 -3.500V-9.500M0 3.500V9.500M-3.500 0H-9.500M3.500 0H9.500M-2.500 -2.500L-6.700 -6.700M2.500 2.500L6.700 6.700M2.500 -2.500L6.700 -6.700M-2.500 2.500L-6.700 6.700" />,
@@ -27,11 +29,13 @@ const EVENT: Record<string, ReactNode> = {
   arena: <><path className="solid" d="M-10.500 -2.500L0 -8.500L10.500 -2.500z" /><path d="M-8.500 .5C-8.500 9.500 8.500 9.500 8.500 .5M-3 1V6.500M3 1V6.500" /></>,
   typhoon: <><circle className="solid" r="4" /><path d="M-6 1C-6.500 -5 -2 -9.500 7 -9M6 -1C6.500 5 2 9.500 -7 9" /></>,
   riverside: <><path d="M0 -6.500V-10.500M-3 -4L-6.500 -7.500M3 -4L6.500 -7.500M-4 0H-9M4 0H9" /><path d="M-10 5Q-7.500 2.500 -5 5T0 5T5 5T10 5M-7.500 9.500Q-5 7 -2.500 9.500T2.500 9.500T7.500 9.500" /></>,
+  yodogawa: <><path d="M0 -6.500V-10.500M-3 -4L-6.500 -7.500M3 -4L6.500 -7.500M-4 0H-9M4 0H9" /><path d="M-10 5Q-7.500 2.500 -5 5T0 5T5 5T10 5M-7.500 9.500Q-5 7 -2.500 9.500T2.500 9.500T7.500 9.500" /></>,
   opening: <><path d="M-6 10V-9.500" /><path className="solid" d="M-6 -9.500H8L4.500 -5L8 -.5H-6z" /></>,
   xmas: <><path className="solid" d="M0 -10.500L5 -4H2.800L7 2H3.800L8.500 7.500H-8.500L-3.800 2H-7L-2.800 -4H-5z" /><path d="M0 7.500V10.500" /></>,
+  sync: <><circle r="8.5" /><path d="M0 -5V0L3.5 3" /></>,
   breakdown: <><path d="M0 -9L10 8H-10z" /><path d="M0 -3V2.500M0 5.300V5.400" /></>,
 };
-export const EventIcon = ({ id }: { id: string }) => <g className="event-icon">{EVENT[id]}</g>;
+export const EventIcon = ({ id }: { id: string }) => <g className="event-icon">{EVENT[id] ?? EVENT.fireworks}</g>;
 /** 第一句是重點，其餘是說明 */
 export const Say = ({ text }: { text: string }) => { const [, a, b] = /^(.+?[。！？])(.*)$/s.exec(text) ?? ['', text, '']; return <><b>{a}</b>{b}</>; };
 /** 用在只能放文字的地方 */

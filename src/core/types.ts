@@ -37,6 +37,13 @@ export interface Line {
   meets?: Meet[];
   /** 車型與行車間隔。沒有寫就用共用的參數 */
   params?: Params;
+  /** 車分成幾批，不能互相代替。of 是車種代號的開頭；沒有寫的那一批排最後，收其他全部。加起來等於車輛上限 */
+  pools?: { name: string; of?: string; fleet: number }[];
+  /** 列車長度可以不同的路線，車輛以「節」計算。base 是 params.capacity 對應的節數，也是沒有指定時的長度；sizes 是能選的長度；spare 是一組預備車幾節；
+   * couple 是能加掛與切離的站，每次 add 節，多停 time 秒；platforms 是各站月台停得下幾節 */
+  cars?: { base: number; sizes: number[]; spare: number; couple: number[]; add: number; time: number; platforms: number[] };
+  /** 待避線只有一個方向能用的站：站 → 方向 */
+  oneway?: Record<number, Dir>;
   /** 在地下的車站，施工較貴 */
   under?: number[];
 }
@@ -62,6 +69,12 @@ export interface Service {
   auto: boolean;
   /** 玩家手動指定的停車秒數；沒有列出的站由系統設為足夠上下車的秒數 */
   dwell?: Record<number, number>;
+  /** 幾節車廂；沒有寫就是 line.cars.base。只有 line.cars 的路線才有 */
+  cars?: number;
+  /** 在 at 站加掛或切離 cars 節：side 那一側（往起站或往訖站）比較長 */
+  couple?: { at: number; cars: number; side: 'from' | 'to' };
+  /** 只在這些站停下來讓快車先過；沒有寫就由系統挑 */
+  yields?: number[];
   /** 直通車在這條線上的一半：from 是跨線的站，在那裡不掉頭，直接開進另一條線。只由 through.ts 產生，不存檔 */
   link?: true;
 }

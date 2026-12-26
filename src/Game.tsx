@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dir, Hardware, Plan, Points, Result, Service } from './core/types.ts';
 import { crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
+import { unitOf } from './core/cars.ts';
 import { MAX_SERVICES, toggleStop } from './core/edit.ts';
 import { turnSpots } from './core/hardware.ts';
+import { poolUse } from './core/pools.ts';
 import { extrasMet, gapText, judge, judgeDay, meetWaits, packed, shortDwells, waitOf, type DayVerdict, type MeetWait, type Verdict } from './core/goals.ts';
 import { leftBehind, makeFlow, type Flow } from './core/live.ts';
 import { newTools, toolsAt, UNLOCKS, type Tool } from './core/unlock.ts';
@@ -92,14 +94,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   /** 車種的說法：臺北各線共用，其他系統用自己的名稱 */ const term = (t: 'full' | 'short' | 'express') => (sys.id === 'taipei' ? { full: '全程車', short: '區間車', express: '快車' }[t] : def.templates[t].name);
   const name = (i: number) => line.stations[i].name, verdictOf = (id: PeriodId, e: Evaluated | null) => verdictIn(def, id, e), points = (best: number, records: Record<string, Record1>, extra: string[]) => earned(course, best, Object.values(records).map((r) => r.grade), extra.length);
   const MORNING = level.goals.length, ALL = course.goals.length;
-  const goalName = (k: number) => {
+  const unit = unitOf(line), goalName = (k: number) => {
     const g = course.goals[k], old = k && k !== MORNING ? course.goals[k - 1] : undefined, lead = g.wait ? `${g.wait} 分` : `${g.peak}%`, spare = g.reserve ? `・留 ${g.reserve}` : '';
     if (k >= MORNING) return `傍晚 ${lead}${MORNING + 1 === ALL ? spare : ''}`;
     // 混雜率（或等車）和預備車同時變嚴時，兩個都寫出來
-    if (g.reserve) return (g.wait ? g.wait < (old?.wait ?? Infinity) : g.peak < (old?.peak ?? Infinity)) ? `${lead}${spare}` : `預備車 ${g.reserve} 組`;
+    if (g.reserve) return (g.wait ? g.wait < (old?.wait ?? Infinity) : g.peak < (old?.peak ?? Infinity)) ? `${lead}${spare}` : `預備車 ${g.reserve} ${unit}`;
     return g.wait ? `轉乘 ${lead}` : g.far ? `${g.far} 分` : lead;
   };
-  const goalText = (k: number) => { const g = course.goals[k]; return `${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} 組預備車` : ''}`; };
+  const goalText = (k: number) => { const g = course.goals[k]; return `${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
   /** 第 i 站在路線圖上由左往右幾成的位置 */ const across = (i: number) => { const s = branchStarts(line); return (colOf(s, i) + 0.5) / (line.stations.length + s.length); };
   /** 尖峰方向的人在哪一站搭上第 k 個區間 */ const boards = (k: number) => (line.peakDir > 0 ? parentOf(line, k + 1) : k + 1);
   /** 人往哪裡去的說法 */ const toward = (d: Dir) => def.ways[d > 0 ? 0 : 1];
@@ -280,7 +282,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
     if (!amNew || !v || v.blocked || (v.achieved >= MORNING && !pmNew)) return; // 早尖峰還不能開時，整天都照上一版
     const now = judgeDay(v, verdictOf('pm', pmNew), level), r = amNew.result, fleet = r.fleet, cost = spentOn(line, level.start.hardware, plan.hardware), old = flowOf(PERIODS[0].hour), pick = (h: number) => good.current.get(h)?.e ?? null;
     const put = () => HOURS.forEach((h, k) => { const e = ready0[k], g = good.current.get(h); if (e && g?.e.result !== e.result && (!g || !verdictOf(periodAt(h).id, day.fresh(periodAt(h).id))?.blocked)) good.current.set(h, { e, flow: null }); });
-    const shot = () => snapshot(def, r, makeFlow(line, amNew.plan, r));
+    const shot = () => snapshot(def, r, makeFlow(line, amNew.plan, r), amNew.plan);
     if (!running.current) {
       put();
       const flow = flowOf(hour), el = main.current!;
@@ -380,7 +382,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   const usual0 = kept0 ?? normal.current, waiting0 = !kept0 && normal.pending, used0 = temp ? trial.current : usual0, busy = job?.cut ? !cutNow : waiting0 || (!!temp && trial.pending);
   const check = useMemo(() => (used0 && !busy ? judge(lineOf(jobAt), levelOf(jobAt), used0.plan, used0.result) : null), [used0, busy, jobAt]);
   /** 臨時班表不要求小站的旅行時間，其他規則和平常相同 */
-  const halt = job?.cut ? cutNow?.halt ?? null : check?.blocked && check.blocked !== 'local' ? (check.blocked === 'fleet' ? `車輛超過上限 ${used0!.result.fleet - levelOf(jobAt).fleet} 組，先少開幾班，或停開一種車。` : check.message) : null;
+  const halt = job?.cut ? cutNow?.halt ?? null : check?.blocked && check.blocked !== 'local' ? (check.blocked === 'fleet' ? `車輛超過上限 ${used0!.result.fleet - levelOf(jobAt).fleet} ${unit}，先少開幾班，或停開一種車。` : check.message) : null;
   const clash = useMemo(() => { const v = usual0 && !waiting0 ? judge(lineOf(jobAt), levelOf(jobAt), usual0.plan, usual0.result).blocked : null; return !!v && v !== 'local'; }, [usual0, waiting0, jobAt]);
   useEffect(() => { if (job && !sudden(job) && !waiting0 && clash && !asIs) setStrict(plan); }, [job, waiting0, clash, asIs, plan]);
   const first0 = useMemo(() => { if (!job || !usual0 || waiting0 || clash) return null; const b = prepare(eventLine(lineAt(job.hour), job), job, usual0.plan, usual0.result, level.fleet); return { ...b, event: timed(b) }; }, [job, usual0, waiting0, clash]);
@@ -446,7 +448,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
     best, mode: diagram ? 'system' : mode, full: rate('full'), short: rate('short'), express: rate('express'), blocked: (stuck ?? null) as 'conflict' | 'fleet' | null, astray, loops: plan.hardware.passing.length, open: at, built: at !== null && plan.hardware.passing.includes(at),
     // 只加一處不夠、額度又蓋不完時，改調班距
     site: stuck !== 'conflict' ? null : period.id !== 'am' || advice === undefined ? undefined : advice && !advice.left && lit ? lit.i : null,
-    names: { busy: busy1 === null ? '' : `${name(busy1)}到${name(busy1 + 1)}`, site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} 組車，這份班表要 ${am.result.fleet} 組` },
+    names: { busy: busy1 === null ? '' : `${name(busy1)}到${name(busy1 + 1)}`, site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} ${unit}車，這份班表要 ${am.result.fleet} ${unit}` },
   });
   const quietly = tutorial && guided && !all && !hint && !win && !wave && (!pop || todo?.target === 'build-passing') && !note && !pending && ev?.phase !== 'done';
   const repeat = !!todo && seen.current.has(todo.target + todo.title), other = stuck && lesson && !ev ? undefined : HINTS.find((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now)), next = repeat ? other ?? todo : todo ?? other;
@@ -494,7 +496,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   const lates = useMemo(() => (part ? part.result.conflicts.filter((c) => conflictNote(line, part.plan, part.result, c).late) : []), [part]), late = lates.filter((c) => c.dir === dir).length;
   const sent = ev ? ev.base.added + ev.xs.length : 0;
   /** 畫面上的結果：人潮散去之前，表格與頁尾先停在上一版 */
-  const view1 = held ?? shown, r = view1?.result;
+  const view1 = held ?? shown, r = view1?.result, /** 直達車與普通車分開算 */ pools = r && view1 ? poolUse(line, view1.plan, r) : [];
   const state = !cross || ev ? null : cross.link.built ? 'built' as const : cross.ready ? 'open' as const : null, twin1 = through && view1?.twin;
   const junction = useMemo((): JunctionProp | undefined => (cross && state ? { j: cross.j, side: cross.side, state, through, twin: twin1 || null, onOpen: (el) => open({ kind: 'junction' }, el) } : undefined), [cross?.j, state, through, twin1]); // eslint-disable-line react-hooks/exhaustive-deps
   const stuckText = !am || best ? '' : !jam ? verdict?.message ?? '' : `車廂擠到 ${Math.round(am.result.peak?.value ?? 0)}%，${name(jam.i)}每小時約有 ${fmt(jam.left)} 人上不了車。`;
@@ -578,7 +580,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
     })() : null;
     if (wants && editing && !tutorial) return wants; // 正在編排班表時，先說這份班表還差什麼
     const task = best >= ALL || !surged ? events.find((e) => !records[e.id]) : undefined;
-    if (task && (best < MORNING || best >= ALL)) return { text: task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的 ${Math.max(0, level.fleet - (pm?.result.fleet ?? level.fleet))} 組預備車派得上用場。` : `${task.name}需要疏運，平常省下的 ${level.fleet - am.result.fleet} 組預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true };
+    if (task && (best < MORNING || best >= ALL)) return { text: task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的 ${Math.max(0, level.fleet - (pm?.result.fleet ?? level.fleet))} ${unit}預備車派得上用場。` : `${task.name}需要疏運，平常省下的 ${level.fleet - am.result.fleet} ${unit}預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true };
     if (best >= MORNING && best < ALL) return { text: `${best === MORNING && def.dirs.am !== def.dirs.pm ? `到了傍晚，人潮反過來${toward(def.dirs.pm)}。` : ''}晚尖峰${verdict.message}`, ...(period.id !== 'pm' ? { ...turn('pm'), pulse: true } : tune) };
     if (joint) { const name2 = LINES[twin!]!.line.name; return { text: `${line.name}完成了。${name2}也達成全部目標後，就能挑戰城市事件「${joint.name}」。`, label: `換到${name2}`, go: true, act: () => switchTo(twin!) }; }
     if (state === 'open' && !cross!.link.done) return { text: `${cross!.j.name}可以蓋跨線橫渡線，讓車直接開進${farDef!.line.name}。`, label: '看怎麼蓋', act: openCross };
@@ -705,7 +707,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
         <dl>
           {def.meets ? <div className="big" data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={`big ${offGoal ? 'off' : ''}`}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
           {!still && <><div><dt>撞線</dt><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}</button> : r ? r.conflicts.length : '—'}<small> 處</small></dd></div>
-          <div><dt>車輛</dt><dd>{r ? r.fleet : '—'}<small> / {level.fleet} 組</small></dd></div>
+          <div><dt>車輛</dt>{pools.length ? <dd>{pools.map((p) => <span key={p.name} className={`pool${p.used > p.all ? ' over' : ''}`}><small>{p.name.replace('車', '')} </small>{p.used}<small>/{p.all}</small></span>)}</dd> : <dd>{r ? r.fleet : '—'}<small> / {level.fleet} {unit}</small></dd>}</div>
           {tools.has('express') && <div data-hint="trust"><dt>{FUND.name}</dt><dd><button title={`額度 ${money(trust - gain)}，已用 ${money(spent)}，可用 ${money(left)}。按一下開啟軌道檢視`} onClick={() => go('hard')}><Coin /><small>已用 </small>{spent}<small> / </small>{trust - gain}<small> {FUND.unit}</small></button></dd></div>}</>}
           <div className="riders"><dt>搭乘人次</dt><dd>{r ? fmt(r.up.riders + r.down.riders) : '—'}</dd></div>
         </dl></>}
@@ -742,12 +744,12 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
             <h3>{title}<small>{from ? `早尖峰的${num(MORNING)}級也要成立` : toward(line.peakDir)}</small></h3>
             {best >= from + l.goals.length ? <div className="row"><span>{goalText(from + l.goals.length - 1)}</span><b>全部達成</b></div> : l.goals.map((g, i) => <div key={i} className="row"><span>{goalText(from + i)}<small>{g.teach}</small></span>{from + i < best ? <b>達成</b> : <Money v={g.trust} plus />}</div>)}
           </div>)}
-          {part && best < ALL && levelOf(period.id).goals.length > 0 && <><hr /><h3>{period.name}現在</h3>{waitNow !== null && <div className="row"><span>轉乘平均等</span><b>{waitNow.toFixed(1)} 分</b></div>}<div className="row"><span>{levelOf(period.id).far.label}</span><b>{part.result.farMin.toFixed(1)} 分</b></div><div className="row"><span>{levelOf(period.id).local.label}（上限 {levelOf(period.id).local.max} 分）</span><b>{part.result.localMin.toFixed(1)} 分</b></div><div className="row"><span>預備車</span><b>{level.fleet - part.result.fleet} 組</b></div></>}
+          {part && best < ALL && levelOf(period.id).goals.length > 0 && <><hr /><h3>{period.name}現在</h3>{waitNow !== null && <div className="row"><span>轉乘平均等</span><b>{waitNow.toFixed(1)} 分</b></div>}<div className="row"><span>{levelOf(period.id).far.label}</span><b>{part.result.farMin.toFixed(1)} 分</b></div><div className="row"><span>{levelOf(period.id).local.label}（上限 {levelOf(period.id).local.max} 分）</span><b>{part.result.localMin.toFixed(1)} 分</b></div><div className="row"><span>預備車</span><b>{level.fleet - part.result.fleet} {unit}</b></div></>}
           {best >= ALL && level.extras.length > 0 && <><hr /><h3>進階要求<small>早尖峰，順序不限。都要先符合{goalText(MORNING - 1).split('，留')[0]}</small></h3>
             {level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}</small></span>{extra.includes(x.id) ? <b>達成</b> : <Money v={1} plus />}</div>)}
             {level.extras.length > 1 && <div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : '紀念章'}</b></div>}</>}
           {(lean !== null || fewest !== null) && <hr />}
-          {lean !== null && !def.meets && <div className="row"><span>{level.goals[1].peak}% 以下的最少用車</span><b>{lean} 組</b></div>}
+          {lean !== null && !def.meets && <div className="row"><span>{level.goals[1].peak}% 以下的最少用車</span><b>{lean} {unit}</b></div>}
           {fewest !== null && <div className="row"><span>{num(ALL)}級全達成的最少佔用額度</span><b>{money(fewest)}</b></div>}
           <small>時間含等車。達成過的目標會保留，之後改班表也不會消失。</small>
         </>}
@@ -774,19 +776,19 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
 }
 
 interface Shot { peak: number; stuck: number; /** 各站每小時有幾人上不了車 */ left: number[]; packed: number; far: number; reserve: number; /** 轉乘平均等幾分 */ wait: number; /** 各轉乘站每一批人等多久 */ meets: MeetWait[] }
-function snapshot({ line, level }: LineDef, r: Result, flow: Flow): Shot {
+function snapshot({ line, level }: LineDef, r: Result, flow: Flow, plan: Plan): Shot {
   const left = leftBehind(line.stations.length, flow, line.peakDir);
-  return { peak: r.peak?.value ?? 0, stuck: left.reduce((a, b) => a + b, 0), left, packed: packed(line, r, 180), far: r.farMin, reserve: level.fleet - r.fleet, wait: line.meets ? waitOf(line, r) : 0, meets: meetWaits(line, r) };
+  return { peak: r.peak?.value ?? 0, stuck: left.reduce((a, b) => a + b, 0), left, packed: packed(line, r, 180, plan), far: r.farMin, reserve: level.fleet - r.fleet, wait: line.meets ? waitOf(line, r) : 0, meets: meetWaits(line, r) };
 }
 /** 兩個方向各自最擠的混雜率：主要方向、反方向 */
 const crowdBy = (r: Result) => [r.up, r.down].map((a) => Math.max(0, ...a.crowd.flat().map((v) => v ?? 0)));
 /** 晚尖峰達成時的說明 */
-function evenings({ level, course, pm: evening }: LineDef, plan: Plan, pm: Evaluated | null, from: number, to: number) {
+function evenings({ line, level, course, pm: evening }: LineDef, plan: Plan, pm: Evaluated | null, from: number, to: number) {
   const MORNING = level.goals.length, ALL = course.goals.length;
   if (!pm || to <= MORNING) return [];
   const r = pm.result, own = differs(plan, 'pm'), out: string[] = [];
   if (from <= MORNING) out.push(own ? `只改傍晚的班距，最擠降到 ${Math.round(crowdOf(r))}%。` : `同一份班表，傍晚也撐住了：最擠 ${Math.round(crowdOf(r))}%。`);
-  if (to >= ALL) out.push(`${evening.far.label}平均 ${r.farMin.toFixed(1)} 分，傍晚留下 ${level.fleet - r.fleet} 組預備車。`);
+  if (to >= ALL) out.push(`${evening.far.label}平均 ${r.farMin.toFixed(1)} 分，傍晚留下 ${level.fleet - r.fleet} ${unitOf(line)}預備車。`);
   return out;
 }
 function compare({ line, level }: LineDef, a: Shot, b: Shot, from: number, to: number) {
@@ -800,10 +802,10 @@ function compare({ line, level }: LineDef, a: Shot, b: Shot, from: number, to: n
         const best = b.meets.map((m) => ({ m, was: a.meets.find((x) => x.m === m.m && x.dir === m.dir)?.min ?? m.min })).sort((x, y) => (y.was - y.m.min) * y.m.people - (x.was - x.m.min) * x.m.people)[0];
         if (best && best.was - best.m.min > 0.5) out.push(`${line.stations[best.m.m.i].name}的 ${fmt(Math.round(best.m.people / 10) * 10)} 人，原本等 ${best.was.toFixed(1)} 分，現在 ${best.m.min.toFixed(1)} 分。`);
       }
-      if (g.reserve && b.reserve > a.reserve) out.push(`預備車：${a.reserve} → ${b.reserve} 組。`);
+      if (g.reserve && b.reserve > a.reserve) out.push(`預備車：${a.reserve} → ${b.reserve} ${unitOf(line)}。`);
       continue;
     }
-    if (g.reserve) { if (b.reserve > a.reserve) out.push(`預備車：${a.reserve} → ${b.reserve} 組。`); continue; }
+    if (g.reserve) { if (b.reserve > a.reserve) out.push(`預備車：${a.reserve} → ${b.reserve} ${unitOf(line)}。`); continue; }
     if (g.far && !old?.far) { out.push(`${level.far.label}：平均 ${a.far.toFixed(1)} → ${b.far.toFixed(1)} 分。`); continue; }
     if (a[k ? 'packed' : 'stuck'] < 50) { if (!out.length) out.push(`最擠的一段：${Math.round(a.peak)}% → ${Math.round(b.peak)}%。`); continue; } // 原本就沒有人受影響
     if (k) { out.push(`搭上 180% 以上列車的人：每小時 ${about(a.packed)} → ${about(b.packed)} 人。`); continue; }

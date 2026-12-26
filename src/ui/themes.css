@@ -25,29 +25,36 @@
 .systems>p{padding:0 28px 24px;text-align:center;color:var(--mute)}
 @media(hover:hover){.systems li button:hover .sys-go{filter:brightness(1.12)}}
 
-/* 阪急：深色導引牌，按下去的一格是栗紅色 */
+/* 阪急與京急：深色導引牌。阪急按下去的一格是栗紅色，京急是白底 */
 /* 路線標：白底圓圈，圈與字用線色 */
-[data-sign=hankyu] .logo{box-sizing:border-box;border:5px solid var(--line);border-radius:50%;background:#fff;color:var(--line);font-size:16px}
-[data-sign=hankyu] .bound b{border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px #fff,inset 0 0 0 5px var(--line);font-size:12.5px}
-@media(max-width:900px){[data-sign=hankyu] .logo{border-width:4px;font-size:13.5px}[data-sign=hankyu] .bound b{width:32px;height:32px;font-size:11.5px}}
+:is([data-sign=hankyu],[data-sign=keikyu]) .logo{box-sizing:border-box;border:5px solid var(--line);border-radius:50%;background:#fff;color:var(--line);font-size:16px}
+:is([data-sign=hankyu],[data-sign=keikyu]) .bound b{border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1.5px #fff,inset 0 0 0 5px var(--line);font-size:12.5px}
+@media(max-width:900px){:is([data-sign=hankyu],[data-sign=keikyu]) .logo{border-width:4px;font-size:13.5px}:is([data-sign=hankyu],[data-sign=keikyu]) .bound b{width:32px;height:32px;font-size:11.5px}}
 /* 選單：深底白字，分區編號是線色方塊裡的白圈 */
-[data-sign=hankyu] .pop.board{background:var(--sign);color:#fff}
-[data-sign=hankyu] .board-top{background:#111319;color:#fff;border-bottom:3px solid var(--line)}
-[data-sign=hankyu] .board section+section{border-left-color:#fff5}[data-sign=hankyu] .pop.board h3{border-bottom-color:#fff5}
-[data-sign=hankyu] .pop.board h3 b{display:grid;place-items:center;width:32px;height:32px;background:radial-gradient(circle,#fff 0 11.5px,#0000 12.2px),var(--line);color:#111;font-size:17px}
-@media(hover:hover){[data-sign=hankyu] .board section button:hover:not(:disabled){background:#fff2}}
-[data-sign=hankyu] .board i{background:#fff}[data-sign=hankyu] .board i svg{stroke:#20232F}
-[data-sign=hankyu] .board [aria-pressed=true] i{background:var(--line)}[data-sign=hankyu] .board [aria-pressed=true] i svg{stroke:#fff}
-[data-sign=hankyu] .led i{box-shadow:0 0 0 1.5px #fff}
-[data-sign=hankyu] .board-foot{background:var(--line);color:var(--on-line)}
-[data-sign=hankyu] .board :focus-visible{outline-color:#8CC2FF}
+:is([data-sign=hankyu],[data-sign=keikyu]) .pop.board{background:var(--sign);color:#fff}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board-top{background:#111319;color:#fff;border-bottom:3px solid var(--line)}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board section+section{border-left-color:#fff5}:is([data-sign=hankyu],[data-sign=keikyu]) .pop.board h3{border-bottom-color:#fff5}
+:is([data-sign=hankyu],[data-sign=keikyu]) .pop.board h3 b{display:grid;place-items:center;width:32px;height:32px;background:radial-gradient(circle,#fff 0 11.5px,#0000 12.2px),var(--line);color:#111;font-size:17px}
+@media(hover:hover){:is([data-sign=hankyu],[data-sign=keikyu]) .board section button:hover:not(:disabled){background:#fff2}}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board i{background:#fff}:is([data-sign=hankyu],[data-sign=keikyu]) .board i svg{stroke:#20232F}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board [aria-pressed=true] i{background:var(--line)}:is([data-sign=hankyu],[data-sign=keikyu]) .board [aria-pressed=true] i svg{stroke:#fff}
+:is([data-sign=hankyu],[data-sign=keikyu]) .led i{box-shadow:0 0 0 1.5px #fff}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board-foot{background:var(--line);color:var(--on-line)}
+:is([data-sign=hankyu],[data-sign=keikyu]) .board :focus-visible{outline-color:#8CC2FF}
 /* 站名牌：深藍底，讀音在上、漢字最大、羅馬字在下，編號在右；下面一排是前後站與紅色箭頭 */
-[data-sign=hankyu] .plate-name{justify-content:space-between;padding:12px 48px 12px 18px;background:#1B2340;color:#fff}
-[data-sign=hankyu] .pop .plate-name h2{color:#fff;font-size:27px;letter-spacing:.06em}
-[data-sign=hankyu] .plate-name small{color:#fff;letter-spacing:.02em}
-[data-sign=hankyu] .plate-code{width:46px;height:46px;border:3.5px solid var(--line);border-radius:50%;background:#fff;color:var(--line);font-size:13px}
-[data-sign=hankyu] .plate-way{background:#1B2340;color:#fff;border-top:2px solid #fff}[data-sign=hankyu] .plate-way svg{stroke:#FF5A5F}
-[data-sign=hankyu] .pop:has(.plate) .close{color:#fff}
+:is([data-sign=hankyu],[data-sign=keikyu]) .plate-name{justify-content:space-between;padding:12px 48px 12px 18px;background:#1B2340;color:#fff}
+:is([data-sign=hankyu],[data-sign=keikyu]) .pop .plate-name h2{color:#fff;font-size:27px;letter-spacing:.06em}
+:is([data-sign=hankyu],[data-sign=keikyu]) .plate-name small{color:#fff;letter-spacing:.02em}
+:is([data-sign=hankyu],[data-sign=keikyu]) .plate-code{width:46px;height:46px;border:3.5px solid var(--line);border-radius:50%;background:#fff;color:var(--line);font-size:13px}
+:is([data-sign=hankyu],[data-sign=keikyu]) .plate-way{background:#1B2340;color:#fff;border-top:2px solid #fff}:is([data-sign=hankyu],[data-sign=keikyu]) .plate-way svg{stroke:#FF5A5F}
+:is([data-sign=hankyu],[data-sign=keikyu]) .pop:has(.plate) .close{color:#fff}
+
+/* 京急：紅色頁尾取自車身；離開選單是黃底黑字；站名牌下面有淺藍與白兩條橫帶 */
+[data-sign=keikyu] footer{background:#C4001A;color:#fff}[data-sign=keikyu] .sys-go{background:#C4001A;color:#fff}
+[data-sign=keikyu] .board-top{background:#152450;border-bottom-color:#7CC4EC}[data-sign=keikyu] .board-foot{background:#FFD400;color:#111}
+[data-sign=keikyu] .plate-name,[data-sign=keikyu] .plate-way{background:var(--sign)}
+[data-sign=keikyu] .plate-way{border-top:5px solid #7CC4EC;box-shadow:inset 0 3px #fff}[data-sign=keikyu] .plate-way svg{stroke:#fff}
+[data-sign=keikyu] .sys-name em{background:#fff;color:#111}
 
 /* 停車案內圖 */
 .poster{margin:auto;width:fit-content;max-width:min(1500px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;background:#fff;color:var(--ink)}

@@ -1,0 +1,10 @@
+/* 列車長度、加掛與讓路：只有車輛以「節」計算的路線才有 */
+.lengths{grid-column:1/-1;flex:1 0 100%;display:grid;gap:10px;padding:10px 6px 8px;cursor:default}
+.lengths>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.lengths>div>b{min-width:40px;font-size:var(--t-body)}
+.sizes{display:inline-flex;flex-wrap:wrap;gap:4px}
+.sizes button{min-height:34px;padding:0 12px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600}
+.sizes button[aria-pressed=true]{background:var(--ink);color:#fff}
+@media(max-width:900px){.sizes button{min-height:40px;padding:0 11px}.lengths select{min-height:40px;max-width:100%}}
+/* 有長度按鈕的路線，班次那一欄要寬一點 */
+@media(min-width:901px){.svc:has(.len){grid-template-columns:22px 12px minmax(76px,136px) 250px 300px 130px auto}}
+@media(min-width:1700px) and (min-height:850px){.svc:has(.len){grid-template-columns:24px 14px minmax(90px,180px) 320px 360px 190px auto}}

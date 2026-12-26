@@ -9,7 +9,7 @@ import { useLine } from './line.ts';
 import { Beside } from './Beside.tsx';
 import type { LineId } from '../data/line.ts';
 import { EXTRA_COLOR, places } from '../core/surge.ts';
-import { linePoses, TRACK, trackPoses, type Pose } from '../core/pose.ts';
+import { linePoses, TRACK, trackPoses, type Pose, halfOf } from '../core/pose.ts';
 import type { Tool } from '../core/unlock.ts';
 import { shortDwells } from '../core/goals.ts';
 import { hops, isEnd, leavesOf, linked, parentOf, stopsAt, within } from '../core/route.ts';
@@ -133,7 +133,7 @@ const PLATFORM = { low: 32, normal: 58 };
 function drawCar(g: CanvasRenderingContext2D, p: Pose, x0: number, y0: number, long: boolean, arrow = true, k = 1) {
   const cx = 0, cy = 0;
   g.save(); g.translate(x0, y0); g.scale(k, k);
-  const half = long ? 15.5 : 12;
+  const half = halfOf(p, long);
   g.globalAlpha = p.alpha;
   g.beginPath(); g.roundRect(cx - half, cy - 5.5, half * 2, 11, 3.5); g.fillStyle = '#fff'; g.fill();
   g.lineWidth = 2.5; g.strokeStyle = p.color; g.stroke();
@@ -321,16 +321,19 @@ export const LineView = memo(function LineView(props: Props) {
       </g>;
     }
     const len = [...s.name].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 8.2 : 14), 0);
+    // 代號是中文字時，牌子要寬一點
+    let end = len + 4;
+    const tags = links(s.name).map((l) => { const at = end, w = Math.max(22, [...l.code].reduce((a, c) => a + (c > '\u2e80' ? 12 : 8), 6)); end += w + 3; return { l, at, w }; });
     return (
       <g key={i} {...named(i)} transform={`translate(${X(i) - 1},${lineTop - 13}) rotate(${theme.labels})`}>
         {!route && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text fontSize={14} fontWeight={600}>{s.name}</text>
-        {links(s.name).map((l, k) => <g key={l.name}><rect x={len + 4 + k * 25} y={-13} width={22} height={16} rx={2} fill={l.color} /><text x={len + 15 + k * 25} y={-0.5} textAnchor="middle" fontSize={12} fontWeight={700} fill={l.ink}>{l.code}</text></g>)}
-        {dots.filter(({ s: v }) => stopsAt(v, i, line)).map(({ s: v }, k) => <Dot key={v.id} s={v} x={len + 10 + links(s.name).length * 25 + k * 13} y={-5} />)}
+        {tags.map(({ l, at, w }) => <g key={l.name}>{l.ring ? <circle cx={at + 11} cy={-5} r={9.5} fill="#fff" stroke={l.color} strokeWidth={2.5} /> : <rect x={at} y={-13} width={w} height={16} rx={2} fill={l.color} />}<text x={at + w / 2} y={l.ring ? -1.6 : -0.5} textAnchor="middle" fontSize={l.ring ? 9.5 : 12} fontWeight={700} fill={l.ring ? l.color : l.ink}>{l.code}</text></g>)}
+        {dots.filter(({ s: v }) => stopsAt(v, i, line)).map(({ s: v }, k) => <Dot key={v.id} s={v} x={end + 6 + k * 13} y={-5} />)}
       </g>
     );
   });
-  const forks = pieces.filter((p) => p.fork >= 0).map((p) => <text key={`fork${p.a}`} transform={`translate(${p.x - 1},${lineTop - 13}) rotate(${upright ? -45 : theme.labels})`} fontSize={14} fill="#5C5C5C">{line.stations[p.fork].name}分岔</text>);
+  const forks = pieces.filter((p) => p.fork >= 0).map((p) => upright ? <text key={`fork${p.a}`} fontSize={13} fill="#5C5C5C" textAnchor="middle">{[...`${line.stations[p.fork].name}分岔`].map((c, k, l) => <tspan key={k} x={p.x} y={lineTop - 13 - (l.length - 1 - k) * 14}>{c}</tspan>)}</text> : <text key={`fork${p.a}`} transform={`translate(${p.x - 1},${lineTop - 13}) rotate(${theme.labels})`} fontSize={14} fill="#5C5C5C">{line.stations[p.fork].name}分岔</text>);
   /** 支線從主線的哪一站分出去：一條細線接到右邊那一段的開頭 */
   const tieY = route ? mid + 25 : mode === 'system' ? lineTop + bodyH + 3 : mid + 53, ties = pieces.filter((p) => p.fork >= 0).map((p) => <path key={`tie${p.a}`} d={`M${X(p.fork) + (mode === 'hard' ? 14 : 0)} ${mode === 'system' ? lineTop + bodyH - 4 : mid + 19}V${tieY}H${p.x}V${mode === 'system' ? lineTop + bodyH - 4 : mid + 8}`} fill="none" stroke="#8A867E" strokeWidth={1.5} strokeLinejoin="round" />);
 

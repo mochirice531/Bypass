@@ -1,4 +1,5 @@
-import type { Service } from './types.ts';
+import type { Line, Service } from './types.ts';
+import { tidy } from './cars.ts';
 import { linked, routeOf, stopsAt, type Tree } from './route.ts';
 
 // 有支線的路線，下面幾個函式一定要給 line
@@ -9,7 +10,7 @@ export function withStops(s: Service, stops: number[], line?: Tree): Service {
   const all = [...new Set(stops)].sort((a, b) => a - b), l = line?.parent ? all.filter((i) => linked(line, i, all.at(-1)!)) : all;
   if (l.length < 2) return s; // 至少要有起站與訖站
   const from = l[0], to = l.at(-1)!;
-  return { ...s, from, to, skip: routeOf({ ...s, from, to }, line).filter((i) => !l.includes(i)) };
+  return tidy((line ?? {}) as Pick<Line, 'cars'>, { ...s, from, to, skip: routeOf({ ...s, from, to }, line).filter((i) => !l.includes(i)) });
 }
 
 /** 點車站：加入或取消停靠。範圍外的站會延長路線，取消起訖站會縮短；點另一條支線的站會改走那條支線 */

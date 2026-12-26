@@ -8,18 +8,31 @@ export interface Theme {
   /** 運行系統檢視怎麼標停車：黑色長條與白點，或蓋住色帶的白色站框 */ stops: 'pill' | 'frame';
   /** 列車靠哪一側行駛。日本靠左，軌道圖的上下兩股對調 */ keep: 'right' | 'left';
   /** 路線檢視的兩端要不要放路線代號牌 */ endTag: boolean;
-  /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu';
+  /** 站名用哪一種語言顯示；沒有寫就是中文 */ lang?: 'ja';
+  /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu';
 }
 export const taipeiMetro: Theme = {
   id: 'taipei-metro', sign: 'taipei',
   vars: { '--line': '#E3002C', '--on-line': '#FFFFFF', '--sign': '#333333', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: -45, stationBox: { w: 27, h: 32, r: 6, stroke: 3, end: true }, stops: 'pill', keep: 'right', endTag: true,
 };
+/** 告示牌沿用遊戲的共用樣式，只換成紫色系；沒有照官方的標示牌。顏色是近似值 */
+export const taoyuan: Theme = {
+  id: 'taoyuan', sign: 'taoyuan',
+  vars: { '--line': '#7B3F98', '--on-line': '#FFFFFF', '--sign': '#2E2A38', '--pick': '#7B3F98', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 30, h: 26, r: 13, stroke: 3, end: true }, stops: 'pill', keep: 'right', endTag: true,
+};
+/** 深藍的導引牌、紅色的車身。種別各有顏色，路線沒有。顏色是近似值 */
+export const keikyu: Theme = {
+  id: 'keikyu', sign: 'keikyu', lang: 'ja',
+  vars: { '--line': '#1C7FB6', '--on-line': '#FFFFFF', '--sign': '#1F3370', '--pick': '#FFFFFF', '--on-pick': '#1F3370', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: false }, stops: 'pill', keep: 'left', endTag: false,
+};
 /** 主選單與選擇系統的頁面：不屬於任何系統，只用黑白與遊戲自己的訊號黃 */
 export const PLAIN: Theme['vars'] = { '--line': '#111111', '--on-line': '#FFFFFF', '--sign': '#222222', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' };
 /** 深色的導引牌、栗紅色的車身。線色與栗紅色沒有官方數值，是近似值 */
 export const hankyu: Theme = {
-  id: 'hankyu', sign: 'hankyu',
+  id: 'hankyu', sign: 'hankyu', lang: 'ja',
   vars: { '--line': '#0068B7', '--on-line': '#FFFFFF', '--sign': '#20232F', '--pick': '#6A2233', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: 'upright', stationBox: { w: 34, h: 34, r: 17, stroke: 3.5, end: false }, stops: 'frame', keep: 'left', endTag: false,
 };

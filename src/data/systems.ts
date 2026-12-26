@@ -1,4 +1,4 @@
-import { hankyu, taipeiMetro, type Theme } from '../theme.ts';
+import { hankyu, keikyu, taipeiMetro, taoyuan, type Theme } from '../theme.ts';
 import { ORDER } from './lines/index.ts';
 import { systemOf, type LineId, type SystemId } from './network.ts';
 
@@ -25,9 +25,21 @@ export const SYSTEMS: Record<SystemId, System> = {
   },
   hankyu: {
     id: 'hankyu', name: '阪急電鐵', short: '阪急', en: 'Hankyu Railway', about: '同一條軌道上有七種車。停哪些站，決定人會搭哪一班。',
-    order: ['KB', 'TZ', 'KT'], draw: ['KT', 'TZ', 'KB'], first: 'KB', finale: 0,
-    done: '神戸線排好了。宝塚線與京都線還在準備。',
+    order: ['KB', 'TZ', 'KT'], draw: ['KT', 'TZ', 'KB'], first: 'KB', finale: 2,
+    done: '三條線都排好了。煙火散場撐過去了，在十三換車也接得上。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非阪急電鐵官方作品。', theme: hankyu,
+  },
+  taoyuan: {
+    id: 'taoyuan', name: '桃園捷運', short: '桃園', en: 'Taoyuan Metro', about: '上班的人和趕飛機的人搭同一條線。直達車要不要多停幾站？',
+    order: ORDER.taoyuan, draw: ['A'], first: 'A', finale: 0,
+    done: '機場捷運排好了。上班的人不擠，趕飛機的人也來得及。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非桃園捷運官方作品。', theme: taoyuan,
+  },
+  keikyu: {
+    id: 'keikyu', name: '京急電鐵', short: '京急', en: 'Keikyu', about: '車可以接長，也能在半路加掛。要多開一班，還是把車接長？',
+    order: ORDER.keikyu, draw: ['KK'], first: 'KK', finale: 0,
+    done: '京急本線排好了。快車追得過慢車，最擠的一段也載得下。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非京急電鐵官方作品。', theme: keikyu,
   },
 };
 export const SYSTEM_IDS = Object.keys(SYSTEMS) as SystemId[];

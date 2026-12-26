@@ -28,7 +28,10 @@ export interface Pose {
   full: number;
   color: string;
   tag?: number; // 第幾組預備車
+  cars?: number; // 幾節；每列車一樣長的路線沒有
 }
+/** 小圖上半列車有多長 */
+export const halfOf = (p: Pick<Pose, 'cars'>, long: boolean) => (p.cars ? 4 + p.cars * 1.2 : long ? 15.5 : 12);
 
 const ramp = (v: number) => { const x = Math.min(1, Math.max(0, v)); return x * x * (3 - 2 * x); };
 /** 開到袋狀軌中段的程度，d 是離中央幾像素 */
@@ -59,7 +62,7 @@ export function carPose(c: Car, time: number, step: number, keep: Dir = 1): Pose
   for (const r of run) if (!Number.isInteger(r.i) && (r.dep > r.arr || r === run[0] || r === run.at(-1))) mid = Math.max(mid, inSiding((x - r.i) * step, step));
   return {
     id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid), spin: 0,
-    alpha: !from.fresh ? 1 : ramp((time - run[0].dep - c.offset + (from.early ?? 0)) / TURN.fade), full: fullness(c), tag: ride.tag,
+    alpha: !from.fresh ? 1 : ramp((time - run[0].dep - c.offset + (from.early ?? 0)) / TURN.fade), full: fullness(c), tag: ride.tag, ...(ride.cars && { cars: ride.cars[run[Math.max(0, c.next - 1)].i] }),
   };
 }
 
@@ -76,7 +79,7 @@ function along(points: [number, number][], q: number) {
 
 export function turnPose(t: Turning, time: number, step: number, keep: Dir = 1): Pose {
   const { ride, at, leave, gone, early, cross } = t, { dir, turn } = ride, u = time - at, station = ride.run.at(-1)!.i;
-  const pose: Pose = { id: ride.service.id, color: ride.service.color, dir, x: station, dx: 0, lane: Number.isInteger(station) ? keep * dir * (cross ? -1 : 1) : 0, spin: crosses(ride) ? 0 : ramp((u - 2 * TURN.wait) / TURN.spin), alpha: 1, full: 0, tag: ride.tag };
+  const pose: Pose = { id: ride.service.id, color: ride.service.color, dir, x: station, dx: 0, lane: Number.isInteger(station) ? keep * dir * (cross ? -1 : 1) : 0, spin: crosses(ride) ? 0 : ramp((u - 2 * TURN.wait) / TURN.spin), alpha: 1, full: 0, tag: ride.tag, ...(ride.cars && { cars: ride.cars[station] }) };
   // 0：在月台；1：在袋狀軌或機廠裡
   const enter = ramp((u - TURN.wait) / TURN.out), start = early ?? (leave === null ? Infinity : leave - TURN.board - TURN.out), exit = ramp((time - start) / TURN.out);
   if (turn?.kind === 'loop') pose.lane *= 1 + LOOP;

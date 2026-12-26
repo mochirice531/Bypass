@@ -24,6 +24,7 @@ export interface SurgeEvent {
   limit: number; // 【月台人數上限】
   grace: number; // 【容忍時間】超過上限後還能撐幾秒
   dwell: number; // 【散場站的停車時間】
+  rest?: number; // 【載完的標準】列車開走後月台剩不到幾人就算載完，沒有寫就是 30。車種多的路線，月台上總有人在等別種車
   background: number; // 其他旅客是那個時刻平日人數的幾倍
   perDot: number;
   /** 旅客往哪裡去：home 依住在附近的人數，work 依上班的人數。沒有寫就是 home */
@@ -35,6 +36,7 @@ export interface SurgeEvent {
   cut?: { i: number; services: Service[]; /** 為什麼不能通車，寫在注意事項 */ why: string };
   /** 因為管制而關閉的車站，可能在別條線上。waves 已經是改走之後的人潮；own 是這條線自己的站關閉時，列車過站不停、平常旅客改去的鄰站 */
   shut?: { name: string; /** 人改去哪裡，一句話 */ moves: string; own?: { i: number; near: [number, number][] } };
+  keep?: true; // 快車照平常的停靠站，不改成每站都停：散場的是只有普通車停的小站
   best: number; // 出動幾組以內是 3 顆星
   good: number; // 出動幾組以內是 2 顆星
   /**

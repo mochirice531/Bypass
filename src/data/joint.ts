@@ -73,4 +73,23 @@ export const JOINTS_EVENTS: JointEvent[] = [
       },
     },
   },
+  {
+    id: 'yodogawa-city', name: '淀川煙火', lines: ['KB', 'TZ'], hour: 20,
+    story: '淀川的煙火放完了，看煙火的人都走進十三。往神戸和往寶塚的人各等一條線。京都線自己也很忙，車不能借過來。',
+    tip: '十三的下一站就是大阪梅田，停在那裡的預備車幾分鐘就到。看兩條線夜間各開幾班，班次少的那條要多分幾組。',
+    source: '每年夏天在十三一帶的淀川河岸放煙火是真的。人數、兩條線各佔幾成，都是遊戲的設計。',
+    per: 4, best: 3, good: 5,
+    sides: {
+      KB: {
+        ...RULE, hour: 20, grace: 300, id: 'yodogawa-city-KB', name: '淀川煙火', place: 2, dirs: [1], park: { t0: 3 },
+        story: '往神戸的人等在十三。', tip: '從大阪梅田開來的車幾分鐘就到，太早到會載不滿。',
+        waves: wave(32000, [3, 20, 55], [[2, 1, 0]]),
+      },
+      TZ: {
+        ...RULE, hour: 20, grace: 300, id: 'yodogawa-city-TZ', name: '淀川煙火', place: 2, dirs: [1], park: { t0: 3 },
+        story: '往寶塚的人也等在十三。', tip: '人比神戸線少一點，但宝塚線的夜間班次也可能比較少。',
+        waves: wave(28000, [3, 20, 55], [[2, 1, 0]]),
+      },
+    },
+  },
 ];

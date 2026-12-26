@@ -84,12 +84,12 @@ export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
   return { plan, fresh, view: (slot) => fresh(slot) ?? last.get(slot) ?? null, error };
 }
 
-/** 在背景算一次早尖峰，不經過畫面。算不出來時不回報 */
-export function evaluateOnce(line: LineId, plan: Plan, link: LinkJob | undefined, done: (e: Evaluated) => void) {
+/** 在背景算一個時段，不經過畫面。算不出來時不回報 */
+export function evaluateOnce(line: LineId, plan: Plan, link: LinkJob | undefined, done: (e: Evaluated) => void, period: PeriodId = 'am') {
   const w = open(), pair = link && pairOf(line, plan, link);
-  w.onmessage = (e: MessageEvent<{ result: Result; twin?: Result; stat?: LinkStat }>) => { const { result, twin, stat } = e.data; w.terminate(); done({ ...evaluated(planAt(pair?.own ?? plan, 'am'), result), ...(pair && twin && stat && { twin: evaluated(planAt(pair.far, 'am'), twin), stat }) }); };
+  w.onmessage = (e: MessageEvent<{ result: Result; twin?: Result; stat?: LinkStat }>) => { const { result, twin, stat } = e.data; w.terminate(); done({ ...evaluated(planAt(pair?.own ?? plan, period), result), ...(pair && twin && stat && { twin: evaluated(planAt(pair.far, period), twin), stat }) }); };
   w.onerror = () => w.terminate();
-  w.postMessage({ id: 0, line, plan, slot: 'am', ...(link && { link }) });
+  w.postMessage({ id: 0, line, plan, slot: period, ...(link && { link }) });
   return () => w.terminate();
 }
 

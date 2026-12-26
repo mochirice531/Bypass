@@ -103,3 +103,6 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
 .credits .to{display:flex;flex-wrap:wrap;gap:0 18px}.credits a{display:inline-flex;align-items:center;min-height:40px;color:inherit;text-underline-offset:3px}
 @media(max-width:900px){.credits{width:100vw;max-width:none;height:100dvh;max-height:none}.credits header{padding-left:18px}.credits>div{padding:16px 18px 28px}}
 .home-foot span{flex:1 0 100%}.home nav button>.code{margin-left:0}
+/* 難度：由低到高的 5 格 */
+.hard-bars{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}.hard-bars i{width:5px;background:#C9C5BD}.hard-bars .on{background:#333}
+.sys-more .sys-hard{display:flex;align-items:center;gap:6px}.sys-more{flex-wrap:wrap}

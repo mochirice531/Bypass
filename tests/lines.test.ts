@@ -16,8 +16,10 @@ const day = (def: LineDef, p: Plan) => {
 };
 /** 進階要求的解法 */
 const EXTRAS: Partial<Record<LineId, Way[]>> = {
+  A: [{ run: [['express', 4], ['full', 6]] }],
   BL: [{ run: [['short', 10, { from: 0, to: 20 }], ['full', 12]], hw: { long: true } }, { run: [['short', 12, { from: 0, to: 20 }], ['full', 10]], hw: { long: true } }, { run: [['full', 20]], hw: { long: true } }],
   G: [{ run: [['short', 3, { to: 7 }], ['full', 12], ['express', 4]], hw: { points: { 7: 'siding' } } }, { run: [['short', 4, { to: 5 }], ['full', 12], ['express', 4]], hw: { points: { 5: 'siding' } } }, { run: [['short', 4, { to: 7 }], ['full', 10], ['express', 5]], hw: { points: { 7: 'siding' } } }],
+  KK: [{ run: [['express-k', 10, { cars: 12 }], ['full', 8]] }],
   O: [{ run: [['short', 8, { from: 7, to: 20 }], ['full', 4], ['full', 12, { to: 25 }]], hw: { points: { 6: 'siding' } } }, { run: [['short', 10, { from: 7, to: 25 }], ['full', 12], ['full', 2, { to: 25 }]], hw: { points: { 6: 'siding' } } }],
 };
 const say = (w: Way) => JSON.stringify(w);

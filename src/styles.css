@@ -150,8 +150,8 @@ select{border:0;border-bottom:1.5px solid #9A948A;background:none;padding:3px 2p
 .status.blocked{background:var(--ink)}
 /* 一整天的擁擠曲線：點或拖動就換時段 */
 .day{flex:none;display:flex;gap:18px;height:70px;padding:0 28px;background:var(--paper);border-top:1px solid var(--rule)}
-.day .key{flex:none;display:grid;align-content:center;gap:2px;width:118px;font-size:var(--t-note);line-height:1.4;color:var(--mute)}
-.day .key span{display:flex;align-items:center;gap:6px}.day .key b{margin-left:auto;font-variant-numeric:tabular-nums}
+.day .key{flex:none;display:grid;align-content:center;gap:2px;min-width:118px;font-size:var(--t-note);line-height:1.4;color:var(--mute)}
+.day .key span{display:flex;align-items:center;gap:6px;white-space:nowrap}.day .key b{margin-left:auto;font-variant-numeric:tabular-nums}
 .day .key .on{color:var(--ink);font-weight:700}
 .day .key i{width:14px;height:3px;background:var(--ink)}.day .key .out{background:var(--board-blue)}
 .day .plot{position:relative;flex:1;min-width:0;cursor:ew-resize;touch-action:none}
@@ -407,9 +407,11 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 /* 手機：說明交給聚光提示，頁尾只留要看的數字 */
 @media(max-width:900px){.panel.system>.hint,.riders{display:none}.goals>span{font-size:12px}}
 @media(max-width:900px){.edge .feed{position:static;order:3;flex:1 0 100%;transform:none;white-space:normal}.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
-@media(max-width:900px){.day{gap:10px;padding:0 14px}.day{height:60px}.day .key{width:100px}.day .key span{white-space:nowrap;gap:4px}.day .key i{width:9px}.day em{display:none}.day .bad{display:inline;margin-left:3px}.day .plot button span{padding:0 4px}.svc .acts{margin-left:auto}}
+@media(max-width:900px){.day{gap:10px;padding:0 14px}.day{height:60px}.day .key{min-width:100px}.day .key span{gap:4px}.day .key i{width:9px}.day em{display:none}.day .bad{display:inline;margin-left:3px}.day .plot button span{padding:0 4px}.svc .acts{margin-left:auto}}
 /* 手機的班表：一種車一行，選到的才展開起訖站與其他設定 */
 @media(max-width:699px){.svc{padding:3px 6px;min-height:42px}.panel.system .svc:not(.sel):not(.off)>.ends,.panel.system .svc:not(.sel):not(.off)>.mute,.panel.system .svc:not(.sel):not(.off)>.quiet,.panel.system .svc:not(.sel):not(.off) .tt .txt,.panel.system .svc:not(.sel):not(.off) .grip{display:none}.panel.system .svc:not(.sel):not(.off)>b,.panel.system .svc:not(.sel):not(.off)>.nm{flex:1 1 0}.panel.system .svc .tt{margin-left:auto}}
 @media(max-width:699px){.status.win .txt{padding:0 9px}.status.win .txt.fwd{gap:5px;padding:0 8px 0 10px}.status.win .nx{width:19px;height:19px}}
 /* 手機的時段很窄，「待修」會蓋到隔壁，改用驚嘆號 */
 @media(max-width:700px){.day .plot button .bad{display:inline-block;width:15px;padding:0;overflow:hidden;font-size:0;line-height:15px;text-align:center;vertical-align:middle}.day .plot button .bad::before{content:'!';font-size:12px}}
+/* 車分成幾批時，頁尾各列一個數字 */
+.pool+.pool{margin-left:8px}.pool.over{text-decoration:underline;text-decoration-thickness:2px}

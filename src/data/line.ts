@@ -18,7 +18,7 @@ export interface Level {
   spot?: boolean; // 預備車不夠時，直接指出哪一種車比較空
   goals: Goal[]; // 由易到難
   extras: Extra[];
-  far: { label: string; from: number[]; to: number[] };
+  far: { label: string; from: number[]; to: number[]; /** 看人比較少的方向：早上趕飛機的人和上班的人走相反方向 */ back?: true };
   local: { label: string; from: number[]; /** 沒有寫就是任何一站 */ to?: number[]; max: number };
 }
 /** 車種的樣板。full、short、express 每條線都有；其他快車的代號以 express- 開頭 */

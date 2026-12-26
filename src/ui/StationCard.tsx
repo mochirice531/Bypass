@@ -10,7 +10,7 @@ export const Chip = ({ l }: { l: Link }) => <i className={l.ring ? 'chip ring' :
 
 /** 仿月台站名牌：這一站、前後站與行駛方向，下面是列車資訊顯示器。箭頭與畫面上列車前進的方向相同 */
 export function StationCard({ line, i, dir, children }: { line: Line; i: number; dir: Dir; children: ReactNode }) {
-  const { links: all, facts, kana } = useLine(), dark = useTheme().sign === 'hankyu', lang = dark ? 'ja' : undefined, s = line.stations[i], links = all[s.name] ?? [], side = (k: number, left: boolean) => {
+  const { links: all, facts, kana } = useLine(), dark = ['hankyu', 'keikyu'].includes(useTheme().sign), lang = dark ? 'ja' : undefined, s = line.stations[i], links = all[s.name] ?? [], side = (k: number, left: boolean) => {
     const t = line.stations[k], ahead = left === dir < 0;
     return <div className={ahead ? 'ahead' : ''}>{t ? <><small>{ahead ? '下一站' : '上一站'}</small><b lang={lang}>{t.name}</b><small>{dark ? t.en : `${line.code}${t.code}`}</small></> : <small>{ahead ? '終點站' : '起點站'}</small>}</div>;
   };

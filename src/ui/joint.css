@@ -1,5 +1,7 @@
 /* 城市事件：兩條線同時疏運。沿用單一疏運的月台、時間軸與吊牌 */
 .joint .code{flex:none;display:grid;place-items:center;min-width:28px;height:28px;padding:0 5px;border-radius:4px;font-size:14px;font-weight:800;line-height:1}
+.joint .code.ring{width:32px;height:32px;min-width:0;padding:0;border-radius:50%;font-size:12.5px}
+.joint .logos .code.ring{width:44px;height:44px;border-width:4px;font-size:16px}.joint .sign button .code.ring{width:30px;height:30px;min-width:0;border-width:3px;font-size:11.5px}
 .joint .logos{display:flex;gap:4px}.joint .logos .code{min-width:36px;height:40px;font-size:17px}
 .joint header .names small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
 .joint .sign .tag{display:none}

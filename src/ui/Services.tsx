@@ -15,6 +15,7 @@ import { periodOf, type PeriodId } from '../data/periods.ts';
 import { bandOrder } from './LineView.tsx';
 import { perHour } from '../core/timetable.ts';
 import { Headway, headway, isEven, Timeline } from './Timetable.tsx';
+import { CarsPanel, lengthText } from './Cars.tsx';
 import { play } from './sound.ts';
 
 /** 排序用：停得越少越前面，區間車在最後 */
@@ -80,9 +81,10 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
               <span aria-hidden="true">⇄</span>
               <select aria-label={`${s.name}訖站`} value={s.to} onChange={(e) => set(k, setEnd(s, 'to', +e.target.value, line))}>{opt('to', (i) => i > s.from && (linked(line, i, s.from) || line.parent !== undefined))}</select>
             </span> : <span>{name(s.from)} ⇄ {name(s.to)}</span>}
-            <span className="tt"><Headway service={s} onSet={(departs, auto) => set(k, { departs, auto })} />{tools.has('times') && <button className="txt" aria-expanded={timing === s.id} aria-label={`${s.name}時刻`} onClick={() => onTiming(timing === s.id ? null : s.id)}>時刻</button>}</span>
+            <span className="tt"><Headway service={s} onSet={(departs, auto) => set(k, { departs, auto })} />{tools.has('times') && <button className="txt" aria-expanded={timing === s.id} aria-label={`${s.name}時刻`} onClick={() => onTiming(timing === s.id ? null : s.id)}>時刻</button>}{line.cars && !daily && <button className="txt len" aria-expanded={timing === `${s.id}:cars`} aria-label={`${s.name}的長度，現在 ${lengthText(line, s)}`} title="改長度、加掛與讓路的站" onClick={() => onTiming(timing === `${s.id}:cars` ? null : `${s.id}:cars`)}>{lengthText(line, s)}</button>}</span>
             {lost.some((x) => x.service === k) ? <span className="warn">{lost.filter((x) => x.service === k).map((x) => name(x.station)).join('、')}無法掉頭</span> : <span className="mute">單程約 {Math.round(tripTime(line, { ...s, dwell: { ...shown?.plan.services.find((v) => v.id === s.id)?.dwell, ...s.dwell } }, paramsOf(line)) / 60)} 分</span>}
             {plan.services.length > 1 && <button className="txt quiet" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
+            {line.cars && !daily && timing === `${s.id}:cars` && <CarsPanel line={line} plan={plan} service={s} onSet={(next) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((v) => (v.id === s.id ? next : v)) })); }} />}
             {timing === s.id && tools.has('times') && <Timeline line={line} service={s} shown={shown} onSet={(departs, auto) => set(k, { departs, auto })} />}
           </div>
         );

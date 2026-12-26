@@ -64,7 +64,7 @@ describe('各系統的進度分開存', () => {
   it('匯入的檔案認得自己的系統；別的系統的路線不會混進來', () => {
     expect(parse(hankyu)).toMatchObject({ city: 'hankyu', last: 'KB' });
     expect(parse(JSON.stringify({ ...EMPTY, lines: { KB: line } }))).toBeNull();
-    expect(parse(JSON.stringify({ ...EMPTY, city: 'keikyu', lines: {} }))).toBeNull();
+    expect(parse(JSON.stringify({ ...EMPTY, city: 'nankai', lines: {} }))).toBeNull();
     const odd = { ...line, plan: { ...start, services: start.services.map((s) => ({ ...s, pattern: 'zigzag' })) } };
     expect(parse(JSON.stringify({ ...EMPTY, city: 'hankyu', lines: { KB: odd } }))).toBeNull();
   });
@@ -89,8 +89,8 @@ it('每個系統第一條路線都做好了，順序與繪製清單是同一批�
 });
 
 describe('繼續上次', () => {
-  const p = { best: 2 } as CitySave['lines'][keyof CitySave['lines']], none = { taipei: EMPTY, hankyu: { ...EMPTY, city: 'hankyu' as const } };
-  const both = { taipei: { ...EMPTY, last: 'BL' as const, lines: { BL: p } }, hankyu: { ...none.hankyu, last: 'KB' as const, lines: { KB: p } } };
+  const p = { best: 2 } as CitySave['lines'][keyof CitySave['lines']], none = { taipei: EMPTY, hankyu: { ...EMPTY, city: 'hankyu' as const }, taoyuan: { ...EMPTY, city: 'taoyuan' as const }, keikyu: { ...EMPTY, city: 'keikyu' as const } };
+  const both = { ...none, taipei: { ...EMPTY, last: 'BL' as const, lines: { BL: p } }, hankyu: { ...none.hankyu, last: 'KB' as const, lines: { KB: p } } };
   it('沒玩過就沒有；有記錄時不管現在在哪個系統', () => {
     expect(lastOf(null, 'taipei', (s) => none[s])).toBeNull();
     expect(lastOf('KB', 'taipei', (s) => both[s])).toEqual({ id: 'KB', system: 'hankyu', best: 2 });

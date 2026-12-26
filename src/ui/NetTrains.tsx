@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { NETWORK, parentOf, pointAt, systemOf, type LineId, type NetLine } from '../data/network.ts';
+import { systemFor } from '../data/systems.ts';
+import { NETWORK, parentOf, pointAt, type LineId, type NetLine } from '../data/network.ts';
 import { calm } from './clock.ts';
 import { LINE_INFO } from './NetMap.tsx';
 
@@ -18,7 +19,7 @@ export function NetTrains({ lines }: { lines: LineId[] }) {
   const box = useRef<SVGGElement>(null), key = lines.join();
   const cars = useMemo(() => lines.flatMap((id) => pathsOf(NETWORK[id]).flatMap((path) => {
     const l = NETWORK[id], long = path.map((k) => lengthOf(l, k)), total = long.reduce((a, b) => a + b, 0), n = Math.max(1, Math.round(total / GAP));
-    return [1, -1].flatMap((dir) => Array.from({ length: n }, (_, k) => ({ id, l, path, long, total, dir, side: systemOf(id) === 'hankyu' ? -dir : dir, at: ((k + (dir > 0 ? 0.25 : 0.7)) / n) * total })));
+    return [1, -1].flatMap((dir) => Array.from({ length: n }, (_, k) => ({ id, l, path, long, total, dir, side: systemFor(id).theme.keep === 'left' ? -dir : dir, at: ((k + (dir > 0 ? 0.25 : 0.7)) / n) * total })));
   })), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const g = box.current!, t0 = performance.now();

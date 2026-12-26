@@ -1,5 +1,6 @@
 import type { Assignment, Dir, Line, Plan, Stop, Train } from './types.ts';
 import { HOUR, type Params } from './params.ts';
+import { ratioAt } from './cars.ts';
 import { ahead, forksOf, linked, meetOf, parentOf, pathOf, stopsAt } from './route.ts';
 
 const SAMPLE = 150; // 每 2.5 分鐘一批旅客
@@ -39,6 +40,7 @@ export function assignBoth(line: Line, od: number[][], plan: Plan, trains: Train
 
 /** 一條線往一個方向的列車，用來找走法 */
 interface Net {
+  /** 每班車離開各站時的定員，索引和 load 相同 */ cap: Float64Array;
   line: Line; plan: Plan; dir: Dir; p: Params; n: number; tr: Train[]; at: (Stop | undefined)[][];
   /** 往 dir 的車經過 a 之後會不會到 b；每班車在各站的下一站，索引和 load 相同 */ fwd: Uint8Array; after: Int32Array;
   /** 從 o 到 q 的走法，t0 是走到月台的時刻。l 是兩段車的 [第幾班, 上車站, 下車站]，沒有第二段時是 -1 */ routes: (o: number, q: number, t0: number) => Way[];
@@ -59,6 +61,7 @@ function netOf(line: Line, plan: Plan, trains: Train[], dir: Dir, p: Params): Ne
   const same = new Set(plan.hardware.platform); // 走到對面就能換車的站
   const fwd = Uint8Array.from({ length: n * n }, (_, x) => Number(ahead(line, Math.floor(x / n), x % n, dir))), after = new Int32Array(tr.length * n);
   tr.forEach((t, k) => t.run.forEach((r, x) => { if (x) after[k * n + t.run[x - 1].i] = k * n + r.i; }));
+  const cap = Float64Array.from({ length: tr.length * n }, (_, x) => p.capacity * ratioAt(line, plan.services[tr[Math.floor(x / n)].service], x % n, dir));
   const halt = plan.services.map((s) => line.stations.map((_, i) => stopsAt(s, i, line)));
   // 各車種、各站的發車表
   const table: { dep: number; k: number }[][][] = plan.services.map((_, s) => Array.from({ length: n }, (_, i) =>
@@ -96,7 +99,7 @@ function netOf(line: Line, plan: Plan, trains: Train[], dir: Dir, p: Params): Ne
     return c;
   };
   const onward: Net['onward'] = (k, o, q, dep) => { const c: Way[] = []; from(c, tr[k].service, k, o, q, dep, 0); return c; };
-  return { line, plan, dir, p, n, tr, at, fwd, after, routes, onward };
+  return { cap, line, plan, dir, p, n, tr, at, fwd, after, routes, onward };
 }
 
 function board(net: Net, od: number[][], step = SAMPLE): Part {
@@ -128,13 +131,13 @@ interface Spread { load: Float64Array; on: Float64Array; off: Float64Array; time
 /** [第一條線的站][第二條線的站] 的人數與總秒數 */
 interface CrossSums { near: number[][]; far: number[][]; people: number[][]; direct: number }
 
-const cumOf = ({ tr, n, p }: Part, load: Float64Array, cum: Float64Array) => {
+const cumOf = ({ tr, n, p, cap }: Part, load: Float64Array, cum: Float64Array) => {
   for (let k = 0; k < tr.length; k++) {
     let v = 0;
     const run = tr[k].run;
     cum[k * n + run[0].i] = 0;
     for (let r = 0; r < run.length - 1; r++) {
-      const ratio = load[k * n + run[r].i] / p.capacity;
+      const ratio = load[k * n + run[r].i] / cap[k * n + run[r].i];
       v += (run[r + 1].arr - run[r].dep + run[r].dep - (r ? run[r].arr : run[r].dep)) * (1 + p.crowdWeight * Math.max(0, ratio - p.crowdStart));
       cum[k * n + run[r + 1].i] = v;
     }
@@ -208,13 +211,13 @@ function spread(parts: Part[], cross: Cross | null, iters: number, known?: Float
   return out;
 }
 
-function report({ line, plan, dir, p, od, n, tr, at, gW, stranded }: Part, { load, on, off, time, stay }: Spread, /** 跨線的站 */ hub = -1): Assignment {
+function report({ line, plan, dir, cap, od, n, tr, at, gW, stranded }: Part, { load, on, off, time, stay }: Spread, /** 跨線的站 */ hub = -1): Assignment {
   // load 以「離開的站」記錄；換成區間 i→i+1（有支線時是 i+1 站的上游→i+1）
   const crowd = plan.services.map((_, s) => Array.from({ length: n - 1 }, (_, sec) => {
     const up = parentOf(line, sec + 1), from = dir > 0 ? up : sec + 1, to = dir > 0 ? sec + 1 : up;
-    let sum = 0, cnt = 0;
-    tr.forEach((t, k) => { if (t.service === s && at[k][from] && at[k][to]) { sum += load[k * n + from]; cnt++; } });
-    return cnt ? (sum / cnt / p.capacity) * 100 : null;
+    let sum = 0, cnt = 0, full = 1;
+    tr.forEach((t, k) => { if (t.service === s && at[k][from] && at[k][to]) { sum += load[k * n + from]; full = cap[k * n + from]; cnt++; } });
+    return cnt ? (sum / cnt / full) * 100 : null;
   }));
   const exchange = plan.services.map((_, s) => {
     const ks = tr.flatMap((t, k) => (t.service === s ? [k] : []));

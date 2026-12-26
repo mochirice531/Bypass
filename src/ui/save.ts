@@ -4,6 +4,7 @@ import { earned, STAR_PAY } from '../core/trust.ts';
 import { JOINTS_EVENTS } from '../data/joint.ts';
 import type { LineDef, LineId } from '../data/line.ts';
 import { LINES, ORDER } from '../data/lines/index.ts';
+import { SYNCS } from '../data/sync.ts';
 import { systemOf, type SystemId } from '../data/network.ts';
 import { SYSTEMS, SYSTEM_IDS } from '../data/systems.ts';
 import { PERIODS } from '../data/periods.ts';
@@ -25,6 +26,7 @@ export interface Progress {
 export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number }
 /** 一處跨線橫渡線。直通車只存在這裡，路線自己的班表不含它 */
 export interface LinkSave { built: boolean; /** 停開是 null */ through: Through | null; /** 完成過聯合要求 */ done: boolean }
+export interface SyncSave { shift: number[]; done: boolean }
 /** 一個鐵路系統一份進度，存在這台電腦的瀏覽器裡，也是匯出檔案的內容 */
 export interface CitySave {
   v: 3; city: SystemId;
@@ -32,10 +34,11 @@ export interface CitySave {
   lines: Partial<Record<LineId, Progress>>;
   /** 城市事件的成績 */ joint: Record<string, Record1>;
   /** 跨線橫渡線，以 Junction.id 為鍵。只有臺北有 */ links: Record<string, LinkSave>;
+  /** 同時發車：各線往後移幾分鐘，與有沒有完成過。以 SyncTask.id 為鍵，沒做過就沒有這一欄 */ sync?: Record<string, SyncSave>;
   /** 出現過的一次性提醒 */ seen: string[];
 }
 /** 臺北沿用原本的位置，舊的進度才接得上 */
-const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu' };
+const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu', taoyuan: 'bypass-city-taoyuan', keikyu: 'bypass-city-keikyu' };
 const LAST = 'bypass-system'; // 上次在哪個系統
 const PLAYED = 'bypass-played'; // 上次玩的路線，不分系統
 /** 只有一條路線時的進度（第 2 版），以及更早每種客流各存一份的第 1 版。只讀取，不刪除 */
@@ -51,9 +54,13 @@ const record = (r: unknown) => object(r) && whole(r.grade, 0, 3) && whole(r.used
 /** 班表與設備要符合這條路線：站數、機廠位置 */
 function checks({ line, level, templates }: LineDef) {
   const n = line.stations.length, station = (x: unknown) => whole(x, 0, n - 1), section = (x: unknown) => whole(x, 0, n - 2);
+  /** 列車長度、加掛的站與讓路的站，只有車輛以「節」計算的路線才有 */
+  const lengths = (x: Record<string, unknown>) => (x.cars === undefined || !!line.cars?.sizes.includes(x.cars as number)) && (x.yields === undefined || (!!line.cars && list(x.yields, station)))
+    && (x.couple === undefined || (!!line.cars && object(x.couple) && line.cars.couple.includes(x.couple.at as number) && x.couple.cars === line.cars.add && (x.couple.side === 'from' || x.couple.side === 'to')));
   const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id !== THRU && x.link === undefined && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
     && station(x.from) && station(x.to) && (x.from as number) < (x.to as number) && linked(line, x.from as number, x.to as number) && list(x.skip, station) && Array.isArray(x.departs) && x.departs.length === 2 && x.departs.every((l) => list(l, second) && l.length <= 40)
-    && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))));
+    && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))))
+    && lengths(x);
   const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && (x as unknown[]).length <= MAX_SERVICES && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
   /** 各時段的班次：時段與車種都要存在。開局班表會替還沒加開的車種先留班次，所以預設的車種也算 */
   const times = (x: unknown, ids: string[]): boolean => object(x) && Object.entries(x).every(([id, own]) => PERIODS.some((p) => p.id === id && id !== 'am') && object(own)
@@ -101,6 +108,13 @@ function readLinks(x: unknown): CitySave['links'] {
   return Object.fromEntries(JUNCTIONS.flatMap((j) => { const v = x[j.id]; return object(v) && typeof v.built === 'boolean' && typeof v.done === 'boolean' ? [[j.id, { built: v.built, through: v.built ? readThrough(j, v.through) : null, done: v.done }]] : []; }));
 }
 
+/** 同時發車：格式不對的略過 */
+function readSync(x: unknown, sys: SystemId): Pick<CitySave, 'sync'> {
+  if (!object(x)) return {};
+  const l = SYNCS.flatMap((t) => { const v = x[t.id]; return systemOf(t.lines[0]) === sys && object(v) && typeof v.done === 'boolean' && list(v.shift, (m) => whole(m, 0, 59)) && (v.shift as number[]).length === t.lines.length ? [[t.id, { shift: v.shift as number[], done: v.done }] as const] : []; });
+  return l.length ? { sync: Object.fromEntries(l) } : {};
+}
+
 export const EMPTY: CitySave = { v: 3, city: 'taipei', last: null, lines: {}, joint: {}, links: {}, seen: [] };
 const isSystem = (x: unknown): x is SystemId => SYSTEM_IDS.includes(x as SystemId);
 /** 整座城市的檔案，或只有淡水信義線的舊檔。壞掉的路線略過，其他照常讀進來；全部讀不到才回傳 null */
@@ -117,7 +131,7 @@ export function parse(text: string): CitySave | null {
   if (asked.length && !Object.keys(lines).length) return null;
   return {
     ...EMPTY, city: sys, lines, last: own(x.last) ? x.last : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
-    joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {}, links: sys === 'taipei' ? readLinks(x.links) : {},
+    joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {}, links: sys === 'taipei' ? readLinks(x.links) : {}, ...readSync(x.sync, sys),
   };
 }
 
@@ -189,8 +203,12 @@ export const trustOf = (def: LineDef, p: Pick<Progress, 'best' | 'records' | 'ex
 export const jointTrust = (id: LineId, save = city) => JOINTS_EVENTS.reduce((a, e) => a + (e.lines.includes(id) ? STAR_PAY[save.joint[e.id]?.grade ?? 0] : 0), 0);
 /** 完成聯合要求給這條路線的額度，兩條線各得一份。拆掉也不收回 */
 export const linkTrust = (id: LineId, save = city) => JUNCTIONS.reduce((a, j) => a + (j.lines.includes(id) && save.links[j.id]?.done ? j.trust : 0), 0);
-/** 這條路線的額度總額，含城市事件與跨線橫渡線 */
-export const fundOf = (def: LineDef, save = city) => trustOf(def, save.lines[def.id]) + jointTrust(def.id, save) + linkTrust(def.id, save);
+/** 完成同時發車給這條路線的額度，每條線各得一份 */
+export const syncTrust = (id: LineId, save = city) => SYNCS.reduce((a, t) => a + (t.lines.includes(id) && save.sync?.[t.id]?.done ? t.trust : 0), 0);
+/** 這條路線的額度總額，含城市事件、同時發車與跨線橫渡線 */
+export const fundOf = (def: LineDef, save = city) => trustOf(def, save.lines[def.id]) + jointTrust(def.id, save) + syncTrust(def.id, save) + linkTrust(def.id, save);
+/** 完成過就一直算完成，之後再移動也不收回 */
+export const keepSync = (id: string, v: SyncSave) => keep({ sync: { ...city.sync, [id]: { ...v, done: v.done || !!city.sync?.[id]?.done } } });
 export const keepLink = (id: string, v: LinkSave) => keep({ links: { ...city.links, [id]: v } });
 /** 只更新一條線給選擇路線的頁面看的現況；還沒玩過的不動 */
 export function keepSum(id: LineId, sum: Summary) {

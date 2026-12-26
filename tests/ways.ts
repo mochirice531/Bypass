@@ -25,6 +25,53 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
       [a({ short: 6 }), c({ 'express-q': 4, short: 8 }), b({ 'express-s': 6, 'express-q': 4 })],
     ];
   })(),
+  TZ: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    const even = of(['express', 8], ['express-c', 8], ['short', 8]), four = of(['express', 8], ['express-c', 4], ['full', 4], ['short', 4]), ten = of(['express-k', 10], ['express-t', 2], ['short', 6]), eight = of(['express-k', 8], ['express', 2], ['short', 8]);
+    return [
+      [of(['express-j', 12], ['short', 4])(), of(['express', 8], ['full', 4], ['short', 12])(), ten(), even()],
+      [even(), four(), ten(), eight()],
+      [even(), four(), ten(), eight()],
+      [four(), ten(), eight()],
+      [four({ 'express-c': 0, full: 0 }), ten({ 'express-k': 8, 'express-t': 0, short: 4 }), eight({ express: 0, short: 4 })],
+    ];
+  })(),
+  A: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    /** 維持直達、加開區間車；直達車多停幾站；開到環北；兩種直達車都開 */
+    const fast = of(['express', 3], ['full', 4], ['short', 3]), many = of(['express-m', 6], ['full', 4]), far = of(['express-h', 3], ['full', 2], ['short', 5]), both = of(['express', 2], ['express-m', 4], ['full', 5]);
+    return [
+      [of(['express', 3], ['full', 5])(), of(['express-m', 3], ['full', 4], ['short', 3])(), of(['express', 3], ['full', 4], ['short', 2])()],
+      [fast(), many(), far(), of(['express-m', 5], ['full', 5])()],
+      [fast(), many(), far(), both()],
+      [fast(), many(), far()],
+      [fast({ short: 2 }), many({ 'express-m': 4 }), fast({ short: 2, full: 3 })],
+    ];
+  })(),
+  KK: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    /** 接長到 12 節、只在神奈川新町以南掛 12 節、兩種快車都開 */
+    const long: Partial<Service> = { cars: 12 }, join: Partial<Service> = { couple: { at: 21, cars: 4, side: 'to' } };
+    const part = of(['express', 10, join], ['full', 6]), fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), all = of(['express', 10, long], ['full', 6]);
+    return [
+      [of(['express', 8, long], ['full', 8])(), of(['express', 8, join], ['full', 8])(), of(['express', 6, long], ['express-r', 4], ['full', 8])()],
+      [part(), fast(), two(), all()],
+      [part(), fast(), two(), all()],
+      [part(), fast(), two()],
+      [part({ express: 8 }), fast({ 'express-k': 6 }), two({ express: 4 })],
+    ];
+  })(),
+  KT: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    const plain = of(['express', 8], ['full', 6], ['express-n', 8]), semi = of(['express', 8], ['express-j', 4], ['short', 4], ['express-n', 8]), stop = of(['express-s', 8], ['full', 6], ['express-n', 8]), both = of(['express-s', 8], ['express-j', 4], ['short', 4], ['express-n', 8]);
+    return [
+      [of(['express', 5], ['full', 10], ['express-n', 8])(), plain(), of(['express-s', 4], ['express-j', 4], ['short', 8], ['express-n', 8])()],
+      [plain(), semi(), of(['express-s', 4], ['express-j', 4], ['short', 8], ['express-n', 8])()],
+      [plain(), semi(), stop(), both()],
+      [plain(), semi(), stop(), both()],
+      [plain({ express: 5, 'express-n': 6 }), semi({ express: 5, 'express-j': 3, 'express-n': 6 }), stop({ 'express-s': 5, 'express-n': 6 }), both({ 'express-j': 2, 'express-n': 6 })],
+    ];
+  })(),
   G: (() => {
     const at = (to: number, f: number, s: number, pm?: Record<string, number>): Way => ({ run: [['short', s, { to }], ['full', f]], hw: to === 11 ? {} : { points: { [to]: 'siding' } }, pm });
     return [

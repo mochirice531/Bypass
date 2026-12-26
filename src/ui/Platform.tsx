@@ -4,7 +4,9 @@ import { leavesOf, linked } from '../core/route.ts';
 import { EXTRA_COLOR, fullOf, places } from '../core/surge.ts';
 import { aboard, alighted, hasOuter, placed, visits, type Visit } from '../core/platform.ts';
 import { SurgeScene } from '../core/scene.ts';
-import { seats } from '../core/params.ts';
+import { paramsOf, seats } from '../core/params.ts';
+import { carsAt, ratioAt } from '../core/cars.ts';
+import { CROWD } from '../core/live.ts';
 import { Feed } from './Surge.tsx';
 import type { Surge } from './useSurge.ts';
 import { current, jumps, subscribe } from './clock.ts';
@@ -82,7 +84,7 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
     const c = ref.current!, g = c.getContext('2d')!, r = devicePixelRatio || 1;
     c.width = Math.round(W * r); c.height = Math.round(H * r);
     // ---- 版面：中間是島式月台，靠月台的軌道停車，外側軌道讓別的車通過 ----
-    const cars = plan.hardware.long ? 8 : CARS, outer = hasOuter(base, at), far = plan.hardware.platform.includes(at), rim = far ? 9 : 0;
+    const cars = base.line.cars ? base.line.cars.platforms[at] : plan.hardware.long ? 8 : CARS, outer = hasOuter(base, at), far = plan.hardware.platform.includes(at), rim = far ? 9 : 0;
     const band = Math.max(20, Math.min(42, H * (outer ? 0.135 : 0.17))), tracks = band * (outer ? 2 : 1), top = rim + tracks + 5, bottom = H - rim - tracks - 5, deep = bottom - top;
     const long = Math.min(W * 0.7, 1150), car = long / cars, gap = Math.max(1.5, car * 0.03), x0 = (W - long) / 2, wide = band - 8, span = W / 2 + long / 2 + 90, apart = Math.min(span - 10, long + 150);
     const doors = Array.from({ length: cars * DOOR }, (_, k) => x0 + Math.floor(k / DOOR) * car + ((k % DOOR) + 0.5) * (car / DOOR)), pitch = car / DOOR;
@@ -168,12 +170,12 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
       // ---- 列車 ----
       const open = [false, false];
       for (const k of [0, 1]) for (const { v: x, at: p } of here[k]) {
-        const m = DIRS[k], fore = m > 0, /** 月台在軌道的哪一側 */ below = k ? 1 : -1, y = railY(k, x.outer), left = x0 + p * m, on = aboard(x, t), full = Math.min(1, on / fullOf(base)), color = x.service.color, still = x.stops && t >= x.arr && t <= x.dep;
+        const m = DIRS[k], fore = m > 0, /** 月台在軌道的哪一側 */ below = k ? 1 : -1, y = railY(k, x.outer), left = x0 + p * m, on = aboard(x, t), ratio = base.line.cars ? ratioAt(base.line, x.service, at, m) : 1, full = Math.min(1, on / (base.line.cars ? CROWD.limit * seats(plan.hardware, paramsOf(base.line)) * ratio : fullOf(base))), own = base.line.cars ? Math.min(cars, carsAt(base.line, x.service, at, m)) : cars, first = (cars - own) >> 1, last = first + own - 1, color = x.service.color, still = x.stops && t >= x.arr && t <= x.dep;
         if (still && !x.outer) open[k] = true;
-        for (let n = 0; n < cars; n++) {
-          const cx = left + n * car + gap / 2, cw = car - gap, head = fore ? n === cars - 1 : n === 0, rr = Math.min(9, wide * 0.35);
+        for (let n = first; n <= last; n++) {
+          const cx = left + n * car + gap / 2, cw = car - gap, head = fore ? n === last : n === first, rr = Math.min(9, wide * 0.35);
           if (cx > W || cx + cw < 0) continue;
-          const [a, b] = [n === 0 ? rr : 2, n === cars - 1 ? rr : 2];
+          const [a, b] = [n === first ? rr : 2, n === last ? rr : 2];
           g.beginPath(); g.roundRect(cx, y - wide / 2, cw, wide, [a, b, b, a]); g.fillStyle = '#fff'; g.fill();
           // 車上的人
           const count = Math.round(full * max);
@@ -185,8 +187,8 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
           if (still && (!x.outer || far)) for (let d = 0; d < DOOR; d++) { const u = left + n * car + (d + 0.5) * pitch, dw = Math.min(12, pitch * 0.42); g.fillStyle = '#fff'; g.fillRect(u - dw / 2, y - (x.outer ? -below : below) * (wide / 2) - 2.5, dw, 5); }
         }
         // 車尾寫系統與擁擠程度，車頭標第幾組
-        const back = fore ? left - 8 : left + long + 8;
-        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = fore ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / seats(plan.hardware)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
+        const back = fore ? left + first * car - 8 : left + (last + 1) * car + 8;
+        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = fore ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / (seats(plan.hardware, base.line.cars && paramsOf(base.line)) * ratio)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
         if (x.tag) { const u = fore ? left + long + 14 : left - 14; g.beginPath(); g.arc(u, y, 10, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.font = `700 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(x.tag), u, y + 1); }
       }
 

@@ -1,6 +1,8 @@
 import type { Goal, Level } from '../data/line.ts';
 import type { Dir, Line, Meet, Plan, Result } from './types.ts';
 import { HOUR } from './params.ts';
+import { overlong, ratioAt, unitOf } from './cars.ts';
+import { poolUse } from './pools.ts';
 import { norm } from './timetable.ts';
 import { above, ahead, hops, leavesOf, parentOf, stopsAt } from './route.ts';
 import { turnSpots } from './hardware.ts';
@@ -53,8 +55,12 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     const near = [...turnSpots(line, plan.hardware, side), ...(side === 'to' ? leavesOf(line) : [0])].filter((i) => (side === 'to' ? i !== s.from && above(line, s.from, i) : i !== s.to && above(line, i, s.to))).sort((a, b) => hops(line, a, x.station) - hops(line, b, x.station))[0];
     return no('turn', `${s.name}在${name(x.station)}無法掉頭，正線上不能折返。${near === undefined ? '請改用其他端點' : `最近能掉頭的是${name(near)}${plan.hardware.depot.includes(near) ? '（機廠）' : ''}，請改到那裡`}，或增設掉頭設備。`);
   }
+  const long = overlong(line, plan)[0];
+  if (long) return no('stops', `${name(long.station)}的月台只停得下 ${long.max} 節，${plan.services[long.service].name}有 ${long.cars} 節。把車改短，或不要停這一站。`);
   // 車不夠時蓋什麼都沒用，所以先於撞線提醒
-  if (r.fleet > level.fleet) return no('fleet', `車輛超過上限 ${r.fleet - level.fleet} 組，先少開幾班或縮短行駛區間${r.conflicts.length ? '，再處理撞線' : ''}。`);
+  if (r.fleet > level.fleet) return no('fleet', `車輛超過上限 ${r.fleet - level.fleet} ${unitOf(line)}，先少開幾班${line.cars ? '、把車改短，' : ''}或縮短行駛區間${r.conflicts.length ? '，再處理撞線' : ''}。`);
+  const lack = poolUse(line, plan, r).find((x) => x.used > x.all);
+  if (lack) return no('fleet', `${lack.name}只有 ${lack.all} 組，這份班表要 ${lack.used} 組。少開幾班${lack.name}，別種車不能代替。`);
   if (r.conflicts.length) return no('conflict', `還有 ${r.conflicts.length} 處撞線。`);
   const tight = shortDwells(plan, r);
   if (tight.length) {
@@ -69,7 +75,7 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     achieved++;
   }
   const next = level.goals[achieved];
-  return { achieved, blocked: null, message: next ? gapText(line, level, plan, r, next) : `全部目標達成，留下 ${reserve} 組預備車。還能再省嗎？` };
+  return { achieved, blocked: null, message: next ? gapText(line, level, plan, r, next) : `全部目標達成，留下 ${reserve} ${unitOf(line)}預備車。還能再省嗎？` };
 }
 /** 離目標 g 還差什麼 */
 export function gapText(line: Line, level: Level, plan: Plan, r: Result, g: Goal): string {
@@ -84,7 +90,7 @@ export function gapText(line: Line, level: Level, plan: Plan, r: Result, g: Goal
   const most = r.up.crowd.map((row) => Math.max(0, ...row.map((x) => x ?? 0))), k = most.indexOf(Math.min(...most));
   // 只有新手教學指出哪一種車比較空。其他路線要自己比較，直接說出來就沒有題目了
   const idle = level.spot && plan.services.length > 1 && most[k] < g.peak * 0.85 ? `有一種車最擠也只有 ${Math.round(most[k])}%，找出它，少開幾班。` : '';
-  return `現在剩 ${reserve} 組預備車，目標是留下 ${g.reserve} 組。${idle}`;
+  return `現在剩 ${reserve} ${unitOf(line)}預備車，目標是留下 ${g.reserve} ${unitOf(line)}。${idle}`;
 }
 
 /** 一整天的判定：早尖峰五級都成立後，才看晚尖峰。pm 是 null 表示傍晚還沒算好 */
@@ -102,12 +108,12 @@ export function extrasMet(level: Level, v: Verdict, r: Result): string[] {
 }
 
 /** 主要方向上，每小時有多少人搭乘的車會擠到 pct% 以上 */
-export function packed(line: Line, r: Result, pct: number) {
-  const max = (pct / 100) * r.capacity;
+export function packed(line: Line, r: Result, pct: number, /** 列車長度可以不同的路線才需要 */ plan?: Plan) {
+  const max = (pct / 100) * r.capacity, own = (t: Result['trains'][number], i: number) => (line.cars && plan ? ratioAt(line, plan.services[t.service], i, t.dir) : 1);
   return r.trains.reduce((sum, t, k) => {
     if (t.dir !== line.peakDir) return sum;
-    let load = 0, top = 0;
-    for (const x of t.run) if (Number.isInteger(x.i)) { load += r.riders[k].on[x.i] - r.riders[k].off[x.i]; top = Math.max(top, load); }
-    return sum + (top > max ? top : 0);
+    let load = 0, top = 0, over = false;
+    for (const x of t.run) if (Number.isInteger(x.i)) { load += r.riders[k].on[x.i] - r.riders[k].off[x.i]; top = Math.max(top, load); if (load > max * own(t, x.i)) over = true; }
+    return sum + (over ? top : 0);
   }, 0);
 }

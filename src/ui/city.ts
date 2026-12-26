@@ -2,6 +2,7 @@ import type { LineDef, LineId } from '../data/line.ts';
 import { jointReady } from '../core/joint.ts';
 import { JOINTS_EVENTS, type JointEvent } from '../data/joint.ts';
 import { LINES, UNLOCK } from '../data/lines/index.ts';
+import { SYNCS, type SyncTask } from '../data/sync.ts';
 import { JUNCTIONS, type Junction } from '../data/junctions.ts';
 import { mostTrust, spentOn } from '../core/trust.ts';
 import { waitOf } from '../core/goals.ts';
@@ -12,6 +13,10 @@ import { cityNow, fundOf, othersTrust, systemNow, type CitySave, type Summary } 
 export const built = () => systemNow().order.filter((id) => LINES[id]);
 /** 這個系統的城市事件 */
 export const joints = () => JOINTS_EVENTS.filter((e) => e.lines.every((id) => built().includes(id)));
+
+/** 這個系統的同時發車 */
+export const syncs = () => SYNCS.filter((t) => t.lines.every((id) => built().includes(id)));
+export const syncOpen = (t: SyncTask) => t.lines.every(lineDone);
 
 /** 還差幾億才能玩；0 表示已經開放 */
 export const lacks = (id: LineId) => Math.max(0, (UNLOCK[id] ?? 0) - (UNLOCK[id] ? othersTrust(id) : 0));
@@ -34,7 +39,7 @@ export function roomOf(id: LineId, free = false, save: CitySave = cityNow()): nu
 }
 /** 開局的路線與城市事件都完成，就是完成這個系統 */
 export const opening = () => built().filter((id) => !UNLOCK[id]);
-export const jointsDone = () => joints().filter((e) => cityNow().joint[e.id]).length;
+export const jointsDone = () => joints().filter((e) => cityNow().joint[e.id]).length + syncs().filter((t) => cityNow().sync?.[t.id]?.done).length;
 export const cityDone = () => opening().every(lineDone) && jointsDone() >= systemNow().finale;
 
 /** 早尖峰的結果整理成現況 */
@@ -52,8 +57,9 @@ const now = (id: LineId) => { const s = stateOf(LINES[id]!, cityNow().lines[id]?
 export function opens(id: LineId, pay: number, done: boolean): string[] {
   const lines = built().filter((x) => x !== id && lacks(x) > 0 && lacks(x) <= pay).map((x) => `新路線：${LINES[x]!.line.name}開放了。`);
   const events = done ? joints().filter((e) => e.lines.includes(id) && !cityNow().joint[e.id] && e.lines.every((x) => x === id || lineDone(x))) : [];
+  const sync = done ? syncs().filter((t) => t.lines.includes(id) && !cityNow().sync?.[t.id]?.done && t.lines.every((x) => x === id || lineDone(x))) : [];
   const links = done ? junctions().filter((j) => j.lines.includes(id) && !cityNow().links[j.id]?.built && j.lines.every((x) => x === id || lineDone(x))) : [];
-  return [...lines, ...events.map((e) => `城市事件：${e.name}可以挑戰了。`), ...links.map((j) => `跨線橫渡線：${j.name}可以蓋了。`)];
+  return [...lines, ...events.map((e) => `城市事件：${e.name}可以挑戰了。`), ...sync.map((t) => `城市任務：${t.station}的${t.name}可以排了。`), ...links.map((j) => `跨線橫渡線：${j.name}可以蓋了。`)];
 }
 /** 只推薦一條線，並說明理由：第一次玩、離城市事件最近的、還沒玩過的、最擠的 */
 export function recommend(): { id: LineId; why: string } | null {
