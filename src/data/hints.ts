@@ -11,6 +11,7 @@ export interface Now {
   spent: number; // 已用的建設額度
   loops: number; // 有待避線的站數
   sites: number; // 路線圖上標出幾個待避線候選站
+  over?: boolean; // 第一件疏運：照現在的安排月台會滿，還有預備車可以排
   lesson: boolean; // 新手教學中：下一步由 lessonStep 指
   surge: 'plan' | 'run' | 'done' | null; desk: 'track' | 'table'; placed: number; // 疏運的階段、目前分頁、已排幾組
 }
@@ -33,6 +34,8 @@ export interface Hint {
   idle?: number;
   /** 開場說明：一則接一則，看完才讓「加開區間車」閃爍。文字裡的 {…} 由現況填入 */
   tour?: true;
+  /** 說明最後一則的按鈕：直接替玩家按下照亮的按鈕 */
+  act?: string;
   /** 只是指出來看，按在圈內不會執行那個按鈕 */
   look?: true;
   /** 新手教學的下一步：還沒做到就會再出現，不記進「看過的提示」 */
@@ -44,7 +47,7 @@ export const HINTS: Hint[] = [
   { id: 'rate', target: 'rate', title: '混雜率 {rate}%', more: '100% 是剛好載滿，數字越大越擠', tour: true, look: true, mode: 'route', idle: 1.6, ready: opening, done: begun },
   { id: 'jam', target: '[data-spot="{spot}"]', title: '{name}塞爆了', more: '車太滿，每小時約 {left} 人上不了車', tour: true, look: true, mode: 'route', ready: (n) => opening(n) && n.jam, done: begun },
   { id: 'system', target: 'mode-system', title: '人太多，就改班表', more: '在「運行系統」調整車種與班距', tour: true, look: true, mode: 'route', ready: opening, done: begun },
-  { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', tour: true, mode: 'system', ready: opening, done: begun },
+  { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', act: '加開區間車', tour: true, mode: 'system', ready: opening, done: begun },
   { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向。傍晚的人潮會反過來', ready: (n) => calm(n) && n.best >= 5 && n.period === 'pm' && n.own },
   { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && !n.lesson && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
   { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites }, // 正在選候選站時先不打斷
@@ -53,7 +56,8 @@ export const HINTS: Hint[] = [
   { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「軌道」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
   { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
   { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && !n.lesson && n.best >= 4 },
-  { id: 'lane', target: 'lane', title: '點這條軸，排一班車', more: '人多的時候到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },
+  { id: 'lane', target: 'lane', title: '點這裡，排一班車', more: '月台快滿時到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },
+  { id: 'lane-more', target: 'lane', title: '一班不夠，再排一班', more: '不然到了這時候，月台又會滿', ready: (n) => n.surge === 'plan' && n.desk === 'track' && n.placed === 1 && !!n.over, done: (n) => n.placed > 1 },
   { id: 'begin', target: 'begin', title: '排好就開始', more: '進行中隨時能暫停、加派或調整', ready: (n) => n.surge === 'plan' && n.placed > 0, done: (n) => n.surge === 'run' },
   { id: 'evening', target: 'more-pm', title: '按 ＋，只加傍晚的班次', more: '停靠站和軌道全天共用，只有班距分開', mode: 'system', idle: 3, ready: (n) => calm(n) && n.best >= 5 && n.best < 7 && n.period === 'pm' && n.mode === 'system', done: (n) => n.own },
   { id: 'goals', target: 'goals', title: '新要求，順序不限', more: '點開看是誰提的、還差多少', ready: (n) => calm(n) && n.best >= 7 && n.mode !== 'route' },
@@ -68,8 +72,9 @@ export interface Course {
   best: number; mode: Mode; full: number; short: number; express: number;
   /** 現在這一版為什麼不能開 */ blocked: 'conflict' | 'fleet' | null;
   /** 解得開撞線的車站；undefined 是還在找 */ site: number | null | undefined;
+  /** 區間車沒有經過最擠的那一段 */ astray?: boolean;
   loops: number; /** 正打開哪一站的面板 */ open: number | null; /** 打開的那一站有待避線 */ built: boolean;
-  names: { site: string; fleet: string };
+  names: { site: string; fleet: string; /** 最擠的那一段 */ busy?: string };
 }
 const step = (target: string, title: string, more: string, rest: Partial<Hint> = {}): Hint => ({ id: 'step', target, title, more, idle: 1.2, step: true, ready: () => true, ...rest });
 /** 編排班表的一步：照亮那種車的 ＋ 或 − */
@@ -85,6 +90,7 @@ export function lessonStep(n: Course): Hint | null {
   const elsewhere = () => (n.mode !== 'hard' ? step('mode-hard', '待避線能換地方', '到「軌道」拆掉它，再挑別的站', { idle: 4 })
     : n.open !== null && n.built ? step('build-passing', '按「拆除」', '額度會空出來，再蓋到別站') : step('loop', '點有待避線的站', '拆掉它，換一站試試', { mode: 'hard' }));
   if (!n.full) return tap('add-full', '加開全程車', '每一站都要有車停');
+  if (n.short && n.astray) return tap('ends-short', '區間車跑錯段了', `起訖站要包含最擠的${n.names.busy}`, 4);
   if (n.blocked === 'fleet') return tap(less(n.full > 8 ? 'full' : n.short > 6 ? 'short' : n.express > 2 ? 'express' : 'full'), '車不夠了，按 −', n.names.fleet);
   if (n.blocked === 'conflict') {
     // 有快車才需要待避線；達成第三級以後改調班距
@@ -119,4 +125,4 @@ export const TOUR = HINTS.filter((h) => h.tour);
 /** 把現況填進文字與目標 */
 export const fillHint = (h: Hint, facts: Record<string, string | number>): Hint => { const f = (t: string) => t.replace(/\{(\w+)\}/g, (_, k: string) => String(facts[k] ?? '')); return { ...h, target: f(h.target), title: f(h.title), more: f(h.more) }; };
 /** 已經開放、可以在選單重看的提示。只有疏運中才看得到的不列；開場說明只列第一則，會接著播完 */
-export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'begin'].includes(h.id) && (!h.tour || h === TOUR[0]) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : h.id === 'trust' || h.id === 'goals' ? 'system' : n.mode }));
+export const replayable = (n: Now) => HINTS.filter((h) => !['lane', 'lane-more', 'begin'].includes(h.id) && (!h.tour || h === TOUR[0]) && h.ready({ ...n, surge: null, best: h.id === 'headway' && n.best >= 1 ? 1 : n.best, mode: h.id === 'hard' ? 'route' : h.id === 'trust' || h.id === 'goals' ? 'system' : n.mode }));

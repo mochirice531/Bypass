@@ -75,7 +75,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
               <svg viewBox="0 0 12 18" aria-hidden="true"><path d="M2 4h8M2 9h8M2 14h8" /></svg>
             </button>
             <i style={{ background: paint(s) }} />{daily ? <b>{s.name}</b> : <NameField service={s} onName={(text) => edit((p) => { const services = rename(p.services, s.id, text); return services === p.services ? p : { ...p, services }; })} />}
-            {tools.has('stops') && !daily ? <span className="ends">
+            {tools.has('stops') && !daily ? <span className="ends" data-hint={`ends-${s.id}`}>
               <select aria-label={`${s.name}起站`} value={s.from} onChange={(e) => set(k, setEnd(s, 'from', +e.target.value, line))}>{opt('from', (i) => i !== s.to && above(line, i, s.to))}</select>
               <span aria-hidden="true">⇄</span>
               <select aria-label={`${s.name}訖站`} value={s.to} onChange={(e) => set(k, setEnd(s, 'to', +e.target.value, line))}>{opt('to', (i) => i > s.from && (linked(line, i, s.from) || line.parent !== undefined))}</select>

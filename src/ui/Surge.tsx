@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { above, ahead, farEnd, hops, isFork, leavesOf, within } from '../core/route.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { news } from '../core/brief.ts';
-import { arrived, callOf, crowdest, fullOf, gone, HOLD, most, openAt, orderOf, park, people, places, remaining, soonest, usual, type Dispatch, type Outcome, type SurgeBase } from '../core/surge.ts';
+import { arrived, callOf, crowdest, fullOf, gone, HOLD, most, openAt, orderOf, park, people, places, remaining, soonest, urge, usual, type Dispatch, type Outcome, type SurgeBase } from '../core/surge.ts';
 import { turnAt } from '../core/hardware.ts';
 import { HOUR } from '../core/params.ts';
 import type { Dir } from '../core/types.ts';
@@ -20,6 +20,8 @@ function Tiers({ event: e, got }: { event: SurgeEvent; got: number }) {
 }
 const fmt = (v: number) => Math.round(v).toLocaleString('en-US');
 export const near = (v: number) => fmt(Math.round(v / 100) * 100);
+/** 即時人數：和路線圖上的數字一樣，取到十位 */
+const tens = (v: number) => fmt(Math.round(v / 10) * 10);
 /** 含秒的時刻，用在微調 */
 export const stamp = (e: SurgeEvent, t: number) => `${eventClock(e, t)}:${two(Math.round(t % 60))}`;
 export { eventClock, refuge };
@@ -152,8 +154,10 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
         {cut && <i className="cut" style={{ left: pct(cut.from), width: `${((cut.to - cut.from) / e.end) * 100}%` }} />}
         <Playhead end={e.end} into={nowRef} />
       </div>
-      <div className="extras" data-hint="lane" ref={lane} style={{ height: rows.n * 28 + 4 }} title={open ? '點空白處，排一組車在這個時刻到站' : undefined}
-        onClick={(c) => { if (open && c.target === c.currentTarget) acts.aim(timeAt(c.clientX)); }}>
+      <div className="extras" data-reach ref={lane} style={{ height: rows.n * 28 + 4 }} title={open ? '點空白處，排一組車在這個時刻到站' : undefined}
+        onClick={(c) => { if (open && !(c.target as Element).closest('.train')) acts.aim(timeAt(c.clientX)); }}>
+        {/* 聚光提示照這裡：下一班車最晚要到的時刻 */}
+        {phase === 'plan' && <i className="cue" data-hint="lane" style={{ left: pct(urge(base, out) ?? e.end / 2) }} />}
         {!xs.length && open && <span className="mute">{e.block && phase === 'plan' ? '故障發生後才能派車' : '點這條軸，排一組預備車在那個時刻到站'}</span>}
         {xs.map((x, k) => {
           const at = drag?.k === k ? drag.to : calls[k];
@@ -261,9 +265,9 @@ export function Feed({ ev: { base, xs, out, phase } }: { ev: Surge }) {
 export function SurgeStats({ base, out, xs }: { base: SurgeBase; out: Outcome; xs: Dispatch[] }) {
   const t = useTime(), e = base.event, now = places(e).reduce((a, i) => a + out.platform(i, t), 0), top = crowdest(base, out, t).v, ways = out.split(e.place, t);
   return <dl>
-    <div className="big"><dt>最擠的月台</dt><dd className={top > e.limit ? 'over' : ''}>{near(top)}<small> / {fmt(e.limit)} 人</small></dd></div>
+    <div className="big"><dt>現在最擠的月台</dt><dd className={top > e.limit ? 'over' : ''}>{tens(top)}<small> / {fmt(e.limit)} 人</small></dd></div>
     <div><dt>已出發 / 已排</dt><dd>{xs.filter((x) => gone(x, t)).length} / {xs.length}<small>　共 {most(base)} 組</small></dd></div>
-    {ways.length ? ways.map((w) => <div key={w.kid}><dt>要去{leavesOf(base.line).filter((l) => l === w.kid || above(base.line, w.kid, l)).map((l) => spot(base, l)).join('・')}</dt><dd>{near(w.people)}<small> 人</small></dd></div>).concat(<div key="back" title="平常的車會載走"><dt>往{spot(base, 0)}方向</dt><dd>{near(out.waiting(-1, e.place, t).all)}<small> 人</small></dd></div>) : <div><dt>還在月台</dt><dd>{near(now)}<small> 人</small></dd></div>}
+    {ways.length ? ways.map((w) => <div key={w.kid}><dt>要去{leavesOf(base.line).filter((l) => l === w.kid || above(base.line, w.kid, l)).map((l) => spot(base, l)).join('・')}</dt><dd>{near(w.people)}<small> 人</small></dd></div>).concat(<div key="back" title="平常的車會載走"><dt>往{spot(base, 0)}方向</dt><dd>{near(out.waiting(-1, e.place, t).all)}<small> 人</small></dd></div>) : <div><dt>還在月台</dt><dd>{tens(now)}<small> 人</small></dd></div>}
     <div><dt>已湧入</dt><dd>{Math.round((arrived(e, t) / people(e)) * 100)}<small> %</small></dd></div>
   </dl>;
 }
@@ -293,5 +297,6 @@ export function advice(b: SurgeBase, xs: Dispatch[], o: Outcome) {
   }
   if (o.grade === 3) return '';
   if (e.block) return `用 ${e.best} 組以內就有 3 顆星。等月台人更多時再派，一組就夠。`;
+  if (empty && empty.carried > fullOf(b) * 0.95) return `用 ${e.best} 組以內就有 3 顆星。每組都載滿了，要省一組，得讓平常的車多載一點${e.cut ? '' : `：用臨時班表讓${spot(b, e.place)}多停幾班車`}。`;
   return empty ? `用 ${e.best} 組以內就有 3 顆星。第 ${empty.k} 組只載了 ${near(empty.carried)} 人，試著省下它。${e.cut ? '' : `省不掉時，用臨時班表讓${spot(b, e.place)}多停幾班車也有用。`}` : '';
 }

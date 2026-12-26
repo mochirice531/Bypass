@@ -14,6 +14,12 @@ export function buildOD(line: Line, p: Params): number[][] {
   return m;
 }
 
+/** 往這個方向，人最多的區間 */
+export function busiest(od: number[][], dir: Dir, line: Tree) {
+  const load = od.slice(1).map((_, i) => sectionFlow(od, i, dir, line).total);
+  return load.indexOf(Math.max(...load));
+}
+
 /** 通過某區間（i 到 i+1）的人從哪裡來、到哪裡去。有支線的路線一定要給 line */
 export function sectionFlow(od: number[][], section: number, dir: Dir, line?: Tree) {
   const n = od.length, from = new Array<number>(n).fill(0), to = new Array<number>(n).fill(0);

@@ -37,6 +37,8 @@ export interface SurgeActs {
   move(k: number, arrival: number): void; step(k: number, by: 1 | -1): void; change(k: number, patch: Partial<Order>): void; cancel(k: number): void;
   select(k: number | null): void;
 }
+/** 【晚多久要說明】點時間軸後，實際到站比點的時刻晚幾秒 */
+const LATE = 120;
 const FULL = '前後的車太密，排不進去。換個時刻試試。';
 export const endOf = (o: Outcome, b: SurgeBase) => (o.fail ? o.fail.t : Math.min(b.event.end, o.clear! + 60));
 
@@ -82,10 +84,10 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       return v.xs.length < most(v.base) ? '' : v.xs.length < v.base.reserve ? `這次最多派 ${most(v.base)} 組，都用完了。拖動標記可以改時刻。` : '預備車都排好了。拖動標記可以改時刻。';
     };
     const stuck = (v: Surge, x: Dispatch) => say(v, `第 ${v.xs.indexOf(x) + 1} 組要在那條袋狀軌掉頭，先改那一組。`);
-    const add = (v: Surge, x: Dispatch | null) => {
+    const add = (v: Surge, x: Dispatch | null, note: Surge['note'] = null) => {
       if (!x) { say(v, FULL); return; }
       play('tap');
-      set(v, { xs: [...v.xs, x], sel: v.xs.length, note: null });
+      set(v, { xs: [...v.xs, x], sel: v.xs.length, note });
     };
     const swap = (k: number, find: (v: Surge, x: Dispatch, others: Dispatch[], first: number) => Dispatch | null) => {
       const l = live(), x = l?.v.xs[k];
@@ -149,7 +151,9 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
           const c = callOf(b, x).arr, score = Math.max(0, Math.abs(c - arrival) - 60) * 100 + (c - x.t);
           if (score < low) { low = score; pick = x; }
         }
-        add(v, pick);
+        // 剩下的車都停得太遠時會晚很多，要說原因
+        const c = pick && callOf(b, pick);
+        add(v, pick, c && c.arr - arrival > LATE ? { text: `剩下的預備車在${yardName(b, pick!.yard)}，最快 ${eventClock(b.event, c.arr)} 才到${b.line.stations[c.i].name}。要早一點，就先停到近一點的地方。`, t: current().time } : null);
       },
       move: (k, arrival) => swap(k, (v, x, others, first) => arriveAt(v.base, v.parking, others, orderOf(x), arrival, callOf(v.base, x).arr - x.t, first)),
       step: (k, by) => {

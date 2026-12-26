@@ -14,13 +14,15 @@ import { conflictNote } from './core/notes.ts';
 import { ArrowIcon, Check, ClockIcon, Coin, DiagramIcon, HardIcon, MapIcon, MenuIcon, Money, NextIcon, PlatformIcon, RouteIcon, Say, Stars, starText, SystemIcon } from './ui/icons.tsx';
 import { Board, PICT } from './ui/Board.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
-import { bestSite } from './core/evaluate.ts';
+import { bestSite, getOD } from './core/evaluate.ts';
+import { busiest } from './core/demand.ts';
+import { paramsOf } from './core/params.ts';
 import { fillHint, lessonStep, HINTS, replayable, TOUR, type Hint, type Now } from './data/hints.ts';
 import { adopt, cityNow, download, jointTrust, keepLine, keepSum, learned, linkTrust, mayAdopt, pickFile, systemNow, type Progress } from './ui/save.ts';
 import { prepareCut } from './core/cut.ts';
 import { sudden } from './data/events.ts';
 import { Poster } from './ui/Poster.tsx';
-import { places, prepare, simulate, timed } from './core/surge.ts';
+import { most, places, prepare, simulate, timed } from './core/surge.ts';
 import { forksOf, leavesOf, parentOf } from './core/route.ts';
 import { Feed, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
 import { Pay, SurgeStation, SurgeStatus } from './ui/SurgeStatus.tsx';
@@ -378,7 +380,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   const usual0 = kept0 ?? normal.current, waiting0 = !kept0 && normal.pending, used0 = temp ? trial.current : usual0, busy = job?.cut ? !cutNow : waiting0 || (!!temp && trial.pending);
   const check = useMemo(() => (used0 && !busy ? judge(lineOf(jobAt), levelOf(jobAt), used0.plan, used0.result) : null), [used0, busy, jobAt]);
   /** 臨時班表不要求小站的旅行時間，其他規則和平常相同 */
-  const halt = job?.cut ? cutNow?.halt ?? null : check?.blocked && check.blocked !== 'local' ? check.message : null;
+  const halt = job?.cut ? cutNow?.halt ?? null : check?.blocked && check.blocked !== 'local' ? (check.blocked === 'fleet' ? `車輛超過上限 ${used0!.result.fleet - levelOf(jobAt).fleet} 組，先少開幾班，或停開一種車。` : check.message) : null;
   const clash = useMemo(() => { const v = usual0 && !waiting0 ? judge(lineOf(jobAt), levelOf(jobAt), usual0.plan, usual0.result).blocked : null; return !!v && v !== 'local'; }, [usual0, waiting0, jobAt]);
   useEffect(() => { if (job && !sudden(job) && !waiting0 && clash && !asIs) setStrict(plan); }, [job, waiting0, clash, asIs, plan]);
   const first0 = useMemo(() => { if (!job || !usual0 || waiting0 || clash) return null; const b = prepare(eventLine(lineAt(job.hour), job), job, usual0.plan, usual0.result, level.fleet); return { ...b, event: timed(b) }; }, [job, usual0, waiting0, clash]);
@@ -416,7 +418,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   }, [am, best]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 新手引導：同時只出現一則，已經自己做過的不再出現 ----
-  const now: Now = { best, tools, mode, diagram, period: period.id, own: differs(plan, 'pm'), full: Math.max(0, ...plan.services.filter((s) => s.id.startsWith('full')).map((s) => s.departs[0].length)), short: plan.services.some((s) => s.id.startsWith('short')), jam: !!jam, spent, loops: plan.hardware.passing.length, sites: sites.length, lesson, surge: ev?.phase ?? null, desk, placed: ev?.xs.length ?? 0 };
+  const now: Now = { best, tools, mode, diagram, period: period.id, own: differs(plan, 'pm'), full: Math.max(0, ...plan.services.filter((s) => s.id.startsWith('full')).map((s) => s.departs[0].length)), short: plan.services.some((s) => s.id.startsWith('short')), jam: !!jam, spent, loops: plan.hardware.passing.length, sites: sites.length, lesson, surge: ev?.phase ?? null, desk, placed: ev?.xs.length ?? 0, over: !!ev?.out.fail && !surged && ev.xs.length < most(ev.base) };
   const facts = { rate: Math.round(am?.result.peak?.value ?? 0), spot: jam?.i ?? 0, name: jam ? name(jam.i) : '', left: jam ? fmt(jam.left) : '' };
   const seen = useRef(new Set<string>());
   const showHint = (h: Hint, wait = 120) => {
@@ -437,11 +439,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
   /** 開場說明還沒講完：先不讓按鈕閃爍，免得一進來只看到它 */
   const touring = tutorial && guided && !all && TOUR.some((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now));
   const rate = (type: string) => { const s = plan.services.find((x) => x.id.startsWith(type)); return s ? Math.max(1, s.departs[0].length) : 0; }, stuck = amV?.blocked, at = pop?.kind === 'station' && mode === 'hard' ? pop.i : null;
+  /** 早上人最多的那一段；教學中用來看區間車有沒有跑錯段 */
+  const busy1 = useMemo(() => { const l = lineOf('am'); return lesson ? busiest(getOD(l, paramsOf(l)), l.peakDir, l) : null; }, [lesson, lineOf]);
+  const local = plan.services.find((s) => s.id.startsWith('short')), astray = busy1 !== null && !!local && !(local.from <= busy1 && local.to > busy1);
   const todo = !lesson || touring || ev || !am || (stuck && stuck !== 'conflict' && stuck !== 'fleet') ? null : lessonStep({
-    best, mode: diagram ? 'system' : mode, full: rate('full'), short: rate('short'), express: rate('express'), blocked: (stuck ?? null) as 'conflict' | 'fleet' | null, loops: plan.hardware.passing.length, open: at, built: at !== null && plan.hardware.passing.includes(at),
+    best, mode: diagram ? 'system' : mode, full: rate('full'), short: rate('short'), express: rate('express'), blocked: (stuck ?? null) as 'conflict' | 'fleet' | null, astray, loops: plan.hardware.passing.length, open: at, built: at !== null && plan.hardware.passing.includes(at),
     // 只加一處不夠、額度又蓋不完時，改調班距
     site: stuck !== 'conflict' ? null : period.id !== 'am' || advice === undefined ? undefined : advice && !advice.left && lit ? lit.i : null,
-    names: { site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} 組車，這份班表要 ${am.result.fleet} 組` },
+    names: { busy: busy1 === null ? '' : `${name(busy1)}到${name(busy1 + 1)}`, site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} 組車，這份班表要 ${am.result.fleet} 組` },
   });
   const quietly = tutorial && guided && !all && !hint && !win && !wave && (!pop || todo?.target === 'build-passing') && !note && !pending && ev?.phase !== 'done';
   const repeat = !!todo && seen.current.has(todo.target + todo.title), other = stuck && lesson && !ev ? undefined : HINTS.find((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now)), next = repeat ? other ?? todo : todo ?? other;

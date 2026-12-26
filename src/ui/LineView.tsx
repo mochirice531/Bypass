@@ -186,6 +186,12 @@ function LiveLayer({ at: cross, keep, W, H, dir, x, y, top, step, track, surge, 
         }
       }
       // 散場站的月台人數，接近上限時反白
+      if (surge) {
+        // 數字的意思寫在旁邊；左邊放不下時寫右邊
+        const lo = Math.min(...at), left = x(lo) > 130;
+        g.font = '600 12.5px "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif'; g.textAlign = left ? 'right' : 'left'; g.textBaseline = 'middle'; g.fillStyle = '#5C5C5C';
+        g.fillText('月台人數', left ? x(lo) - 34 : x(Math.max(...at)) + 34, top + high + 8);
+      }
       if (surge) for (const i of at) {
         const v = Math.round(both((d) => live.stuck(d, i) + live.waiting(d, i)) / 10) * 10, text = v.toLocaleString('en-US'), cy = top + high + 7, near = v > surge.limit * 0.7;
         g.font = `700 ${v > surge.limit ? 15 : 12.5}px "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -302,10 +308,12 @@ export const LineView = memo(function LineView(props: Props) {
     addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
   };
 
+  /** 軌道檢視：點站名和點下面的車站一樣 */
+  const named = (i: number) => (mode === 'hard' ? { 'data-name': i, style: { cursor: 'pointer' }, onClick: (e: { currentTarget: Element }) => onPick({ kind: 'station', i }, e.currentTarget) } : {});
   const labels = line.stations.map((s, i) => {
     if (upright) {
       const on = dots.filter(({ s: v }) => stopsAt(v, i, line)), word = [...s.name], top = lineTop - base - CH * word.length - 4;
-      return <g key={i}>
+      return <g key={i} {...named(i)}>
         {mode === 'hard' && <text x={X(i)} y={lineTop - 15} textAnchor="middle" fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text textAnchor="middle" fontSize={14.5} fontWeight={600} lang="ja" aria-label={s.name}>{word.map((c, k) => <tspan key={k} x={X(i)} y={lineTop - base - 2 - CH * (word.length - 1 - k)}>{c}</tspan>)}</text>
         {on.map(({ s: v }, k) => <Dot key={v.id} s={v} x={X(i)} y={top - 5 - 12 * k} />)}
@@ -314,7 +322,7 @@ export const LineView = memo(function LineView(props: Props) {
     }
     const len = [...s.name].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 8.2 : 14), 0);
     return (
-      <g key={i} transform={`translate(${X(i) - 1},${lineTop - 13}) rotate(${theme.labels})`}>
+      <g key={i} {...named(i)} transform={`translate(${X(i) - 1},${lineTop - 13}) rotate(${theme.labels})`}>
         {!route && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text fontSize={14} fontWeight={600}>{s.name}</text>
         {links(s.name).map((l, k) => <g key={l.name}><rect x={len + 4 + k * 25} y={-13} width={22} height={16} rx={2} fill={l.color} /><text x={len + 15 + k * 25} y={-0.5} textAnchor="middle" fontSize={12} fontWeight={700} fill={l.ink}>{l.code}</text></g>)}

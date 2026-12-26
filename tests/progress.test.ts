@@ -126,6 +126,12 @@ describe('新手引導', () => {
     expect(first(now({ best: 4, surge: 'plan', placed: 1 }), [])).toBe('begin');
     expect(first(now({ best: 5, surge: 'run', placed: 1 }), [])).toBeUndefined();
   });
+  it('第一件疏運只排一班還會滿時，先教再排一班，才教開始', () => {
+    const n = now({ best: 4, surge: 'plan', placed: 1, over: true });
+    expect(first(n)).toBe('lane-more');
+    expect(first(n, ['lane-more'])).toBe('begin');
+    expect(first({ ...n, placed: 2 })).toBe('begin');
+  });
   it('傍晚：看著晚尖峰時才教加密班次，自己改過就不教；進階要求等七級都達成', () => {
     const told = HINTS.map((h) => h.id).filter((x) => !['evening', 'goals'].includes(x)), pm = { best: 5, mode: 'system', period: 'pm' } as const;
     expect(first(now(pm), told)).toBe('evening');

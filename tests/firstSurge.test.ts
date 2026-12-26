@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EVENTS } from './R.ts';
-import { places, park, remaining, simulate, soonest, callOf, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
+import { places, park, remaining, simulate, soonest, urge, arriveAt, callOf, usual, type Dispatch, type SurgeBase } from '../src/core/surge.ts';
 import type { Plan } from '../src/core/types.ts';
 import { at, mix, surge } from './day.ts';
 
@@ -35,4 +35,18 @@ for (const [name, p] of PLANS) describe(`照畫面說的做：${name}`, () => {
     expect(simulate(year, []).fail).not.toBeNull();
   }, 30000);
   it('圓山音樂節：一開始全派會失敗', () => { expect(early(music).fail).not.toBeNull(); }, 30000);
+});
+
+/** 聚光提示照亮時間軸上的 urge，玩家就點那裡 */
+describe('第一件疏運照著聚光提示排', () => {
+  it.each([[6, 5, 16], [6, 6, 16], [5, 6, 16], [6, 5, 14], [6, 6, 18]])('全程 %i、區間 %i、待避線 %i：兩班就載完，拿到 2 顆星', (f, s, h) => {
+    const b = surge(EVENTS[0], mix(f, s, 2, [h])), p = park(b);
+    let xs: Dispatch[] = [], o = simulate(b, xs);
+    for (let t = urge(b, o); t !== null && xs.length < 2; t = urge(b, o)) {
+      const to = t, x = b.yards.filter((y) => remaining(p, xs, y.id) > 0).flatMap((y) => { const u = usual(b, y.id), q = soonest(b, p, xs, u, 60), z = q && (arriveAt(b, p, xs, u, to, callOf(b, q).arr - q.t, 60) ?? q); return z ? [z] : []; }).sort((m, n) => Math.abs(callOf(b, m).arr - to) - Math.abs(callOf(b, n).arr - to))[0];
+      xs = [...xs, x]; o = simulate(b, xs);
+    }
+    expect([o.fail, xs.length, o.grade]).toEqual([null, 2, 2]);
+    expect(urge(b, o)).toBeNull();
+  }, 30000);
 });

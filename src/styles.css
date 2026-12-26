@@ -221,9 +221,9 @@ dd button::after{content:"";position:absolute;inset:-7px -9px}
 /* 連續說明：光圈滑到下一個地方；按鈕放在光圈的另一側 */
 .tour{position:absolute;left:20px;bottom:16px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 18px;border-radius:var(--r);background:#111;cursor:default;font-size:var(--t-lead);font-weight:700}.tour.right{left:auto;right:20px}.tour span{margin-right:8px;font-variant-numeric:tabular-nums}
 .tour .txt{height:44px;padding:0 16px}.tour .txt:not(.fwd),.tour .txt:not(.fwd):hover{background:none;color:#fff}.tour .fwd{background:#fff;color:#111}
-.beam{position:absolute;transition:left .4s cubic-bezier(.2,.9,.3,1),top .4s cubic-bezier(.2,.9,.3,1),width .4s,height .4s;border-radius:50%;box-shadow:0 0 0 max(200vw,200vh) #0009;animation:beam .45s cubic-bezier(.2,.9,.3,1)}
+.beam{position:absolute;transition:left .4s cubic-bezier(.2,.9,.3,1),top .4s cubic-bezier(.2,.9,.3,1),width .4s,height .4s;border-radius:50%;box-shadow:0 0 0 max(200vw,200vh) #000B;animation:beam .45s cubic-bezier(.2,.9,.3,1)}
 .spotlight p{position:absolute;transform-origin:0 0;width:max-content;line-height:1.2}
-.spotlight .under{left:16px;right:16px;width:auto;text-align:center}
+.spotlight .flat{max-width:calc(100vw - 32px);text-align:center}
 .spotlight b,.spotlight p span{display:block;font-weight:800;font-size:clamp(25px,4vw,54px)}
 .spotlight p span{font-weight:600;font-size:clamp(15px,2.3vw,30px);margin-top:6px}
 @keyframes dim{from{opacity:0}}
@@ -320,6 +320,7 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .field .soon{stroke-dasharray:6 4;opacity:.75}
 .legend .soon{border-top-style:dashed}.legend .old{border-top:2px dotted #8A8378}
 .extras{position:relative;margin-top:2px;background:#EAF3F9;cursor:copy}
+.extras>.cue{position:absolute;top:0;bottom:0;width:90px;transform:translateX(-50%);pointer-events:none}
 .extras>.mute{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:12px}
 .train{position:absolute;transform:translateX(-50%);min-width:32px;height:24px;padding:0 6px;border-radius:var(--r);background:var(--c,#0070BD);color:var(--t,#fff);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:grab;touch-action:none;box-shadow:0 0 0 2px #fff;animation:rise .25s cubic-bezier(.2,1.5,.4,1)}
 .train::before{content:"";position:absolute;left:50%;bottom:100%;width:2px;height:86px;margin-left:-1px;background:var(--c,#0070BD);opacity:.55;pointer-events:none}
@@ -410,3 +411,5 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 /* 手機的班表：一種車一行，選到的才展開起訖站與其他設定 */
 @media(max-width:699px){.svc{padding:3px 6px;min-height:42px}.panel.system .svc:not(.sel):not(.off)>.ends,.panel.system .svc:not(.sel):not(.off)>.mute,.panel.system .svc:not(.sel):not(.off)>.quiet,.panel.system .svc:not(.sel):not(.off) .tt .txt,.panel.system .svc:not(.sel):not(.off) .grip{display:none}.panel.system .svc:not(.sel):not(.off)>b,.panel.system .svc:not(.sel):not(.off)>.nm{flex:1 1 0}.panel.system .svc .tt{margin-left:auto}}
 @media(max-width:699px){.status.win .txt{padding:0 9px}.status.win .txt.fwd{gap:5px;padding:0 8px 0 10px}.status.win .nx{width:19px;height:19px}}
+/* 手機的時段很窄，「待修」會蓋到隔壁，改用驚嘆號 */
+@media(max-width:700px){.day .plot button .bad{display:inline-block;width:15px;padding:0;overflow:hidden;font-size:0;line-height:15px;text-align:center;vertical-align:middle}.day .plot button .bad::before{content:'!';font-size:12px}}

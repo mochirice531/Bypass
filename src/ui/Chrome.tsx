@@ -41,7 +41,7 @@ export function Popover({ rect, label, board, onClose, children }: { rect: DOMRe
   useLayoutEffect(() => {
     const el = ref.current!, place = () => {
       const w = el.offsetWidth, h = el.offsetHeight;
-      setPos({ left: Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)), top: rect.bottom + 8 + h > innerHeight ? Math.max(8, rect.top - h - 8) : rect.bottom + 8 });
+      setPos({ left: innerWidth < 700 ? (innerWidth - w) / 2 : Math.max(8, Math.min(innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)), top: rect.bottom + 8 + h > innerHeight ? Math.max(8, rect.top - h - 8) : rect.bottom + 8 });
     };
     place();
     // 內容晚一點才算好時會變高，要重新放，按鈕才不會掉到畫面外

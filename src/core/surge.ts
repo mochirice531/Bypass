@@ -318,6 +318,8 @@ export interface Outcome {
   excess: number; // 整段時間超過上限的程度，失敗後也繼續算，用來比較兩種派法
 }
 
+/** 照這個安排，下一班車最晚什麼時候要到：月台滿的前一分鐘。不會滿時是 null */
+export const urge = (b: SurgeBase, o: Pick<Outcome, 'fail'>) => (o.fail ? Math.max(0, o.fail.kind === 'platform' ? o.fail.t - b.event.grace - 60 : o.fail.t - 900) : null);
 /** 目前最擠的散場站 */
 export function crowdest(b: SurgeBase, o: Pick<Outcome, 'platform'>, t: number) {
   return places(b.event).map((i) => ({ i, v: o.platform(i, t) })).reduce((p, q) => (q.v > p.v ? q : p));
