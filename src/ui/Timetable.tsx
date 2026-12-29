@@ -86,10 +86,10 @@ export function Timeline({ line, service: s, shown, onSet }: Props) {
         {drag ? <b>{at(drag.to)}</b> : chosen ? <>
           <b>{at(chosen.t)}</b>
           <span className="step"><button aria-label="提早 15 秒" onClick={() => nudge(chosen.d, chosen.t, -SNAP)}>−</button><button aria-label="延後 15 秒" onClick={() => nudge(chosen.d, chosen.t, SNAP)}>＋</button></span>
-          <button className="txt quiet" onClick={() => drop(chosen.d, chosen.t)}>刪除</button>
+          <button className="txt quiet cut" onClick={() => drop(chosen.d, chosen.t)}>刪除</button>
         </> : <><span className="mute">拖動刻度改時刻，點空白處加一班。{[0, 1].some((d) => now[d].some((t) => bad(d, t))) && '黑色是撞線的班次。'}</span>
           <button className="txt" onClick={() => insert(1, widest(now[1]))}>加一班</button></>}
-        {!isEven(s) && <button className="link" onClick={() => { setSel(null); onSet(perHour(Math.max(1, now[0].length, now[1].length)), true); }}>恢復等間隔</button>}
+        {!isEven(s) && <button className="txt quiet" onClick={() => { setSel(null); onSet(perHour(Math.max(1, now[0].length, now[1].length)), true); }}>恢復等間隔</button>}
       </div>
     </div>
   );

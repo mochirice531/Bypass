@@ -53,7 +53,7 @@ function TurnTip({ b }: { b: SurgeBase }) {
   return <p className="tip"><small>{ok ? `機廠的預備車能在${spot(b, i)}掉頭，載往${way}的人。` : `${spot(b, i)}改建成多月台，並在${l.stations[k].name}─${l.stations[k + 1].name}加橫渡線，機廠的預備車就能在此掉頭，載往${way}的人。`}</small></p>;
 }
 export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /** 多月台與橫渡線已開放 */ wide: boolean; base: SurgeBase | null; blocked: string | null; record?: Record1; onStart: () => void; /** 有上次的臨時班表時，可以改回平常班表 */ onReset: (() => void) | null }) {
-  const reset = onReset && <button className="link" onClick={onReset}>改回平常班表</button>;
+  const reset = onReset && <button className="txt quiet" onClick={onReset}>改回平常班表</button>;
   if (!base) return <p>{blocked ?? '正在計算班表。'} {reset}</p>;
   const { event: e } = base, short = base.reserve < e.best, cut = e.cut;
   if (e.block) return <AlertCard {...{ base, blocked, record, onStart }} />;
@@ -170,7 +170,7 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
       </div>
       <div className="scale">{[0, 10, 20, 30, 40, 50, 60, 70, 80].filter((m) => m * 60 <= e.end).map((m) => <em key={m} style={{ left: pct(m * 60) }}>{eventClock(e, m * 60)}</em>)}</div>
       {open ? <>
-        {sel !== null && xs[sel] ? <Edit ev={ev} k={sel} acts={acts} /> : <div className="edit tune"><span className="mute">{xs.length ? '拖動標記改到站時刻，點一下可以微調，或換成別的系統行駛。暫停時也能改。' : '每組預備車跑一趟，最多載約 ' + near(fullOf(base)) + ' 人。'}</span>{xs.length > 0 && <button className="link" onClick={acts.clear}>清空還沒出發的車</button>}</div>}
+        {sel !== null && xs[sel] ? <Edit ev={ev} k={sel} acts={acts} /> : <div className="edit tune"><span className="mute">{xs.length ? '拖動標記改到站時刻，點一下可以微調，或換成別的系統行駛。暫停時也能改。' : '每組預備車跑一趟，最多載約 ' + near(fullOf(base)) + ' 人。'}</span>{xs.length > 0 && <button className="txt quiet cut" onClick={acts.clear}>清空還沒出發的車</button>}</div>}
         <div className="yards" role="group" aria-label="預備車停放處">
           {list.slice(0, few).map((y) => {
             const left = remaining(parking, xs, y.id), depot = base.yards.find((q) => q.kind === 'depot'), pool = depot ? remaining(parking, xs, depot.id) : 0;
@@ -202,7 +202,7 @@ function Edit({ ev, k, acts }: { ev: Surge; k: number; acts: SurgeActs }) {
     <Pickup {...{ b, x }} out={ev.out} onPick={(from) => acts.change(k, { from })} />
     <span>{c.arr === x.t ? `從${spot(b, c.i)}發車` : `到${spot(b, c.i)}`}<small className="mute">{c.arr === x.t ? `由${yardName(b, x.yard)}進站，先上客 1 分鐘` : `${stamp(e, x.t)} 從${yardName(b, x.yard)}出發`}{x.legs[1] ? `，中途在${x.turn ? '袋狀軌' : `${spot(b, x.legs[1].train.run[0].i)}${b.plan.hardware.depot.includes(x.legs[1].train.run[0].i) ? '機廠' : ''}`}掉頭` : ''}</small></span>
     <button className="txt" aria-expanded={more} onClick={() => setMore(!more)}>{more ? '收起設定' : `更多設定${changed ? '（已改）' : ''}`}</button>
-    <button className="txt quiet" onClick={() => acts.cancel(k)}>取消這組</button>
+    <button className="txt quiet cut" onClick={() => acts.cancel(k)}>取消這組</button>
     {more && <div className="more">{!pickups(e) && <label>開始載客<select value={x.from} onChange={(v) => acts.change(k, { from: +v.target.value })}>{places(e).sort((p, q) => p - q).map((i) => <option key={i} value={i}>{spot(b, i)}</option>)}</select></label>}
     {e.dirs.length > 1 && <label>方向<select value={x.dir} onChange={(v) => acts.change(k, { dir: +v.target.value as Dir })}>{[...e.dirs].map((d) => <option key={d} value={d}>往{spot(b, d > 0 ? last : 0)}</option>)}</select></label>}
     <label>行駛方式<i className="dot" style={{ background: colorOf(x) }} /><select value={x.as ?? ''} onChange={(v) => acts.change(k, { as: v.target.value || undefined })}><option value="">每站停，到{spot(b, x.dir > 0 ? last : 0)}</option>{ways.map(({ s, end }) => <option key={s.id} value={s.id}>{s.name}，到{spot(b, end)}</option>)}</select></label>

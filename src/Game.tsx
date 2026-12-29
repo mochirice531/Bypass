@@ -677,7 +677,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
             <LineView {...{ line, theme, dir: ev.base.event.dirs[0], width }} room={tall - 230} mode="system" plan={temp ?? usual!} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={STOPS} inner strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={tapTemp} />
             <div className="panel">
               <p className="hint">這份班表只用在這次疏運，平常班表不變。點車站加入或取消停靠，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')}。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && (asIs ? '這份班表讓快車每站都停會撞線，所以照平常的停靠站。' : '疏運時快車預設每站都停，預備車才排得進去。')}</p>
-              <p className="sum"><span>預備車 <b>{halt || busy ? '—' : `${ev.base.reserve} 組`}</b></span><span>比平常多開 <b>{halt || busy ? '—' : `${ev.base.added} 組`}</b></span><span className="mute">少開的車會變成預備車；多開的車算進出動組數。</span>{temp && <button className="link" onClick={resetTemp}>改回預設</button>}</p>
+              <p className="sum"><span>預備車 <b>{halt || busy ? '—' : `${ev.base.reserve} 組`}</b></span><span>比平常多開 <b>{halt || busy ? '—' : `${ev.base.added} 組`}</b></span><span className="mute">少開的車會變成預備車；多開的車算進出動組數。</span>{temp && <button className="txt quiet" onClick={resetTemp}>改回預設</button>}</p>
               <ServicePanel {...{ line, plan: temp ?? usual!, shown: used0, tools, edit: editTemp, selected, timing }} onSelect={setSelected} onTiming={setTiming} daily={usual!} />
             </div>
           </> : ev ? <>
@@ -688,7 +688,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
               <b>{here ? `這個方向有 ${here} 處撞線` : r!.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b>
               <LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />
               {problems.slice(0, 3).map((p, k) => <span key={k}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}
-              {r!.conflicts.length > here && <button className="link" onClick={() => setDir(-dir as Dir)}>反方向還有 {r!.conflicts.length - here} 處</button>}
+              {r!.conflicts.length > here && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {r!.conflicts.length - here} 處</button>}
               {here > 0 && <span className="mute">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</span>}
             </div>
             <Diagram line={line} shown={part} dir={dir} width={width} junction={junction} />
@@ -722,7 +722,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           <button className="txt on fwd" onClick={() => { setWin(null); resume(); }}>{win.to >= ALL && win.from < ALL ? '繼續這條線' : '繼續'}<NextIcon /></button>
         </div>
       ) : still && best >= ALL && !wave && !note && !error ? (
-        <div className="status rest" role="status">{trouble ? <><span className="warn">{periodOf(trouble).name}的班表還不能開，路線上照上一版行駛。</span><button className="txt fwd" onClick={() => tuneAt(trouble)}>去處理<NextIcon /></button></> : need ? <><span className="warn">{need.message}</span><button className="txt" onClick={openCross}>看直通車</button></> : farDown ? <><span className="warn">{farDef!.line.name}{farDown.why ? `：${farDown.why}` : `${farDown.text}。`}</span><button className="txt" onClick={openCross}>看直通車</button></> : <button className="link" onClick={() => go('system')}>改班表</button>}</div>
+        <div className="status rest" role="status">{trouble ? <><span className="warn">{periodOf(trouble).name}的班表還不能開，路線上照上一版行駛。</span><button className="txt fwd" onClick={() => tuneAt(trouble)}>去處理<NextIcon /></button></> : need ? <><span className="warn">{need.message}</span><button className="txt" onClick={openCross}>看直通車</button></> : farDown ? <><span className="warn">{farDef!.line.name}{farDown.why ? `：${farDown.why}` : `${farDown.text}。`}</span><button className="txt" onClick={openCross}>看直通車</button></> : <button className="txt" onClick={() => go('system')}>改班表</button>}</div>
       ) : hush ? null : (
         <div className={`status ${trouble ? 'blocked' : ''}`} role="status">
           <span><Say text={note || (error ? '計算發生錯誤，請用選單復原上一步。' : wave ? (show.current < 3000 ? '新班表上路。' : '新班表上路，看看月台。') : guide?.text ?? '正在計算班表。')} /></span>
@@ -746,7 +746,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
         </button>}
         <dl>
           {def.meets ? <div className="big" data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={`big ${offGoal ? 'off' : ''}`}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
-          {!still && <><div><dt>撞線</dt><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}</button> : r ? r.conflicts.length : '—'}<small> 處</small></dd></div>
+          {!still && <><div><dt>撞線</dt><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button> : <>{r ? r.conflicts.length : '—'}<small> 處</small></>}</dd></div>
           <div><dt>車輛</dt>{pools.length ? <dd>{pools.map((p) => <span key={p.name} className={`pool${p.used > p.all ? ' over' : ''}`}><small>{p.name.replace('車', '')} </small>{p.used}<small>/{p.all}</small></span>)}</dd> : <dd>{r ? r.fleet : '—'}<small> / {level.fleet} {unit}</small></dd>}</div>
           {tools.has('express') && <div data-hint="trust"><dt>{FUND.name}</dt><dd><button title={`額度 ${money(trust - gain)}，已用 ${money(spent)}，可用 ${money(left)}。按一下開啟軌道檢視`} onClick={() => go('hard')}><Coin /><small>已用 </small>{spent}<small> / </small>{trust - gain}<small> {FUND.unit}</small></button></dd></div>}</>}
           <div className="riders"><dt>搭乘人次</dt><dd>{r ? fmt(r.up.riders + r.down.riders) : '—'}</dd></div>

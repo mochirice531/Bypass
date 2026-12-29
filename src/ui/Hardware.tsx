@@ -24,7 +24,7 @@ const Why = ({ p }: { p: Price }) => <span className="fee" title="在基本費�
 /** 加蓋、拆除按鈕：額度不夠時寫出還差多少 */
 function Build({ on, cost, left, name, words = ['加蓋', '拆除'], hint, onClick }: { /** 聚光提示的目標 */ hint?: string; on: boolean; cost: number; left: number; name: string; words?: [string, string]; onClick: () => void }) {
   const lack = !on && cost > left;
-  return <button data-hint={hint} className={`txt ${on ? 'quiet' : 'on'}`} aria-label={`${on ? words[1] : words[0]}${name}，${on ? '空出' : '佔用'} ${money(cost)}`} disabled={lack} onClick={onClick}>{lack ? `還差 ${money(cost - left)}` : on ? `${words[1]}，空出 ${money(cost)}` : `${words[0]}　${money(cost)}`}</button>;
+  return <button data-hint={hint} className={`txt ${on ? 'quiet cut' : 'on'}`} aria-label={`${on ? words[1] : words[0]}${name}，${on ? '空出' : '佔用'} ${money(cost)}`} disabled={lack} onClick={onClick}>{lack ? `還差 ${money(cost - left)}` : on ? `${words[1]}，空出 ${money(cost)}` : `${words[0]}　${money(cost)}`}</button>;
 }
 
 /** 一種擴建：小圖例、名稱與用途、按鈕 */
@@ -66,7 +66,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
       {now ? <>
         <b>{nameOf(now, lefty).name}</b>
         <ul className="turns">{does.map((t) => <li key={t.text}><span>{t.text}</span><b className={t.ok ? '' : 'mute'}>{t.ok ? `可掉頭・${t.note}` : t.note}</b></li>)}</ul>
-        <div className="row"><small>{NOTE[now]}</small><button className="txt quiet" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
+        <div className="row"><small>{NOTE[now]}</small><button className="txt quiet cut" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
       </> : <small>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</small>}
     </>}
     {tools.has('works') && <>{tools.has('gear') && <hr />}

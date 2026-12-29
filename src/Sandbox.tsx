@@ -211,7 +211,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
     if (far) return { text: `${periodOf(far).name}的班表還不能開，那個時段照上一版行駛。`, label: `看${periodOf(far).name}`, act: () => visit(periodOf(far).hour) };
     if (!ideas) return null;
     const x = IDEAS[idea];
-    return { text: `試試看：${x.text}`, label: '換一句', act: () => { const k = (idea + 1) % IDEAS.length; setIdea(k); const p = IDEAS[k].pin; setPin((p === 'crowd' && def.meets) || (p === 'far' && noFar) ? pins[0] : p); }, more: <button className="link" onClick={() => setIdeas(false)}>不用提議</button> };
+    return { text: `試試看：${x.text}`, label: '換一句', act: () => { const k = (idea + 1) % IDEAS.length; setIdea(k); const p = IDEAS[k].pin; setPin((p === 'crowd' && def.meets) || (p === 'far' && noFar) ? pins[0] : p); }, more: <button className="txt quiet" onClick={() => setIdeas(false)}>不用提議</button> };
   })();
   const people = tune.stations[pop?.kind === 'station' ? pop.i : -1] ?? 1, mine = mainPlan(def.id);
 
@@ -237,7 +237,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
             {scene === 'platform' ? <PlatformView ev={ev} width={width} room={tall - 290} /> : <LineView {...{ line, theme, dir, width }} room={tall - 300} mode="hard" plan={ev.base.plan} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={NONE} strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={noop} />}
             <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>
           </> : diagram ? part && <>
-            <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : part.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />{part.result.conflicts.length > hits && <button className="link" onClick={() => setDir(-dir as Dir)}>反方向還有 {part.result.conflicts.length - hits} 處</button>}</div>
+            <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : part.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />{part.result.conflicts.length > hits && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {part.result.conflicts.length - hits} 處</button>}</div>
             <Diagram line={line} shown={part} dir={dir} width={width} />
           </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} />}
           {!ev && !diagram && tab === 'system' && <div className="panel system">
@@ -267,7 +267,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
             <div className="big"><dt>{label[pin]}<small>已釘選</small></dt><dd>{pin === 'crowd' ? <button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{text(pin)}{text(pin) !== '—' && '%'}</button> : <>{text(pin)}{text(pin) !== '—' && <small>{unitText(pin, line)}</small>}</>}</dd>
               <dd className="diff" role="status">{!plan.services.length ? '有班表才能比' : here?.blocked ? '修好才能比' : compared ? <span className={compared.good === null ? '' : compared.good ? 'better' : 'worse'}>{compared.good === null ? `和${compared.than}一樣` : `比${compared.than}${compared.text}`}{compared.good !== null && <small>　原本 {compared.from}</small>}</span> : pending ? '計算中' : '改班表就會比較'}</dd></div>
             {pins.filter((p) => p !== pin).map((p) => <div key={p}><dt>{label[p]}</dt><dd><button title="釘選這個數字，每次改班表都比較" aria-label={`${label[p]} ${text(p)}${unitText(p, line)}，按一下釘選`} onClick={() => { play('tap'); setPin(p); }}>{p === 'fleet' && pools.length ? pools.map((x) => <span key={x.name} className={`pool${x.used > x.all ? ' over' : ''}`}><small>{x.name.replace('車', '')} </small>{x.used}<small>/{x.all} </small></span>) : <>{text(p)}<small>{p === 'fleet' ? ` / ${level.fleet} ${unit}` : unitText(p, line)}</small></>}</button></dd></div>)}
-            <div><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}</button><small> 處</small></dd></div>
+            <div><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button></dd></div>
           </dl></>}
       </footer>
 
@@ -312,7 +312,7 @@ function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, 
       <label className="box-row"><span>車輛上限</span><input type="range" {...fleet} value={tune.fleet} onChange={(e) => tweak({ fleet: +e.target.value })} /><b>{tune.fleet} {unit}</b><small>主線 {main.level.fleet} {unit}</small></label>
       <label className="box-row"><span>全線人數</span><input type="range" {...BOX.people} value={tune.people} onChange={(e) => tweak({ people: +e.target.value })} /><b>{times(tune.people)}</b><small>主線 1 倍</small></label>
       <div className="box-row"><span>單站人數</span><div className="box-chips">{own.length ? own.map(([i, v]) => <button key={i} className="txt" aria-label={`${line.stations[+i].name} ${times(v)}，改回原本`} title="改回原本" onClick={() => setStation(+i, 1)}>{line.stations[+i].name} {times(v)}<i aria-hidden="true">×</i></button>) : <span className="mute">點上面的車站調整。</span>}</div></div>
-      {changed && <button className="link" onClick={onReset}>全部改回主線的條件</button>}
+      {changed && <button className="txt quiet" onClick={onReset}>全部改回主線的條件</button>}
     </section>
     <section>
       <h3>突然湧入的人潮</h3>
@@ -320,7 +320,7 @@ function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, 
         <div className="box-row two"><span>哪一站</span><span className="ends"><select aria-label="湧入的車站" value={event.i} onChange={(e) => put({ i: +e.target.value })}>{line.stations.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select><select aria-label="幾點" value={event.hour} onChange={(e) => put({ hour: +e.target.value })}>{HOURS.map((h) => <option key={h} value={h}>{h}:{BOX.lead}</option>)}</select></span></div>
         <label className="box-row"><span>人數</span><input type="range" {...BOX.crowd} value={event.people} onChange={(e) => put({ people: +e.target.value })} /><b>{fmt(event.people)} 人</b></label>
         <label className="box-row"><span>湧入多久</span><input type="range" {...BOX.minutes} value={event.minutes} onChange={(e) => put({ minutes: +e.target.value })} /><b>{event.minutes} 分</b></label>
-        <div className="box-go"><button className="txt on fwd" disabled={typeof state === 'string' || !state} onClick={onStart}>準備疏運<NextIcon /></button><small>{typeof state === 'string' ? state : state && `預備車 ${state.reserve} 組。月台超過 ${fmt(limit)} 人太久就失敗。`}</small><button className="link" onClick={() => setEvent(null)}>拿掉</button></div>
+        <div className="box-go"><button className="txt on fwd" disabled={typeof state === 'string' || !state} onClick={onStart}>準備疏運<NextIcon /></button><button className="txt quiet cut" onClick={() => setEvent(null)}>拿掉</button><small>{typeof state === 'string' ? state : state && `預備車 ${state.reserve} 組。月台超過 ${fmt(limit)} 人太久就失敗。`}</small></div>
       </>}
     </section>
   </div>;

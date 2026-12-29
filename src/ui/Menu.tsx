@@ -1,3 +1,4 @@
+import { version } from '../../package.json';
 import { useState } from 'react';
 import type { LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
@@ -35,7 +36,7 @@ export function Menu({ onLine, onStart, onBox }: { onBox: () => void; /** 選擇
         {played.length ? played.map((id) => <button key={id} onClick={() => download(saveOf(id))}>匯出{SYSTEMS[id].short}進度</button>) : <button disabled>匯出進度</button>}
         {note && <p role="status">{note}</p>}
       </div>}
-      <p className="home-foot"><span>開發中的版本，不是任何鐵路公司的官方作品。</span>{lesson && <button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>設定</button>}<button className="link" onClick={() => setCredits(true)}>資料來源與授權</button></p>
+      <p className="home-foot"><span>開發中的版本，不是任何鐵路公司的官方作品。<b>版本 {version}</b></span>{lesson && <button className="txt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>設定</button>}<button className="txt quiet" onClick={() => setCredits(true)}>資料來源與授權</button></p>
       {credits && <Credits onClose={() => setCredits(false)} />}
     </div>
   </div>;

@@ -83,7 +83,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
             </span> : <span>{name(s.from)} ⇄ {name(s.to)}</span>}
             <span className="tt"><Headway service={s} onSet={(departs, auto) => set(k, { departs, auto })} />{tools.has('times') && <button className="txt" aria-expanded={timing === s.id} aria-label={`${s.name}時刻`} onClick={() => onTiming(timing === s.id ? null : s.id)}>時刻</button>}{line.cars && !daily && <button className="txt len" aria-expanded={timing === `${s.id}:cars`} aria-label={`${s.name}的長度，現在 ${lengthText(line, s)}`} title="改長度、加掛與讓路的站" onClick={() => onTiming(timing === `${s.id}:cars` ? null : `${s.id}:cars`)}>長度 {lengthText(line, s)}</button>}</span>
             {lost.some((x) => x.service === k) ? <span className="warn">{lost.filter((x) => x.service === k).map((x) => name(x.station)).join('、')}無法掉頭</span> : <span className="mute">單程約 {Math.round(tripTime(line, { ...s, dwell: { ...shown?.plan.services.find((v) => v.id === s.id)?.dwell, ...s.dwell } }, paramsOf(line)) / 60)} 分</span>}
-            {plan.services.length > 1 && <button className="txt quiet" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
+            {plan.services.length > 1 && <button className="txt quiet cut" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
             {line.cars && !daily && timing === `${s.id}:cars` && <CarsPanel line={line} plan={plan} service={s} onSet={(next) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((v) => (v.id === s.id ? next : v)) })); }} />}
             {timing === s.id && tools.has('times') && <Timeline line={line} service={s} shown={shown} onSet={(departs, auto) => set(k, { departs, auto })} />}
           </div>
@@ -113,7 +113,7 @@ export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect, ta
       <span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span>
       <span className="tt">{off ? <span className="mute">停開</span> : open ? <Headway service={now} hint={row ? undefined : `more-${id}`} onSet={(departs) => set(s, isEven(s) && departs[0].length === s.departs[0].length ? null : departs[0].length)} /> : <span>{headway(now)}</span>}</span>
       <span className="mute">{own === undefined ? '沿用早尖峰' : `早尖峰${headway(s)}`}</span>
-      {open && <span className="acts">{own !== undefined && <button className="txt" aria-label={`${s.name}改回沿用早尖峰`} onClick={() => set(s, null)}>改回沿用</button>}{!off && running > 1 && <button className="txt quiet" aria-label={`${s.name}在${here}停開`} onClick={() => set(s, 0)}>停開</button>}</span>}
+      {open && <span className="acts">{own !== undefined && <button className="txt quiet" aria-label={`${s.name}改回沿用早尖峰`} onClick={() => set(s, null)}>改回沿用</button>}{!off && running > 1 && <button className="txt quiet cut" aria-label={`${s.name}在${here}停開`} onClick={() => set(s, 0)}>停開</button>}</span>}
     </div>;
   })}{tail}</div>;
 }

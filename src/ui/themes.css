@@ -1,9 +1,9 @@
 /* 各鐵路系統的告示牌樣式。--pick 是「現在在這裡」；--board 是遊戲的訊號黃，各系統相同。依據見「系統風格製作原則.md」 */
 :lang(ja){font-family:"Noto Sans JP Variable","Noto Sans JP","Noto Sans TC Variable",sans-serif}
 .bar:has(.kind){align-items:center}.bar .kind{display:inline-flex;align-items:center;gap:7px}.bar .kind i,.terms i{flex:none;width:12px;height:12px;border-radius:50%}
-.terms{padding:6px 8px}.terms summary{cursor:pointer;width:max-content;text-decoration:underline;text-underline-offset:3px}
-.terms dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:4px 24px;margin-top:6px}.terms dl>div{display:flex;align-items:baseline;gap:10px;text-align:left}
-.terms dt{display:flex;align-items:center;gap:7px;min-width:92px;color:var(--ink);font-size:var(--t-body);font-weight:700}.terms dd{height:auto;font-size:var(--t-body);font-weight:400;line-height:1.5}
+.terms{padding:6px 0}.terms summary{margin-bottom:4px}
+.terms dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));align-items:start;gap:4px 24px;margin-top:6px}.terms dl>div{display:flex;align-items:baseline;gap:10px;text-align:left}
+.terms dt{display:flex;align-items:center;gap:7px;flex:none;min-width:92px;color:var(--ink);font-size:var(--t-body);font-weight:700}.terms dd{min-width:0;height:auto;white-space:normal;font-size:var(--t-body);font-weight:400;line-height:1.5}
 
 /* 換一個鐵路系統：上方吊牌的第一格 */
 .city-tabs .now{background:var(--pick);color:var(--on-pick)}

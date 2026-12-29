@@ -1,6 +1,5 @@
 /* 沙盒。黃底的「沙盒」兩字一直都在，才不會和主線弄混 */
 .box-tag{padding:0 6px;background:var(--board,#F9D616);color:#111;font-weight:700}
-.boxed .status .link{flex:none;white-space:nowrap}
 .undo svg{display:block;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
 .slots{display:flex;margin-left:auto}
 .slots button{width:46px;height:46px;border:2px solid var(--on-line);font-size:20px;font-weight:800}

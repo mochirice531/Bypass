@@ -44,8 +44,8 @@ export function ThruRow({ cross, plan, id, sel, onSelect }: { cross: Cross; plan
     {id === 'am' ? <Ends {...{ cross, plan }} /> : <span>{defs[1].line.stations[t.ends[1]].name} ⇄ {defs[0].line.stations[t.ends[0]].name}</span>}
     <span className="tt"><Rate {...{ cross, id }} /></span>
     <span className="mute">{id === 'am' ? `單程約 ${minutes} 分` : own === undefined ? '沿用早尖峰' : `早尖峰${headway(halfOf(j, side, t))}`}</span>
-    {id === 'am' ? <button className="txt quiet" aria-label={`${t.name}停開`} onClick={(e) => { e.stopPropagation(); play('tap'); stop(); }}>停開</button>
-      : <span className="acts">{own !== undefined && <button className="txt" aria-label={`${t.name}改回沿用早尖峰`} onClick={() => change((x) => rateThru(x, id, null))}>改回沿用</button>}{!off && <button className="txt quiet" aria-label={`${t.name}在這個時段停開`} onClick={() => change((x) => rateThru(x, id, 0))}>停開</button>}</span>}
+    {id === 'am' ? <button className="txt quiet cut" aria-label={`${t.name}停開`} onClick={(e) => { e.stopPropagation(); play('tap'); stop(); }}>停開</button>
+      : <span className="acts">{own !== undefined && <button className="txt quiet" aria-label={`${t.name}改回沿用早尖峰`} onClick={() => change((x) => rateThru(x, id, null))}>改回沿用</button>}{!off && <button className="txt quiet cut" aria-label={`${t.name}在這個時段停開`} onClick={() => change((x) => rateThru(x, id, 0))}>停開</button>}</span>}
   </div>;
 }
 
@@ -81,7 +81,7 @@ export function JunctionPanel({ cross, plan, room, stat, before, states, need, o
     </> : <>
       {t ? <>
         <div className="row"><span><i style={{ background: paint(t) }} />{t.name}</span><Ends {...{ cross, plan }} /></div>
-        {PERIODS.map((p) => { const own = p.id === 'am' ? undefined : t.times?.[p.id]; return <div key={p.id} className="row rate"><span>{p.name}</span><Rate cross={cross} id={p.id} />{p.id !== 'am' && <button className="txt quiet" aria-label={own === undefined ? `${p.name}停開直通車` : `${p.name}改回沿用早尖峰`} onClick={() => { play('tap'); change((x) => rateThru(x, p.id, own === undefined ? 0 : null)); }}>{own === undefined ? '停開' : '沿用'}</button>}</div>; })}
+        {PERIODS.map((p) => { const own = p.id === 'am' ? undefined : t.times?.[p.id]; return <div key={p.id} className="row rate"><span>{p.name}</span><Rate cross={cross} id={p.id} />{p.id !== 'am' && <button className={`txt quiet ${own === undefined ? 'cut' : ''}`} aria-label={own === undefined ? `${p.name}停開直通車` : `${p.name}改回沿用早尖峰`} onClick={() => { play('tap'); change((x) => rateThru(x, p.id, own === undefined ? 0 : null)); }}>{own === undefined ? '停開' : '沿用'}</button>}</div>; })}
         <div className={`effect ${pending ? 'mute' : ''}`} role="status"><h3>早尖峰的成效</h3>
           <div><span>{j.ask.label}</span><span>{min(before?.min)} → <b>{pending ? '計算中' : `${min(stat?.min)} 分`}</b></span></div>
           <div><span>不必換車</span><b>{pending ? '計算中' : `每小時 ${stat ? fmt(Math.round(stat.direct / 10) * 10) : '—'} 人`}</b></div>
@@ -89,7 +89,7 @@ export function JunctionPanel({ cross, plan, room, stat, before, states, need, o
         {defs.map((d, k) => <div key={d.id} className="row"><span>{d.line.name}{states[k].why && !need?.message.includes(states[k].why!) && <small>{states[k].why}</small>}</span><b className={states[k].ok ? '' : 'warn'}>{states[k].text}</b></div>)}
         {goal}{!link.done && need?.fix && <div className="need"><p><b className="warn">{need.message}</b>{need.fix.text}</p><button className="txt fwd" onClick={onFix}>{need.fix.side === side ? '改班表' : `換到${defs[need.fix.side].line.name}`}<NextIcon /></button></div>}
       </> : <><p><small>{j.tip}</small></p>{goal}<button className="txt on wide" onClick={() => { play('tap'); run(); }}>加開直通車</button></>}
-      <div className="row acts">{t && <button className="txt" onClick={() => { play('tap'); stop(); }}>停開直通車</button>}<button className="txt quiet" onClick={() => { play('tap'); remove(); }}>拆掉，兩條線各空出 {money(take)}</button></div>
+      <div className="row acts">{t && <button className="txt quiet cut" onClick={() => { play('tap'); stop(); }}>停開直通車</button>}<button className="txt quiet cut" onClick={() => { play('tap'); remove(); }}>拆掉，兩條線各空出 {money(take)}</button></div>
     </>}
     <small>{j.source}疏運時直通車停開。</small>
   </div>;

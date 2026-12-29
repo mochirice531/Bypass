@@ -23,6 +23,6 @@ export function LineList({ now, onPick, onCity }: { now: LineId; onPick: (id: Li
         <strong className={p?.sum && !p.sum.ok ? 'warn' : ''}>{stateOf(def, p?.sum).value}</strong>
       </button>;
     })}
-    <button className="link" onClick={onCity}>看整張路網</button>
+    <button className="txt" onClick={onCity}>看整張路網</button>
   </div>;
 }
