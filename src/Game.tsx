@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dir, Hardware, Plan, Points, Result, Service } from './core/types.ts';
-import { crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
+import { crowdBy, crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
 import { unitOf } from './core/cars.ts';
 import { MAX_SERVICES, toggleStop } from './core/edit.ts';
 import { turnSpots } from './core/hardware.ts';
@@ -18,6 +18,7 @@ import { FilmView } from './ui/Film.tsx';
 import { ArrowIcon, Check, ClockIcon, Coin, DiagramIcon, HardIcon, MapIcon, MenuIcon, Money, NextIcon, PlatformIcon, RouteIcon, Say, Stars, starText, SystemIcon } from './ui/icons.tsx';
 import { Board, PICT } from './ui/Board.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
+import { boxOpen } from './ui/box.ts';
 import { bestSite, getOD } from './core/evaluate.ts';
 import { busiest } from './core/demand.ts';
 import { paramsOf } from './core/params.ts';
@@ -90,9 +91,10 @@ interface Props {
   /** 回到主選單、選擇路線 */ onHome: () => void; onCity: () => void;
   /** 換到另一條路線；station 是正在看的車站 */ onSwitch: (id: LineId, station?: string) => void;
   /** 這條線從頭開始 */ onRestart: () => void;
+  /** 把目前的班表複製進沙盒 */ onBox: (plan: Plan) => void;
 }
 
-export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
+export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Props) {
   const def = useLine(), { line, lineAt, lineOf, level, pm: evening, levelOf, course, events: ALL_EVENTS, surges: EVENTS, emergency, tutorial } = def;
   const theme = useTheme(), sys = systemNow(), [poster, setPoster] = useState(query.has('poster'));
   /** 車種的說法：臺北各線共用，其他系統用自己的名稱 */ const term = (t: 'full' | 'short' | 'express') => (sys.id === 'taipei' ? { full: '全程車', short: '區間車', express: '快車' }[t] : def.templates[t].name);
@@ -764,6 +766,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart }: Props) {
             { icon: PICT.undo, name: '復原上一步', en: 'Undo', act: undo, disabled: history.length < 2 || !!ev },
             { icon: PICT.save, name: '匯出進度', en: 'Export', act: () => { keepLine(def.id, progress); download(cityNow()); setPop(null); } },
             { icon: PICT.open, name: '匯入進度', en: 'Import', disabled: !!ev, act: () => pickFile((s) => { if (!s) { setNote('這個檔案不是這個遊戲的進度，或內容已經損壞。目前的進度沒有改變。'); setPop(null); return; } if (mayAdopt(s)) { lost.current = true; adopt(s); location.reload(); } }) },
+            ...(boxOpen() ? [{ icon: PICT.calm, name: '拿到沙盒試', en: 'Try in Sandbox', disabled: !!ev || !plan.services.length, act: () => onBox(plan) }] : []),
             { icon: PICT.restart, name: '這條線重來', en: 'Restart Line', act: () => { if (!best || confirm(`要把${line.name}從頭開始嗎？這條線的進度會清空，其他路線不變。${cross?.link.built ? '跨線橫渡線會一起拆掉。' : ''}`)) restart(); } },
             ...(tutorial && !all && tools.size < UNLOCKS.length ? [{ icon: PICT.tools, name: '開放全部工具', en: 'Unlock All Tools', act: () => { setAll(true); setPop(null); } }] : []),
           ] },
@@ -819,8 +822,6 @@ function snapshot({ line, level }: LineDef, r: Result, flow: Flow, plan: Plan): 
   const left = leftBehind(line.stations.length, flow, line.peakDir);
   return { peak: r.peak?.value ?? 0, stuck: left.reduce((a, b) => a + b, 0), left, packed: packed(line, r, 180, plan), far: r.farMin, reserve: level.fleet - r.fleet, wait: line.meets ? waitOf(line, r) : 0, meets: meetWaits(line, r) };
 }
-/** 兩個方向各自最擠的混雜率：主要方向、反方向 */
-const crowdBy = (r: Result) => [r.up, r.down].map((a) => Math.max(0, ...a.crowd.flat().map((v) => v ?? 0)));
 /** 晚尖峰達成時的說明 */
 function evenings({ line, level, course, pm: evening }: LineDef, plan: Plan, pm: Evaluated | null, from: number, to: number) {
   const MORNING = level.goals.length, ALL = course.goals.length;

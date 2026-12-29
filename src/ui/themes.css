@@ -25,6 +25,12 @@
 .systems>p{padding:0 28px 24px;text-align:center;color:var(--mute)}
 @media(hover:hover){.systems li button:hover .sys-go{filter:brightness(1.12)}}
 
+/* 桃園的選單：仿出口資訊牌。頂端與底端深藍近黑、金黃字，牌面金黃，編號在右。顏色照照片估計；開著的項目用照片裡電梯圖示的淺藍 */
+[data-sign=taoyuan] .pop.board{background:#EFB71F}
+[data-sign=taoyuan] .board-top{background:#242838;color:#F5C534}
+[data-sign=taoyuan] .board-foot{background:#242838}
+[data-sign=taoyuan] .pop.board h3 b{order:1;margin-left:auto}
+[data-sign=taoyuan] .board i{background:#1D3C86}[data-sign=taoyuan] .board section [aria-pressed=true] i{background:#1B7FB8}
 /* 阪急與京急：深色導引牌。阪急按下去的一格是栗紅色，京急是白底 */
 /* 路線標：白底圓圈，圈與字用線色 */
 :is([data-sign=hankyu],[data-sign=keikyu]) .logo{box-sizing:border-box;border:5px solid var(--line);border-radius:50%;background:#fff;color:var(--line);font-size:16px}

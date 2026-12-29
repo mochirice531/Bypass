@@ -1,5 +1,5 @@
 import type { Plan, Service } from '../core/types.ts';
-import { MAX_SERVICES } from '../core/edit.ts';
+import { checks, list, object, whole } from '../core/check.ts';
 import { earned, STAR_PAY } from '../core/trust.ts';
 import { JOINTS_EVENTS } from '../data/joint.ts';
 import type { LineDef, LineId } from '../data/line.ts';
@@ -11,7 +11,7 @@ import { PERIODS } from '../data/periods.ts';
 import { linked } from '../core/route.ts';
 import { JUNCTIONS, type Junction } from '../data/junctions.ts';
 import { awake } from '../core/day.ts';
-import { THRU, type Through } from '../core/through.ts';
+import type { Through } from '../core/through.ts';
 import type { Record1 } from './Surge.tsx';
 
 /** 一條路線的進度 */
@@ -44,36 +44,8 @@ const PLAYED = 'bypass-played'; // 上次玩的路線，不分系統
 /** 只有一條路線時的進度（第 2 版），以及更早每種客流各存一份的第 1 版。只讀取，不刪除 */
 const OLD = { day: 'kuaiman-day', last: 'kuaiman-flow', of: { packed: 'kuaiman-save', am: 'kuaiman-save-am', pm: 'kuaiman-save-pm' } };
 
-const whole = (x: unknown, lo: number, hi: number): x is number => typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi;
-const list = (x: unknown, ok: (v: unknown) => boolean): boolean => Array.isArray(x) && x.every(ok);
-const object = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-const second = (x: unknown) => typeof x === 'number' && x >= 0 && x < 3600;
 const text1 = (v: unknown) => typeof v === 'string';
 const record = (r: unknown) => object(r) && whole(r.grade, 0, 3) && whole(r.used, 0, 99);
-
-/** 班表與設備要符合這條路線：站數、機廠位置 */
-function checks({ line, level, templates }: LineDef) {
-  const n = line.stations.length, station = (x: unknown) => whole(x, 0, n - 1), section = (x: unknown) => whole(x, 0, n - 2);
-  /** 列車長度、加掛的站與讓路的站，只有車輛以「節」計算的路線才有 */
-  const lengths = (x: Record<string, unknown>) => (x.cars === undefined || !!line.cars?.sizes.includes(x.cars as number)) && (x.yields === undefined || (!!line.cars && list(x.yields, station)))
-    && (x.couple === undefined || (!!line.cars && object(x.couple) && line.cars.couple.includes(x.couple.at as number) && x.couple.cars === line.cars.add && (x.couple.side === 'from' || x.couple.side === 'to')));
-  const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id !== THRU && x.link === undefined && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
-    && station(x.from) && station(x.to) && (x.from as number) < (x.to as number) && linked(line, x.from as number, x.to as number) && list(x.skip, station) && Array.isArray(x.departs) && x.departs.length === 2 && x.departs.every((l) => list(l, second) && l.length <= 40)
-    && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))))
-    && lengths(x);
-  const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && (x as unknown[]).length <= MAX_SERVICES && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
-  /** 各時段的班次：時段與車種都要存在。開局班表會替還沒加開的車種先留班次，所以預設的車種也算 */
-  const times = (x: unknown, ids: string[]): boolean => object(x) && Object.entries(x).every(([id, own]) => PERIODS.some((p) => p.id === id && id !== 'am') && object(own)
-    && Object.entries(own).every(([k, v]) => (ids.includes(k) || k in templates) && whole(v, 0, 40)));
-  const plan = (x: unknown): boolean => {
-    if (!object(x) || !services(x.services) || !object(x.hardware)) return false;
-    if (x.times !== undefined && !times(x.times, (x.services as Service[]).map((s) => s.id))) return false;
-    const h = x.hardware;
-    return list(h.passing, station) && list(h.platform, station) && list(h.quad, section) && list(h.depot, station) && (h.depot as unknown[]).join() === level.start.hardware.depot.join() && typeof h.long === 'boolean'
-      && object(h.points) && Object.entries(h.points).every(([k, v]) => section(+k) && ['/', '\\', 'x', 'siding'].includes(v as string));
-  };
-  return { services, plan };
-}
 
 /** 內容可能來自別的版本或被改過，格式不對就不採用。old 是客流和目標都不同的第 1 版，成績不能直接沿用 */
 export function readLine(def: LineDef, x: unknown, old = false): Progress | null {
@@ -136,7 +108,7 @@ export function parse(text: string): CitySave | null {
 }
 
 // 無痕視窗或空間不足時不能存，遊戲照常進行。網址帶 fresh 時不讀也不存，供測試使用
-const saving = typeof location !== 'undefined' && !new URLSearchParams(location.search).has('fresh');
+export const saving = typeof location !== 'undefined' && !new URLSearchParams(location.search).has('fresh');
 /** 沒有城市的進度時，帶入舊版淡水信義線的進度；舊檔不刪除 */
 export function load(box: () => Pick<Storage, 'getItem'>, sys: SystemId = 'taipei'): CitySave {
   try {

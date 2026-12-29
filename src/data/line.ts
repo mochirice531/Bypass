@@ -5,6 +5,7 @@ import { DAY, periodAt, periodOf, PERIODS, type PeriodId } from './periods.ts';
 import { MONTH, type RealFlow } from './realFlow.ts';
 import type { Link } from './links.ts';
 import type { LineId } from './network.ts';
+import type { Tune } from '../core/box.ts';
 
 export type { LineId } from './network.ts';
 
@@ -62,6 +63,8 @@ export interface LineDef extends LineSpec {
   levelOf(id: PeriodId): Level;
   /** 整條路線的全部目標，依達成的順序 */ course: Level;
   /** 全部事件，依出現順序 */ events: SurgeEvent[];
+  /** 沙盒：玩家調整的條件。主線沒有 */ box?: Tune;
+  /** 這條線的疏運用什麼規模的月台；沙盒自己放的人潮照它 */ like?: Pick<SurgeEvent, 'limit' | 'dwell' | 'perDot' | 'rest'>;
 }
 export const SOURCE = `客流取自臺北捷運 ${MONTH}平日平均（依政府資料開放授權條款使用，完整出處見主選單的「資料來源與授權」），依真實客流微調，在哪一站轉乘是推估的。`;
 
@@ -94,6 +97,6 @@ export function defineLine(spec: LineSpec): LineDef {
     ...spec, get line() { return lineOf('am'); }, lineAt, lineOf, pm,
     levelOf: (id) => ({ am: level, noon: quiet, pm, night: quiet })[id],
     course: { ...level, goals: [...level.goals, ...pm.goals] },
-    events: [...spec.surges, ...(spec.emergency ? [spec.emergency] : [])],
+    events: [...spec.surges, ...(spec.emergency ? [spec.emergency] : [])], like: spec.surges[0] ?? spec.emergency,
   };
 }

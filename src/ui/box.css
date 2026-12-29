@@ -1,0 +1,42 @@
+/* 沙盒。黃底的「沙盒」兩字一直都在，才不會和主線弄混 */
+.box-tag{padding:0 6px;background:var(--board,#F9D616);color:#111;font-weight:700}
+.boxed .status .link{flex:none;white-space:nowrap}
+.undo svg{display:block;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
+.slots{display:flex;margin-left:auto}
+.slots button{width:46px;height:46px;border:2px solid var(--on-line);font-size:20px;font-weight:800}
+.slots button+button{border-left:0}
+.slots button[aria-pressed=true]{background:var(--on-line);color:var(--line)}
+.slots .empty{font-weight:500;color:color-mix(in srgb,var(--on-line) 72%,transparent)}
+.slots :focus-visible{outline-offset:-5px}
+.pins{align-items:flex-start}
+.pins .big{min-width:172px}
+.pins .big dt small{margin-left:8px;opacity:.85}
+.pins .diff{height:auto;font-size:var(--t-note)!important;font-weight:500!important;line-height:1.4}
+.pins .better,.pins .worse{font-weight:800}
+.conds{display:grid;grid-template-columns:1fr 1fr;gap:0 44px;padding-bottom:10px}
+.conds h3{margin-bottom:4px;font-size:var(--t-lead)}
+.box-row{display:grid;grid-template-columns:76px minmax(0,1fr) 84px 84px;align-items:center;gap:12px;min-height:40px}
+.box-row input{min-width:0;height:32px;accent-color:var(--ink)}
+.box-row b{text-align:right;font-size:var(--t-lead);font-variant-numeric:tabular-nums;white-space:nowrap}
+.box-row small{color:var(--mute);font-size:var(--t-note);white-space:nowrap}
+.box-row.two>.ends,.box-chips{grid-column:2/-1}
+.box-chips{display:flex;flex-wrap:wrap;gap:6px}.box-chips i{margin-left:8px;font-style:normal}
+.box-go{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;min-height:40px}.box-go small{color:var(--mute);font-size:var(--t-note)}
+.conds p{padding:4px 0 8px}
+.pop .box-row{display:grid;grid-template-columns:auto minmax(0,1fr) 58px}.pop label.box-row input{width:100%;height:32px}
+/* 選路線 */
+.box-pick>p{padding:18px 28px 0;font-size:var(--t-lead)}
+.box-pick section{padding:18px 28px 0}.box-pick section:last-child{padding-bottom:28px}
+.box-pick h2{margin-bottom:8px;font-size:var(--t-title)}
+.box-pick section>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1px 24px}
+.box-pick section button{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:0 12px;min-height:60px;padding:8px 6px;border-top:1px solid var(--rule);text-align:left}
+.box-pick .code{grid-row:1/3}.box-pick b{font-size:var(--t-lead)}.box-pick section small{color:var(--mute);font-size:var(--t-note)}
+.box-pick em{margin-left:8px;padding:1px 6px;background:var(--board,#F9D616);font-size:12px;font-style:normal}
+@media(hover:hover){.box-pick section button:hover{background:var(--soft)}}
+@media(max-width:900px){
+  .conds{grid-template-columns:1fr;gap:10px}.box-row{grid-template-columns:64px minmax(0,1fr) 72px;gap:8px;min-height:44px}.conds .box-row>small{display:none}
+  .boxed .bound{flex:1 1 0;min-width:0}.boxed .bound span{overflow:hidden;text-overflow:ellipsis}.boxed .bound small{display:none}.boxed header .badge .names small{display:block}
+  .slots button{width:46px;height:44px}.pins .big{flex:1 0 100%;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 14px;padding:0;border:0}.pins .big dt{grid-column:1/-1}
+  .box-pick>p,.box-pick section{padding-left:18px;padding-right:18px}.box-pick section>div{grid-template-columns:1fr}
+}
+@media(max-width:700px){.sign.four button{padding:0 7px 0 6px;gap:4px;font-size:13px}.sign.four svg.i{display:none}}

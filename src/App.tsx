@@ -5,6 +5,9 @@ import { STAR_PAY } from './core/trust.ts';
 import { JOINTS_EVENTS } from './data/joint.ts';
 import { forget, Game } from './Game.tsx';
 import { JointGame } from './Joint.tsx';
+import { Sandbox } from './Sandbox.tsx';
+import type { Plan } from './core/types.ts';
+import { BoxPick } from './ui/BoxPick.tsx';
 import { Money } from './ui/icons.tsx';
 import { SYSTEM_IDS } from './data/systems.ts';
 import { systemOf, type SystemId } from './data/network.ts';
@@ -19,10 +22,12 @@ import './ui/themes.css';
 import { cityNow, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
 import { resettle } from './ui/useJunction.ts';
 
-type Page = { at: 'menu' | 'city' | 'system' } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
+type Page = { at: 'menu' | 'city' | 'system' | 'boxes' } | { at: 'box'; id: LineId; /** 從主線帶過去的班表 */ bring?: Plan } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
 /** 網址指定路線或檢視時直接進遊戲，供測試使用 */
 const first = (): Page => {
+  const own = query.get('box') as LineId | null;
+  if (own && LINES[own]) { openLine(LINES[own].line.stations.length); return { at: 'box', id: own }; }
   const joint = JOINTS_EVENTS.find((e) => e.id === query.get('joint'));
   const sys = joint ? systemOf(joint.lines[0]) : asked && LINES[asked] ? systemOf(asked) : SYSTEM_IDS.find((id) => id === query.get('system'));
   if (sys) enterSystem(sys);
@@ -41,12 +46,15 @@ export function App() {
   const menu = useCallback(() => setPage({ at: 'menu' }), []), city = useCallback(() => setPage({ at: 'city' }), []);
   const systems = useCallback(() => setPage({ at: 'system' }), []), enter = useCallback((id: SystemId) => { enterSystem(id); setPage({ at: 'city' }); }, []);
   const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
+  /** 沙盒不換主線所在的系統 */
+  const boxes = useCallback(() => setPage({ at: 'boxes' }), []), box = useCallback((id: LineId, bring?: Plan) => { openLine(LINES[id]!.line.stations.length); setPage({ at: 'box', id, bring }); }, []);
+  if (page.at === 'box') return <Sandbox key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} />;
   if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
-    <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
+    <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }
   // 還沒選系統的兩頁不套用任何系統的樣式
-  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} /> : <Systems onPick={enter} onBack={menu} />}</div>;
+  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} onBox={boxes} /> : page.at === 'boxes' ? <BoxPick onPick={box} onBack={menu} /> : <Systems onPick={enter} onBack={menu} />}</div>;
   const { theme } = systemNow();
   return <div className="shell" data-sign={theme.sign} style={theme.vars as React.CSSProperties}><City onSystems={systems} onLine={line} onJoint={(id) => setPage({ at: 'joint', id })} /></div>;
 }

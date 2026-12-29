@@ -29,6 +29,6 @@ export function StationCard({ line, i, dir, children }: { line: Line; i: number;
 function Arrivals({ line, i, dir }: { line: Line; i: number; dir: Dir }) {
   const now = useTime(), l = live.flow ? nextTrains(live.flow, dir, i, now) : [];
   return <div className="led" aria-label="接下來的班車">
-    {l.length ? l.map(({ ride, to, wait }, k) => <div key={k}><i style={{ background: paint(ride.service) }} /><span>往{line.stations[to].name}<small>{ride.service.name}</small></span><b>{wait < 30 ? '進站' : `${Math.ceil(wait / 60)} 分`}</b></div>) : <div><span>這個方向的終點站</span></div>}
+    {l.length ? l.map(({ ride, to, wait }, k) => <div key={k}><i style={{ background: paint(ride.service) }} /><span>往{line.stations[to].name}<small>{ride.service.name}</small></span><b>{wait < 30 ? '進站' : `${Math.ceil(wait / 60)} 分`}</b></div>) : <div><span>{live.flow ? '這個方向的終點站' : '目前沒有列車行駛'}</span></div>}
   </div>;
 }

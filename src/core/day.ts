@@ -62,6 +62,9 @@ export function evaluateHour(def: LineDef, p: Plan, hour: number, period: Result
 /** 兩個方向中最擠的混雜率 */
 export const crowdOf = (r: Pick<Result, 'up' | 'down'>) => Math.max(0, ...[r.up, r.down].flatMap((a) => a.crowd.flat().map((v) => v ?? 0)));
 
+/** 兩個方向各自最擠的混雜率：主要方向、反方向 */
+export const crowdBy = (r: Pick<Result, 'up' | 'down'>) => [r.up, r.down].map((a) => Math.max(0, ...a.crowd.flat().map((v) => v ?? 0)));
+
 /** 疏運用哪個時段的班表。疏運時快車預設每站都停：快慢車混跑時，慢速的預備車幾乎排不進去；緊急事件來得突然，照平常的班表 */
 export const eventPeriod = (e: SurgeEvent): PeriodId => periodAt(e.hour).id;
 export function eventPlan(p: Plan, e: SurgeEvent): Plan {

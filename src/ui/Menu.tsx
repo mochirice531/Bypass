@@ -7,14 +7,15 @@ import { Credits } from './Credits.tsx';
 import { ArrowIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { AIRY, readPref, savePref } from './prefs.ts';
+import { boxOpen } from './box.ts';
 import { adopt, download, lastPlayed, learned, mayAdopt, pickFile, saveOf } from './save.ts';
 import { isMuted, play, setMuted } from './sound.ts';
 
 /** 主選單：不屬於任何鐵路系統。第一次玩只有「新手教學」，完成一件疏運後才有「開始遊戲」與「繼續上次」 */
-export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
+export function Menu({ onLine, onStart, onBox }: { onBox: () => void; /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
   const last = lastPlayed(), def = last && LINES[last.id]!, played = SYSTEM_IDS.filter((id) => Object.keys(saveOf(id).lines).length);
   const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(isMuted()), [airy, setAiry] = useState(() => readPref(AIRY, true)), [note, setNote] = useState(''), [credits, setCredits] = useState(false);
-  const lesson = learned() ? null : SYSTEMS[SYSTEM_IDS[0]].first, begun = lesson && last?.id === lesson ? last : null;
+  const free = boxOpen(), lesson = learned() ? null : SYSTEMS[SYSTEM_IDS[0]].first, begun = lesson && last?.id === lesson ? last : null;
   return <div className="home">
     <Backdrop className="home-map" />
     <div className="home-panel">
@@ -23,6 +24,7 @@ export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: (
         {lesson ? <button className="go" onClick={() => onLine(lesson)}><span>新手教學<small>{begun ? '接著上次的地方' : '幾分鐘學會看混雜率、改班表與疏運'}</small></span><ArrowIcon /></button> : <>
           <button className="go" onClick={onStart}><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></button>
           {last && def && <button onClick={() => onLine(last.id)}>繼續上次<small>{def.line.name}，目標 {last.best} / {def.course.goals.length}</small><Badge id={last.id} /></button>}
+          <button disabled={!free} onClick={onBox}>沙盒<small>{free ? '不限額度，人數與車輛自己調' : '完成一條路線的目標後開放'}</small></button>
           <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>
         </>}
       </nav>

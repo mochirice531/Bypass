@@ -16,7 +16,7 @@ export const taipeiMetro: Theme = {
   vars: { '--line': '#E3002C', '--on-line': '#FFFFFF', '--sign': '#333333', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: -45, stationBox: { w: 27, h: 32, r: 6, stroke: 3, end: true }, stops: 'pill', keep: 'right', endTag: true,
 };
-/** 告示牌沿用遊戲的共用樣式，只換成紫色系；沒有照官方的標示牌。顏色是近似值 */
+/** 選單仿出口資訊牌（見 themes.css），其他沿用遊戲的共用樣式，只換成紫色系。顏色是近似值 */
 export const taoyuan: Theme = {
   id: 'taoyuan', sign: 'taoyuan',
   vars: { '--line': '#7B3F98', '--on-line': '#FFFFFF', '--sign': '#2E2A38', '--pick': '#7B3F98', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
