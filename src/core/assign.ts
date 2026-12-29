@@ -71,19 +71,27 @@ function netOf(line: Line, plan: Plan, trains: Train[], dir: Dir, p: Params): Ne
     const l = table[s][i];
     if (!l.length) return null;
     const base = Math.floor(t / HOUR), m = t - base * HOUR;
-    let x = l.findIndex((e) => e.dep >= m);
-    if (x < 0) x = l.length;
+    let x = 0;
+    while (x < l.length && l[x].dep < m) x++;
     x += skip;
     return { k: l[x % l.length].k, dep: (base + Math.floor(x / l.length)) * HOUR + l[x % l.length].dep };
   };
   const hubs = hubsOf(line, plan);
 
+  /** 坐 s 從 o 到 q，可以在哪一站換哪一種車。同一對起訖會連續問很多次，記住上一次的 */
+  const swaps = plan.services.map(() => ({ at: -1, l: [] as number[] }));
+  const swapsOf = (s: number, o: number, q: number) => {
+    const m = swaps[s];
+    if (m.at !== o * n + q) { m.at = o * n + q; m.l = []; for (let y = 0; y < S; y++) if (halt[y][q]) for (const h of hubs[s][y]) if (fwd[o * n + h] && fwd[h * n + q]) m.l.push(y, h); }
+    return m.l;
+  };
   /** 坐第 k 班車從 o 出發，a 是離開的時刻、wait 是等了幾秒：直接到 q，或在中途換一次車 */
   const from = (c: Way[], s: number, k: number, o: number, q: number, a: number, wait: number) => {
     const A = at[k], dO = A[o]!.dep;
     if (A[q]?.stops) c.push({ arr: a + A[q]!.arr - dO, fix: wait, l: [k, o, q, -1, 0, 0] });
-    for (let y = 0; y < S; y++) for (const h of hubs[s][y]) {
-      if (!fwd[o * n + h] || !fwd[h * n + q] || !halt[y][q]) continue;
+    const l = swapsOf(s, o, q);
+    for (let x = 0; x < l.length; x += 2) {
+      const y = l[x], h = l[x + 1];
       const arr = a + A[h]!.arr - dO, b = next(y, h, arr + (same.has(h) ? p.sameTime : p.transferTime));
       if (!b) continue;
       c.push({ arr: b.dep + at[b.k][q]!.arr - at[b.k][h]!.dep, fix: wait + b.dep - arr + (same.has(h) ? p.samePenalty : p.transferPenalty), l: [k, o, h, b.k, h, q] });
@@ -106,14 +114,24 @@ function board(net: Net, od: number[][], step = SAMPLE): Part {
   const { n, fwd, routes } = net;
   const gO: number[] = [], gQ: number[] = [], gW: number[] = [], gS: number[] = [0];
   const cFix: number[] = [], cTime: number[] = [], leg: number[] = []; // leg：k1,a1,b1,k2,a2,b2
+  const top: Way[] = [];
   let stranded = 0;
   for (let o = 0; o < n; o++) for (let q = 0; q < n; q++) {
     if (!fwd[o * n + q] || od[o][q] <= 0) continue;
     for (let t0 = jitter(o, q); t0 < HOUR; t0 += step) {
       const c = routes(o, q, t0);
       if (!c.length) { stranded += (od[o][q] * step) / HOUR; continue; }
-      c.sort((x, y) => x.arr - y.arr || x.fix - y.fix);
-      for (const x of c.slice(0, KEEP)) { cFix.push(x.fix); cTime.push(x.arr - t0); leg.push(...x.l); }
+      // 只要最早到的前幾種，不必整批排序。一樣好的，先找到的排前面
+      let m = 0;
+      for (const x of c) {
+        let k = m;
+        while (k && (x.arr < top[k - 1].arr || (x.arr === top[k - 1].arr && x.fix < top[k - 1].fix))) k--;
+        if (k === KEEP) continue;
+        if (m < KEEP) m++;
+        for (let z = m - 1; z > k; z--) top[z] = top[z - 1];
+        top[k] = x;
+      }
+      for (let k = 0; k < m; k++) { const { fix, arr, l } = top[k]; cFix.push(fix); cTime.push(arr - t0); leg.push(l[0], l[1], l[2], l[3], l[4], l[5]); }
       gO.push(o); gQ.push(q); gW.push((od[o][q] * step) / HOUR); gS.push(cFix.length);
     }
   }

@@ -22,6 +22,8 @@ const pairOf = (line: LineId, plan: Plan, link: LinkJob) => { const j = JUNCTION
 const onlyNames = (a: Plan, b: Plan) => a.hardware === b.hardware && a.services.length === b.services.length && a.services.every((s, k) => { const t = b.services[k]; return s === t || (Object.keys({ ...s, ...t }) as (keyof Service)[]).every((x) => x === 'name' || s[x] === t[x]); });
 const open = () => new Worker(new URL('../core/worker.ts', import.meta.url), { type: 'module' });
 
+const STALE = 150; // 【過期的計算最多再等幾毫秒】連續蓋設施時，舊的那份還沒算完就放棄。短的工作等它做完，比重開背景程序快
+const BATCH = 400; // 【其他時段的結果，合併幾毫秒才更新畫面】正在看的時段馬上更新。一整天有十幾格，每一格都重畫整個畫面會卡
 const KEEP = 160; // 【保留幾格算過的結果】復原上一步時不必重算
 /** 早尖峰先算，其他時段才能沿用它的時刻；接著是正在看的時段、晚尖峰，最後補齊一整天 */
 const order = (hour: number): Slot[] => [...new Set<Slot>(['am', periodAt(hour).id, 'pm', slotOf(hour), 'noon', 'night', ...HOURS.map(slotOf)])];
@@ -38,7 +40,7 @@ export interface Day {
 const stores = new Map<string, { results: Map<string, Result>; shown: WeakMap<Result, Evaluated>; last: Map<Slot, Evaluated>; plans: WeakMap<Plan, Map<string, Plan>>; keys: WeakMap<Plan, Map<string, string>> }>();
 const storeOf = (id: string) => { let s = stores.get(id); if (!s) stores.set(id, s = { results: new Map(), shown: new WeakMap(), last: new Map(), plans: new WeakMap(), keys: new WeakMap() }); return s; };
 
-/** 在背景計算一整天。一次送一格，途中改了班表就直接改算新的；算過的結果會留著。link 是直通車與另一條線的班表，沒有直通車時不給 */
+/** 在背景計算一整天。一次送一格，途中改了班表就放棄舊的、改算新的；算過的結果會留著。link 是直通車與另一條線的班表，沒有直通車時不給 */
 export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
   // 沙盒算過的結果另外放，才不會和主線混在一起
   const { id: line, box } = useLine(), { results, shown, last, plans, keys } = storeOf(box ? `${line}~box` : line), tag = tuneKey(box);
@@ -52,10 +54,11 @@ export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
     if (busy.current || !worker.current) return;
     const { plan: p, hour: h, own: o, link: l, box: b } = want.current, slot = order(h).find((x) => !results.has(keyOf(p, x)));
     if (slot === undefined) return;
-    busy.current = keyOf(p, slot); heavy.current = !!l;
+    busy.current = keyOf(p, slot); heavy.current = !!l; since.current = performance.now();
     worker.current.postMessage({ id: 0, line, plan: o, slot, ...(l && { link: l }), ...(b && { box: b }) });
   };
-  /** 正在算的是兩條線一起的工作，比較久，過期了就不等 */ const heavy = useRef(false);
+  /** 正在算的是兩條線一起的工作，比較久，過期了就不等 */ const heavy = useRef(false), /** 這一格什麼時候開始算 */ since = useRef(0);
+  const wait = useRef<ReturnType<typeof setTimeout> | null>(null), redraw = () => { if (wait.current) clearTimeout(wait.current); wait.current = null; bump((v) => v + 1); };
   const begin = () => {
     const w = open();
     worker.current = w;
@@ -63,17 +66,24 @@ export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
       const all = results, { twin, stat } = e.data;
       if (twin && stat) mates.set(e.data.result, { twin, stat });
       all.set(busy.current!, e.data.result);
+      const { plan: p, hour: h } = want.current, seen = [...new Set<Slot>(['am', periodAt(h).id, slotOf(h)])].some((x) => keyOf(p, x) === busy.current);
       busy.current = null;
       if (all.size > KEEP) all.delete(all.keys().next().value!);
-      setError(false); bump((v) => v + 1); next();
+      setError(false); next();
+      if (seen || !busy.current) redraw(); else wait.current ??= setTimeout(redraw, BATCH);
     };
     w.onerror = () => { busy.current = null; setError(true); };
     next();
   };
-  const end = () => { worker.current?.terminate(); worker.current = null; busy.current = null; };
+  const end = () => { worker.current?.terminate(); worker.current = null; busy.current = null; if (wait.current) clearTimeout(wait.current); wait.current = null; };
   useEffect(() => { begin(); return end; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (heavy.current && busy.current && !order(hour).some((x) => keyOf(plan, x) === busy.current)) { end(); begin(); } else next();
+    const old = busy.current;
+    if (!old || order(hour).some((x) => keyOf(plan, x) === old)) { next(); return; }
+    const stop = () => { if (busy.current === old) { end(); begin(); } }, left = heavy.current ? 0 : since.current + STALE - performance.now();
+    if (left <= 0) { stop(); return; }
+    const t = setTimeout(stop, left);
+    return () => clearTimeout(t);
   }, [plan, hour, tag]); // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = (slot: Slot): Evaluated | null => {
     const key = keyOf(plan, slot), all = results, r = all.get(key);

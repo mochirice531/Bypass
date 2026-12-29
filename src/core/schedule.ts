@@ -73,6 +73,13 @@ const byDir = <T,>(line: Line, make: (dir: Dir) => T) => { const up = make(1), d
 export const isFast = (line: Tree, s: Service, sidings?: Set<number>) => s.skip.some((i) => i > s.from && i < s.to && within(s, i, line) && !sidings?.has(i));
 
 interface Placed extends Train { at: (Stop | undefined)[]; fast: boolean }
+/** 排班時要反覆比對的列車。when 依站排列到站、離站的時刻，沒有經過的站是 NaN */
+interface Kept extends Placed { when: Float64Array }
+const kept = (t: Omit<Placed, 'at'>, n: number): Kept => {
+  const at = new Array<Stop | undefined>(n).fill(undefined), when = new Float64Array(n * 2).fill(NaN);
+  for (const r of t.run) { at[r.i] = r; when[r.i * 2] = r.arr; when[r.i * 2 + 1] = r.dep; }
+  return { ...t, at, when };
+};
 
 interface Clash { kind: Conflict['kind']; ahead: boolean; need: number; short: number; frac: number; /** 從不同支線匯進分岔站 */ join?: boolean }
 
@@ -105,16 +112,19 @@ function clash(a: { arr: number; dep: number; next: number; /** 在 j 停不停 
   return behind ? full(v, a.stops, q, j, tracks, p) : null;
 }
 
-function place(line: Line, s: Service, idx: number, dir: Dir, start: number, others: Placed[], tracks: Tracks, sidings: Set<number>, p: Params, fixed = false, empty = false) {
+/** 一種車往一個方向的走法：各站停不停、停幾秒、到下一站幾秒。只換發車時刻時都不變 */
+const wayOf = (line: Line, s: Service, dir: Dir, tracks: Tracks, sidings: Set<number>, p: Params) => {
+  const first = dir > 0 ? s.from : s.to, last = dir > 0 ? s.to : s.from, path = pathOf(line, first, last), halts = path.map((i) => stopsAt(s, i, line));
+  return { n: line.stations.length, first, last, path, halts, fast: isFast(line, s, sidings), stays: path.map((i, r) => (r && halts[r] ? dwellAt(s, i, p) : 0)), times: path.map((i, r) => (r + 1 < path.length ? runTime(line, s, i, path[r + 1], p) : 0)), quad: path.map((i, r) => r + 1 < path.length && tracks.quad(i, path[r + 1])) };
+};
+
+function place(s: Service, { n, first, last, path, halts, fast, stays, times, quad }: ReturnType<typeof wayOf>, idx: number, dir: Dir, start: number, others: Kept[], tracks: Tracks, sidings: Set<number>, p: Params, fixed = false, empty = false) {
   /** 可以停下來等的地方；回送中的預備車能在任何車站等前車，但不佔用袋狀軌 */
-  const canWait = (i: number, stops: boolean) => (empty ? !sidings.has(i) : stops || (sidings.has(i) && tracks.has(i))), fast = isFast(line, s, sidings);
-  const first = dir > 0 ? s.from : s.to, last = dir > 0 ? s.to : s.from, path = pathOf(line, first, last);
-  // 各站停不停、停幾秒、到下一站幾秒，重試時都不變
-  const halts = path.map((i) => stopsAt(s, i, line)), stays = path.map((i, r) => (r && halts[r] ? dwellAt(s, i, p) : 0)), times = path.map((i, r) => (r + 1 < path.length ? runTime(line, s, i, path[r + 1], p) : 0));
-  const hold = new Array<number>(line.stations.length).fill(0);
+  const canWait = (i: number, stops: boolean) => (empty ? !sidings.has(i) : stops || (sidings.has(i) && tracks.has(i)));
+  const hold = new Array<number>(n).fill(0), near = p.headway;
   let bad = 0, back = 0;
   const run: Stop[] = [], was = [{ t: start, bad: 0 }]; // was：到各站時的時刻與撞線數。多等之後只重算那一站以後
-  const given = new Set<string>();
+  const given = new Set<number>();
   // 【最多重試 80 次】最後一次不再多等，撞線照實記下，每一班都開完全程
   simulate: for (let guard = 1; guard <= 80; guard++) {
     run.length = back;
@@ -127,10 +137,16 @@ function place(line: Line, s: Service, idx: number, dir: Dir, start: number, oth
       const next = dep + times[r];
       const me = { arr: i === first ? dep : arr, dep, next, stops: halts[r + 1], fast };
       run.push({ i, arr: me.arr, dep, stops });
-      for (const b of others) {
+      for (let x = 0; x < others.length; x++) {
+        const b = others[x];
+        // 前後都離得夠遠的車佔大多數，先用時刻快速略過；其他的才交給 clash 仔細看
+        if (!quad[r] || b.fast === fast) {
+          const w = b.when, e = dep - w[i * 2 + 1], d = e > -HALF && e <= HALF ? e : wrap(e), q = next - w[j * 2] - (e - d);
+          if (d >= near ? q >= near && q - (w[j * 2 + 1] - w[j * 2]) >= p.platformClear : d <= -near && q <= -near) continue;
+        }
         const c = clash(me, b, i, j, tracks, p);
         if (!c) continue;
-        const key = `${others.indexOf(b)}:${i}`;
+        const key = x * n + i;
         if (guard < 80 && !given.has(key)) {
           if (c.ahead) {
             // 前車在前：在本站多等一下即可
@@ -164,9 +180,7 @@ function place(line: Line, s: Service, idx: number, dir: Dir, start: number, oth
     }
     break;
   }
-  const at: (Stop | undefined)[] = [];
-  for (const r of run) at[r.i] = r;
-  return { train: { service: idx, dir, run, at, fast, ...(s.link && { link: s.link }) }, bad, hold: hold.reduce((a, b) => a + b, 0) };
+  return { train: kept({ service: idx, dir, run, fast, ...(s.link && { link: s.link }) }, n), bad, hold: hold.reduce((a, b) => a + b, 0) };
 }
 
 /** 【個別班次可挪動的秒數】由近到遠 */
@@ -219,7 +233,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
   // 尖峰方向先排，回程再配合到站時刻
   const lead = fixed.length ? -fixed[0].dir : line.first ?? line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
   for (const dir of [lead, -lead] as Dir[]) {
-    const placed: Placed[] = [];
+    const placed: Kept[] = [];
     const order = plan.services.map((s, k) => ({ s, k }))
       .sort((a, b) => (pin?.first ? Number(!!b.s.link) - Number(!!a.s.link) : 0) || b.s.skip.length - a.s.skip.length || hops(line, b.s.from, b.s.to) - hops(line, a.s.from, a.s.to) || (a.s.id < b.s.id ? -1 : 1));
     for (const { s, k } of order) {
@@ -233,7 +247,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
         : Array.from({ length: 41 }, (_, x) => (x % 2 ? 1 : -1) * Math.ceil(x / 2) * step);
       const spots = held(s);
       if (lean && dir === lead && s.auto && spots.length) offsets.push(...offsets.splice(0, Math.floor(lean * offsets.length)));
-      type Group = { group: Placed[]; real: Train[]; uses: Use[]; score: number; jam: number };
+      type Group = { group: Kept[]; real: Train[]; uses: Use[]; score: number; jam: number };
       /** 側線的空窗：上一班離開後、下一班進來前。尖峰方向已經排好，依它推算回程幾點可以發車、幾點可以到站 */
       const start = dir > 0 ? s.from : s.to, stop = dir > 0 ? s.to : s.from, backA = backAt(line, plan.hardware, start, -dir as Dir, p, stop), backB = backAt(line, plan.hardware, stop, dir, p, start), isHeld = (i: number) => second(dir) && spots.some((v) => v.i === i);
       const sorted = (l: number[]) => l.map((v) => ((v % HOUR) + HOUR) % HOUR).sort((a, b) => a - b);
@@ -246,33 +260,44 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
       /** 不在空窗裡，或和別的班次搶同一個空窗的次數 */
       const astray = (l: number[], busy: number[], v: number[]) => { const seen = new Set(busy); return l.length ? v.filter((x) => { const bad = x < 0 || seen.has(x); seen.add(x); return bad; }).length : 0; };
       const fork = trunkOf(line, s, order.slice(0, order.findIndex((q) => q.k === k)).map((q) => q.s)), rough = (real: Train[]) => (fork < 0 ? 0 : uneven([...kin, ...real], fork));
+      /** 前面幾班都相同時，同一個時刻再放一次結果不變，直接沿用。next 是放了這一班之後，下一班試過的時刻 */
+      interface Tried { r: ReturnType<typeof place>; t: Train; u: Use[]; bad: number; next: Map<number, Tried> }
+      const root = new Map<number, Tried>(), way = wayOf(x.line, x.services[k], dir, x.tracks(dir), x.sidings, p);
+      const tryAt = (start: number, group: Kept[], real: Train[], mine: Use[]): Tried => {
+        const r = place(x.services[k], way, k, dir, start, [...placed, ...group], x.tracks(dir), x.sidings, p, !s.auto || (!!pinned && dir > 0));
+        let t = back(r.train), u: Use[] = [], more = Infinity;
+        for (const w of ways(line, plan.hardware, t)) {
+          const v = usesOf(line, plan, w, 0, p);
+          let n = 0;
+          for (const a of v) {
+            if (a.kind !== 'cross') { for (const l of [uses, mine]) for (const b of l) if (overlap(a, b)) n++; }
+            else for (const l of [all, real]) for (const b of l) if (blocks(a, b, p)) n++;
+          }
+          if (n < more) { more = n; t = w; u = v; }
+          if (!n) break;
+        }
+        let bad = r.bad + more;
+        for (const l of [uses, mine]) for (const a of l) if (a.kind === 'cross' && blocks(a, t, p)) bad++;
+        return { r, t, u, bad, next: new Map() };
+      };
       /** 整組移動 o 秒；shifts 是個別班次可以再挪動的秒數 */
       const attempt = (o: number, shifts: number[], limit: number): Group | null => {
-        const group: Placed[] = [], real: Train[] = [], mine: Use[] = [];
-        let score = 0, jammed = 0;
+        const group: Kept[] = [], real: Train[] = [], mine: Use[] = [];
+        let score = 0, jammed = 0, known = root;
         for (const t0 of times) {
-          let pick: { r: Placed; t: Train; u: Use[]; cost: number } | null = null;
+          let pick: { r: Kept; t: Train; u: Use[]; cost: number; next: Map<number, Tried> } | null = null;
           for (const v of shifts) {
-            const r = place(x.line, x.services[k], k, dir, t0 + o + v, [...placed, ...group], x.tracks(dir), x.sidings, p, !s.auto || (!!pinned && dir > 0));
-            let t = back(r.train), u: Use[] = [], more = Infinity;
-            for (const w of ways(line, plan.hardware, t)) {
-              const v = usesOf(line, plan, w, 0, p);
-              let n = 0;
-              for (const a of v) {
-                for (const b of [...uses, ...mine]) if (overlap(a, b)) n++;
-                for (const b of [...all, ...real]) if (blocks(a, b, p)) n++;
-              }
-              if (n < more) { more = n; t = w; u = v; }
-              if (!n) break;
-            }
-            let bad = r.bad + more;
-            for (const a of [...uses, ...mine]) if (blocks(a, t, p)) bad++;
+            const start = t0 + o + v;
+            let g = known.get(start);
+            if (!g) known.set(start, g = tryAt(start, group, real, mine));
+            const { r, t, u, next } = g;
+            let { bad } = g;
             if (ride && r.hold > -v) bad++; // 在路上等太久，趕不上開進另一條線的時刻
             const cost = bad * 100000 + r.hold + Math.abs(v);
-            if (!pick || cost < pick.cost) pick = { r: r.train, t, u, cost };
+            if (!pick || cost < pick.cost) pick = { r: r.train, t, u, cost, next };
             if (!bad) break;
           }
-          group.push(pick!.r); real.push(pick!.t); mine.push(...pick!.u);
+          group.push(pick!.r); real.push(pick!.t); mine.push(...pick!.u); known = pick!.next;
           score += pick!.cost;
           if (score >= limit) return null;
         }
@@ -289,16 +314,16 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
       };
       const follow = (o: number, limit: number): Group | null => {
         const used = new Set(busyA), taken = new Set(busyB);
-        const group: Placed[] = [], real: Train[] = [], mine: Use[] = [], reach = Math.min(600, HOUR / times.length);
+        const group: Kept[] = [], real: Train[] = [], mine: Use[] = [], reach = Math.min(600, HOUR / times.length);
         const moves = [...Array.from({ length: Math.floor(reach / 30) * 2 + 1 }, (_, x) => (x % 2 ? 1 : -1) * Math.ceil(x / 2) * 30)];
         let score = 0;
         for (const t0 of times) {
           const want = t0 + o, exact = come.map((a) => wrap(a + backA - want)).filter((v) => Math.abs(v) <= reach);
-          let pick: { r: Placed; t: Train; u: Use[]; cost: number; a: number; b: number } | null = null;
+          let pick: { r: Kept; t: Train; u: Use[]; cost: number; a: number; b: number } | null = null;
           for (const v of [...moves, ...exact].sort((a, b) => Math.abs(a) - Math.abs(b))) {
             const a = slotA(want + v);
             if (come.length && (a < 0 || used.has(a))) continue;
-            const g = place(x.line, x.services[k], k, dir, want + v, [...placed, ...group], x.tracks(dir), x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
+            const g = place(x.services[k], way, k, dir, want + v, [...placed, ...group], x.tracks(dir), x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
             const u = usesOf(line, plan, t, 0, p), fail = g.bad + (leave.length && (b < 0 || taken.has(b)) ? 1 : 0) + [...uses, ...mine].filter((c) => u.some((q) => overlap(q, c)) || blocks(c, t, p)).length + [...all, ...real].filter((c) => u.some((q) => blocks(q, c, p))).length;
             const cost = fail * 100000 + g.hold + Math.abs(v);
             if (!pick || cost < pick.cost) pick = { r: g.train, t, u, cost, a, b };
@@ -355,12 +380,8 @@ function crowded(line: Line, plan: Plan, list: Train[], p: Params) {
 /** 在排好的列車之間插入一班；只能等前車，不能改動別人。撞線時回傳 null。起訖點可以是袋狀軌（.5） */
 export function insertTrain(line: Line, plan: Plan, s: Service, idx: number, dir: Dir, t: number, trains: Train[], p: Params): Train | null {
   const x = expand(line, { ...plan, services: [s] }), others = trains.filter((o) => o.dir === dir);
-  const placed = others.map((o): Placed => {
-    const run = o.run.map((c) => ({ ...c, i: x.real.indexOf(c.i) })), at: (Stop | undefined)[] = [];
-    for (const c of run) at[c.i] = c;
-    return { ...o, run, at, fast: !!o.fast };
-  });
-  const r = place(x.line, x.services[0], idx, dir, t, placed, x.tracks(dir), x.sidings, p, true, true);
+  const placed = others.map((o) => kept({ ...o, run: o.run.map((c) => ({ ...c, i: x.real.indexOf(c.i) })), fast: !!o.fast }, x.line.stations.length));
+  const r = place(x.services[0], wayOf(x.line, x.services[0], dir, x.tracks(dir), x.sidings, p), idx, dir, t, placed, x.tracks(dir), x.sidings, p, true, true);
   if (r.bad) return null;
   const train: Train = { service: idx, dir, fast: r.train.fast, run: r.train.run.map((c) => ({ ...c, i: x.real[c.i] })) };
   return checkTrains(line, plan, [...others, train], p, others.length).length ? null : train;
