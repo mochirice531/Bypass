@@ -46,6 +46,8 @@ export interface Line {
   flip?: { at: number; to: number; time: number };
   /** 待避線只有一個方向能用的站：站 → 方向 */
   oneway?: Record<number, Dir>;
+  /** 增建軌道上沒有月台的站，依大站分段；整段都不停的車走快車軌，停任何一站就走慢車軌。沒有寫就是有通過站的車都走快車軌 */
+  slowOnly?: number[][];
   /** 在地下的車站，施工較貴 */
   under?: number[];
 }
@@ -91,6 +93,7 @@ export interface Hardware {
   platform: number[]; // 其中改建成多月台的站：快慢車同時停靠，換車更快
   quad: number[]; // 增建軌道的區間：索引 k 表示 k 站到 k+1 站，快車走外側兩股
   long: boolean; // 月台與車輛加長
+  signal?: true; // 號誌更新：兩班車可以隔得更近。只有 params.quick 的路線才有
   depot: number[]; // 有機廠的站
 }
 
@@ -114,6 +117,7 @@ export interface Train {
   run: Stop[]; // 依行進順序
   alt?: boolean; // 在交叉橫渡線旁掉頭時，改走另一股
   fast?: boolean; // 走增建的軌道
+  outer?: number[]; // 快車軌上有些站沒有月台的路線：走快車軌的是哪幾個區間
   link?: true; // 直通車：在 from 端接到另一條線。到達那裡時，run 最後一站的 dep 是開進另一條線的時刻
 }
 

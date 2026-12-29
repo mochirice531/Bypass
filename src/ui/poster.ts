@@ -13,12 +13,12 @@ const JA = `font-family='"Noto Sans JP","Yu Gothic","Hiragino Sans","Noto Sans T
 const STEP = 58, ROW = 40, BAR = 26, SIDE = 48; // 【停車案內圖的尺寸】站距、列距、色帶、左右留白
 
 /** 停車案內圖：把玩家自己的早尖峰班表畫成一張圖。版面照這個系統的習慣，內容全部來自班表 */
-export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: string; own: string }): { svg: string; w: number; h: number } {
+export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: string; own: string }, stamp?: string): { svg: string; w: number; h: number } {
   const { line } = def, st = line.stations, n = st.length, box = theme.stops === 'frame', upright = theme.labels === 'upright';
   // 支線接在右邊，開頭重複標一次分岔站
   const starts = line.parent ? st.map((_, i) => i).filter((i) => i > 0 && parentOf(line, i) !== i - 1) : [], col = (i: number) => i + starts.filter((b) => i >= b).length, cols = n + starts.length;
   const label = Math.max(150, ...plan.services.map((s) => textW(s.name, 17) + 34)), x0 = SIDE + label + 44, X = (i: number) => x0 + col(i) * STEP, W = x0 + (cols - 1) * STEP + 118 + SIDE;
-  const word = Math.max(...st.map((s) => (upright ? [...s.name].length * 19 : textW(s.name, 17) * 0.71 + 14))), head = 104, top = head + 34 + word + 30, Y = (k: number) => top + k * ROW + ROW / 2, bottom = top + plan.services.length * ROW, H = bottom + 96;
+  const word = Math.max(...st.map((s) => (upright ? [...s.name].length * 19 : textW(s.name, 17) * 0.71 + 14))), head = 104, top = head + 34 + word + 30, Y = (k: number) => top + k * ROW + ROW / 2, bottom = top + plan.services.length * ROW, H = bottom + (stamp ? 146 : 96);
   const out: string[] = [], t = (x: number, y: number, size: number, text: string, more = '') => out.push(`<text x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" font-size="${size}" ${more}>${safe(text)}</text>`), rect = (x: number, y: number, w: number, h: number, more: string) => out.push(`<rect x="${+x.toFixed(1)}" y="${+y.toFixed(1)}" width="${+w.toFixed(1)}" height="${+h.toFixed(1)}" ${more}/>`);
   rect(0, 0, W, H, 'fill="#fff"');
   rect(0, 0, W, head, `fill="${theme.vars['--sign']}"`);
@@ -27,7 +27,7 @@ export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: s
   else { rect(SIDE, 26, 52, 52, `rx="8" fill="${def.color}"`); t(SIDE + 26, 61, line.code.length > 1 ? 23 : 30, line.code, `text-anchor="middle" font-weight="800" fill="${def.ink}"`); }
   t(SIDE + 72, 52, 28, `${line.name}　停車案內`, `font-weight="800" fill="#fff" ${upright ? JA : ''}`);
   t(SIDE + 72, 78, 15, `${line.name2}　Stopping Guide`, 'fill="#fff"');
-  t(W - SIDE, 61, 17, '我的早尖峰班表', 'text-anchor="end" font-weight="700" fill="#fff"');
+  t(W - SIDE, 61, 17, def.own ? '玩家自製的路線' : '我的早尖峰班表', 'text-anchor="end" font-weight="700" fill="#fff"');
   st.forEach((s, i) => {
     const y = top - 30;
     if (upright) [...s.name].forEach((c, k, l) => t(X(i), y - (l.length - 1 - k) * 19, 17, c, 'text-anchor="middle" font-weight="700" ' + JA));
@@ -58,5 +58,6 @@ export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: s
   // 路線的兩端與支線終點
   for (const p of pieces) out.push(`<path d="M${p.fork >= 0 ? X(p.a) - STEP : X(p.a)} ${bottom + 14}H${X(p.z)}" stroke="${def.color}" stroke-width="6"/>`);
   t(SIDE, H - 30, 13, `${box ? '有白色站框的站' : '有白點的站'}才停車。用網頁遊戲 bypass 排出的班表，不是真實的停車案內。${system.own}`, 'fill="#5C5C5C"');
+  if (stamp) out.push(`<g transform="translate(${(W - SIDE - 110).toFixed(1)} ${H - 122})">${stamp}</g>`);
   return { w: Math.ceil(W), h: Math.ceil(H), svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(W)}" height="${Math.ceil(H)}" viewBox="0 0 ${Math.ceil(W)} ${Math.ceil(H)}" font-family='${FONT}' fill="#111">${out.join('')}</svg>` };
 }

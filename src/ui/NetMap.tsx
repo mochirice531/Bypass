@@ -24,6 +24,9 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   // 空港線與大師線的標誌現實中也是淺藍圈，這兩個顏色是遊戲用來分辨的
   HA: { code: 'KK', name: '京急空港線', color: '#0E8F8A', ink: '#FFFFFF', ring: '空港' },
   DS: { code: 'KK', name: '京急大師線', color: '#C2185B', ink: '#FFFFFF', ring: '大師' },
+  // 現實中四條線各有顏色，這是代表整條幹線的顏色
+  ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF' },
+  TB: { code: 'TB', name: '跨灣線', color: '#0E7FB8', ink: '#FFFFFF' },
 };
 
 const GREY = '#C2BEB7';

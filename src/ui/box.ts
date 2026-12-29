@@ -4,9 +4,10 @@ import { awake } from '../core/day.ts';
 import type { Plan } from '../core/types.ts';
 import type { LineDef, LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
-import { systemOf } from '../data/network.ts';
+import { isOwn, systemOf } from '../data/network.ts';
 import { DAY } from '../data/periods.ts';
 import { SYSTEM_IDS } from '../data/systems.ts';
+import { owns } from './own.ts';
 import { saveOf, saving } from './save.ts';
 
 /** 三格班表的名稱 */
@@ -40,18 +41,20 @@ export function parseBox(text: string | null): BoxSave {
 }
 
 let box: BoxSave | null = null;
-export const boxNow = (): BoxSave => { if (!box) { let t: string | null = null; try { if (saving) t = localStorage.getItem(KEY); } catch { /* 讀不到就從頭開始 */ } box = parseBox(t); } return box; };
+export const boxNow = (): BoxSave => { if (!box) { owns(); /* 自製路線要先登錄，它的班表才讀得進來 */ let t: string | null = null; try { if (saving) t = localStorage.getItem(KEY); } catch { /* 讀不到就從頭開始 */ } box = parseBox(t); } return box; };
 /** 存不進去時回傳 false */
 export function keepBox(patch: Partial<BoxSave>): boolean {
   box = { ...boxNow(), ...patch };
   if (!saving) return true;
   try { localStorage.setItem(KEY, JSON.stringify(box)); return true; } catch { return false; }
 }
+/** 刪掉一條線的沙盒 */
+export const dropBox = (id: LineId) => { const { [id]: _, ...lines } = boxNow().lines; return keepBox({ lines, ...(box!.last === id && { last: null }) }); };
 export const boxOf = (def: LineDef): BoxLine => boxNow().lines[def.id] ?? newLine(def);
 /** 完成任何一條路線的基本目標後開放；已經開放全部工具的人本來就能自由玩 */
-export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lines).some(([id, p]) => p.all || p.best >= LINES[id as LineId]!.course.goals.length));
+export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lines).some(([id, p]) => !!p && (p.all || p.best >= LINES[id as LineId]!.course.goals.length)));
 /** 主線目前的班表，只讀取。還沒玩過就沒有 */
-export const mainPlan = (id: LineId): Plan | null => { const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? p : null; };
+export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? p : null; };
 
 /** 【提議】一次一句，沒有獎懲。pin 是順便釘選的數字 */
 export const IDEAS: { text: string; pin: Pin }[] = [

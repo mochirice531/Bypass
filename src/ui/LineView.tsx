@@ -446,7 +446,7 @@ export const LineView = memo(function LineView(props: Props) {
               <path d={`M${X(i) - 7} ${mid + 37}h14M${X(i) - 7} ${mid + 42}h14`} stroke="#fff" strokeWidth={1.8} />
             </g>}
             <rect x={X(i) - (plan.hardware.long ? 16 : 11)} y={mid - 5} width={plan.hardware.long ? 32 : 22} height={10} rx={2} fill="#222" />
-            {(plan.hardware.platform.includes(i) || (plan.hardware.quad.includes(i - 1) && plan.hardware.quad.includes(i))) && [-1, 1].map((m) => <rect key={m} x={X(i) - 13} y={mid + m * (d + TRACK.loop + 6) - 3} width={26} height={6} rx={2} fill="#222" />)}
+            {(plan.hardware.platform.includes(i) || (plan.hardware.quad.includes(i - 1) && plan.hardware.quad.includes(i) && !line.slowOnly?.some((l) => l.includes(i)))) && [-1, 1].map((m) => <rect key={m} x={X(i) - 13} y={mid + m * (d + TRACK.loop + 6) - 3} width={26} height={6} rx={2} fill="#222" />)}
             {(g === '/' || g === 'x') && rail(c - 8, mid + keep * d, c + 8, mid - keep * d)}
             {(g === '\\' || g === 'x') && rail(c - 8, mid - keep * d, c + 8, mid + keep * d)}
             {g === 'siding' && <path d={`M${a} ${mid - d}L${a + 7} ${mid}H${z - 7}L${z} ${mid - d}M${a} ${mid + d}L${a + 7} ${mid}M${z - 7} ${mid}L${z} ${mid + d}`} fill="none" stroke="#000" strokeWidth={3} />}

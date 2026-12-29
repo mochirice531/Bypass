@@ -135,6 +135,31 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
       [at(10, 5, 5, 9, 25, { full: 6, full1: 6, short: 3 }), at(4, 10, 5, 7, 20, { full: 4, full1: 8, short: 3 }), at(10, 2, 8, 7, 25, { full: 8, full1: 3, short: 5 }), at(3, 10, 6, 7, 20, { full: 2, full1: 8, short: 5 })],
     ];
   })(),
+  ML: (() => {
+    /** Uxbridge、Watford、Amersham、Chesham 每小時各幾班；慢：每站停，南：Harrow 以南走快車軌，北：以北走快車軌，快：都走快車軌 */
+    const S = [11, 12], N = [14, 15, 16, 17], SKIP: Record<string, number[]> = { 慢: [], 南: S, 北: N, 快: [...S, ...N] };
+    const at = (n: number[], how: string, pm?: number[]): Way => { const ids = ['full', 'express-w', 'express-a', 'express-c'] as const; return { run: ids.map((t, k): Run => [t, n[k], { skip: SKIP[how[k]].filter((i) => k > 0 || i < 13) }]), ...(pm && { pm: Object.fromEntries(ids.map((t, k) => [t, pm[k]])) }) }; };
+    const a = (pm?: number[]) => at([9, 7, 4, 2], '快慢快快', pm), b = (pm?: number[]) => at([8, 6, 4, 4], '慢南快快', pm), c = (pm?: number[]) => at([10, 6, 3, 3], '快慢快北', pm), d = at([10, 6, 4, 4], '快快慢慢');
+    return [
+      [at([9, 7, 3, 3], '慢慢慢慢'), at([12, 6, 4, 2], '慢慢慢慢'), a(), d],
+      [at([9, 6, 3, 3], '慢慢北北'), at([12, 6, 3, 3], '慢慢北北'), a(), b(), d],
+      [a(), b(), c(), d],
+      [a(), b(), c()],
+      [a([8, 6, 2, 2]), b([8, 4, 4, 2]), c([6, 6, 3, 2]), c([8, 4, 4, 2])],
+    ];
+  })(),
+  TB: (() => {
+    /** 黃、紅、藍、綠每小時各幾班；short 是黃線只開到 Concord 的車 */
+    const at = (y: number, r: number, b: number, g: number, short = 0, pm?: Record<string, number>): Way => ({ run: [['full', y], ['express-r', r], ['express-b', b], ['express-g', g], ...(short ? [['short', short, { to: 18 }] as Run] : [])], pm });
+    const light = { full: 6, 'express-r': 4, 'express-b': 4, 'express-g': 4 }, few = { ...light, 'express-b': 3 };
+    return [
+      [at(6, 6, 6, 6), at(8, 4, 4, 6), at(8, 8, 2, 6)],
+      [at(6, 6, 6, 6), at(8, 4, 6, 6), at(12, 4, 4, 4), at(6, 8, 6, 4)],
+      [at(8, 6, 4, 6), at(8, 5, 5, 6), at(4, 6, 4, 6, 4)],
+      [at(4, 6, 4, 6, 4), at(6, 6, 4, 6, 2), { run: [['full', 4], ['express-r', 6], ['express-b', 4], ['express-g', 6, { from: 3 }], ['short', 4, { to: 18 }]] }],
+      [at(4, 6, 4, 6, 4, { ...light, short: 0 }), at(6, 6, 4, 6, 2, { ...few, short: 0 }), at(6, 6, 4, 6, 2, { ...few, full: 5, short: 0 })],
+    ];
+  })(),
   LG: (() => {
     const at = (to: number, f: number, s: number, point?: 'x' | 'siding', pm?: Record<string, number>): Way => ({ run: [['short', s, { to }], ['full', f]], hw: point ? { points: { [to]: point } } : {}, pm });
     /** 區間車開到連城錦和，再加快車 */

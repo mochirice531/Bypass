@@ -106,3 +106,4 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
 /* 難度：由低到高的 5 格 */
 .hard-bars{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}.hard-bars i{width:5px;background:#C9C5BD}.hard-bars .on{background:#333}
 .sys-more .sys-hard{display:flex;align-items:center;gap:6px}.sys-more{flex-wrap:wrap}
+.home-bad{padding:10px 20px;background:var(--ink);color:#fff}

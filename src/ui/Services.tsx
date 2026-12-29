@@ -3,7 +3,7 @@ import { above, linked } from '../core/route.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { paramsOf } from '../core/params.ts';
 import { paint } from './text.ts';
-import { MAX_SERVICES, move, NAME_MAX, rename, setEnd } from '../core/edit.ts';
+import { laneParts, MAX_SERVICES, move, NAME_MAX, rename, setEnd, setLane } from '../core/edit.ts';
 import { missingTurns, turnAt } from '../core/hardware.ts';
 import type { Tool } from '../core/unlock.ts';
 import { tripTime } from '../core/schedule.ts';
@@ -85,6 +85,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
             {lost.some((x) => x.service === k) ? <span className="warn">{lost.filter((x) => x.service === k).map((x) => name(x.station)).join('、')}無法掉頭</span> : <span className="mute">單程約 {Math.round(tripTime(line, { ...s, dwell: { ...shown?.plan.services.find((v) => v.id === s.id)?.dwell, ...s.dwell } }, paramsOf(line)) / 60)} 分</span>}
             {plan.services.length > 1 && <button className="txt quiet cut" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
             {line.cars && !daily && timing === `${s.id}:cars` && <CarsPanel line={line} plan={plan} service={s} onSet={(next) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((v) => (v.id === s.id ? next : v)) })); }} />}
+            {!daily && tools.has('stops') && laneParts(s, line).length > 0 && <div className="lanes"><span className="mute">走快車軌</span>{laneParts(s, line).map((x) => <button key={x.from} aria-pressed={x.fast} title={x.fast ? `不停${x.stations.map(name).join('、')}` : `每站停。改走快車軌就不停${x.stations.map(name).join('、')}`} onClick={(e) => { e.stopPropagation(); play('tap'); set(k, setLane(s, x.stations, !x.fast, line)); }}>{name(x.from)} ─ {name(x.to)}</button>)}</div>}
             {timing === s.id && tools.has('times') && <Timeline line={line} service={s} shown={shown} onSet={(departs, auto) => set(k, { departs, auto })} />}
           </div>
         );

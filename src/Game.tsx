@@ -41,7 +41,7 @@ import { crowd, isMuted, play, setMuted } from './ui/sound.ts';
 import { branchStarts, colOf, LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
 import { NetView } from './ui/NetView.tsx';
 import { Meets } from './ui/Meets.tsx';
-import { Funds, LongTrains, SectionGear } from './ui/Hardware.tsx';
+import { Funds, LongTrains, SectionGear, Signals } from './ui/Hardware.tsx';
 import { PeriodPanel, ServicePanel } from './ui/Services.tsx';
 import { withService } from './core/services.ts';
 import { useAdvice, useDay, useEvaluation, useReference, useStagger, type Evaluated } from './ui/useEvaluation.ts';
@@ -105,7 +105,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     if (k >= MORNING) return `傍晚 ${lead}${MORNING + 1 === ALL ? spare : ''}`;
     // 混雜率（或等車）和預備車同時變嚴時，兩個都寫出來
     if (g.reserve) return (g.wait ? g.wait < (old?.wait ?? Infinity) : g.peak < (old?.peak ?? Infinity)) ? `${lead}${spare}` : `預備車 ${g.reserve} ${unit}`;
-    return g.wait ? `轉乘 ${lead}` : g.far ? `${g.far} 分` : lead;
+    return g.wait ? `轉乘 ${lead}` : g.far && g.far !== old?.far ? `${g.far} 分` : lead;
   };
   const goalText = (k: number) => { const g = course.goals[k]; return `${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
   /** 第 i 站在路線圖上由左往右幾成的位置 */ const across = (i: number) => { const s = branchStarts(line); return (colOf(s, i) + 0.5) / (line.stations.length + s.length); };
@@ -195,6 +195,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const togglePlatform = (i: number) => build((h) => (h.passing.includes(i) ? { ...h, platform: flick(h.platform, i) } : h));
   const toggleQuad = (i: number) => build((h) => ({ ...h, quad: flick(h.quad, i) }));
   const toggleLong = () => build((h) => ({ ...h, long: !h.long }));
+  const toggleSignal = () => build((h) => { const { signal, ...rest } = h; return signal ? rest : { ...h, signal: true }; });
   const setPoints = (i: number, v: Points | null) => build((h) => { const points = { ...h.points }; if (v) points[i] = v; else delete points[i]; return { ...h, points }; });
   useLayoutEffect(() => {
     const el = main.current!;
@@ -704,6 +705,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           )}
           {!ev && !diagram && mode === 'hard' && <div className="panel"><Funds spent={spent} total={trust} />
             {tools.has('works') && def.longer && <LongTrains plan={plan} left={left} onToggle={toggleLong} />}
+            {tools.has('works') && def.signal && <Signals plan={plan} left={left} onToggle={toggleSignal} />}
             {cross && (state || known >= ALL) && <JunctionItem cross={cross} onOpen={(el) => open({ kind: 'junction' }, el)} />}
             {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
             <p className="hint">{tools.has('gear') ? <><b>正線方向固定，不能在正線上掉頭。</b>掉頭要用袋狀軌、機廠、端點站{tools.has('platform') && '，或旁邊有橫渡線的多月台'}。<br />點車站設置待避線，點兩站之間設置{tools.has('works') ? '增建軌道、' : ''}{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}。位置為示意。</> : <>點車站設置待避線，慢車可以在那裡等通過的快車先走。{tools.has('works') && '點兩站之間增建軌道。'}</>}</p></div>}

@@ -12,7 +12,7 @@ export const object = (x: unknown): x is Record<string, unknown> => typeof x ===
 const second = (x: unknown) => typeof x === 'number' && x >= 0 && x < 3600;
 
 /** 班表與設備要符合這條路線：站數、機廠位置 */
-export function checks({ line, level, templates }: LineDef) {
+export function checks({ line, level, templates, params }: LineDef) {
   const n = line.stations.length, station = (x: unknown) => whole(x, 0, n - 1), section = (x: unknown) => whole(x, 0, n - 2);
   /** 列車長度、加掛的站與讓路的站，只有車輛以「節」計算的路線才有 */
   const lengths = (x: Record<string, unknown>) => (x.cars === undefined || !!line.cars?.sizes.includes(x.cars as number)) && (x.yields === undefined || (!!line.cars && list(x.yields, station)))
@@ -29,7 +29,7 @@ export function checks({ line, level, templates }: LineDef) {
     if (!object(x) || !services(x.services) || !object(x.hardware)) return false;
     if (x.times !== undefined && !times(x.times, (x.services as Service[]).map((s) => s.id))) return false;
     const h = x.hardware;
-    return list(h.passing, station) && list(h.platform, station) && list(h.quad, section) && list(h.depot, station) && (h.depot as unknown[]).join() === level.start.hardware.depot.join() && typeof h.long === 'boolean'
+    return list(h.passing, station) && list(h.platform, station) && list(h.quad, section) && list(h.depot, station) && (h.depot as unknown[]).join() === level.start.hardware.depot.join() && typeof h.long === 'boolean' && (h.signal === undefined || (h.signal === true && !!params?.quick))
       && object(h.points) && Object.entries(h.points).every(([k, v]) => section(+k) && ['/', '\\', 'x', 'siding'].includes(v as string));
   };
   return { services, plan };

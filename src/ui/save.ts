@@ -38,7 +38,7 @@ export interface CitySave {
   /** 出現過的一次性提醒 */ seen: string[];
 }
 /** 臺北沿用原本的位置，舊的進度才接得上 */
-const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu', taoyuan: 'bypass-city-taoyuan', keikyu: 'bypass-city-keikyu' };
+const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu', taoyuan: 'bypass-city-taoyuan', keikyu: 'bypass-city-keikyu', bart: 'bypass-city-bart', london: 'bypass-city-london' };
 const LAST = 'bypass-system'; // 上次在哪個系統
 const PLAYED = 'bypass-played'; // 上次玩的路線，不分系統
 /** 只有一條路線時的進度（第 2 版），以及更早每種客流各存一份的第 1 版。只讀取，不刪除 */

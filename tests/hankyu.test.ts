@@ -89,7 +89,7 @@ it('每個系統第一條路線都做好了，順序與繪製清單是同一批�
 });
 
 describe('繼續上次', () => {
-  const p = { best: 2 } as CitySave['lines'][keyof CitySave['lines']], none = { taipei: EMPTY, hankyu: { ...EMPTY, city: 'hankyu' as const }, taoyuan: { ...EMPTY, city: 'taoyuan' as const }, keikyu: { ...EMPTY, city: 'keikyu' as const } };
+  const p = { best: 2 } as CitySave['lines'][keyof CitySave['lines']], none = { taipei: EMPTY, hankyu: { ...EMPTY, city: 'hankyu' as const }, taoyuan: { ...EMPTY, city: 'taoyuan' as const }, keikyu: { ...EMPTY, city: 'keikyu' as const }, bart: { ...EMPTY, city: 'bart' as const }, london: { ...EMPTY, city: 'london' as const } };
   const both = { ...none, taipei: { ...EMPTY, last: 'BL' as const, lines: { BL: p } }, hankyu: { ...none.hankyu, last: 'KB' as const, lines: { KB: p } } };
   it('沒玩過就沒有；有記錄時不管現在在哪個系統', () => {
     expect(lastOf(null, 'taipei', (s) => none[s])).toBeNull();

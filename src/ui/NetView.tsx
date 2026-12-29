@@ -266,7 +266,7 @@ const kept = new Map<LineId, View>(); // 切到別的畫面或別條線再回來
 const EDGE = 70; // 【拖到邊緣時，路網外面最多露出幾 px】
 /** 有畫東西的範圍，含路線代號牌 */
 const boundsOf = (sys: SystemId) => { const p = (Object.keys(NETWORK) as LineId[]).filter((o) => systemOf(o) === sys).flatMap((o) => NETWORK[o].stations), edge = sys === 'hankyu' || sys === 'keikyu' ? 62 : 40; /* 阪急的路線標上下還有線名 */ return { x: Math.min(...p.map((s) => s.x)) - 40, y: Math.min(...p.map((s) => s.y)) - edge, r: Math.max(...p.map((s) => s.x)) + 40, b: Math.max(...p.map((s) => s.y)) + edge }; };
-const BOUNDS = Object.fromEntries((['taipei', 'hankyu', 'taoyuan', 'keikyu'] as SystemId[]).map((id) => [id, boundsOf(id)])) as Record<SystemId, ReturnType<typeof boundsOf>>;
+const BOUNDS = Object.fromEntries((['taipei', 'hankyu', 'taoyuan', 'keikyu', 'bart', 'london'] as SystemId[]).map((id) => [id, boundsOf(id)])) as Record<SystemId, ReturnType<typeof boundsOf>>;
 export const fitOf = (b: { x: number; y: number; r: number; b: number }, W: number, H: number, pad: number) => Math.min((W - 2 * pad) / (b.r - b.x), (H - 2 * pad) / (b.b - b.y));
 const wholeOf = (b: typeof BOUNDS.taipei, W: number, H: number): View => ({ k: fitOf(b, W, H, 14), x: (b.x + b.r) / 2, y: (b.y + b.b) / 2, fit: true });
 /** 整張放得下就置中，放不下時不能拖到看不見 */
@@ -284,7 +284,7 @@ const activate = (fn: (el: Element) => void) => ({
 
 /** 軌道檢視：兩股正線與各種設備。形狀與平行路線相同，沿著路線彎曲。c 是軌道圖的 1 px 等於路網圖的幾個單位 */
 const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep }: { /** 靠左行駛是 -1：橫渡線與方向箭頭上下相反 */ keep: 1 | -1; geo: Geo; plan: Plan; color: string; c: number; near: boolean; all: { run: number; a: number; z: number }[]; /** 各支線的終點 */ leaves: number[] }) {
-  const hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
+  const { slowOnly } = useLine().line, hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
   const line = (run: number, points: [number, number][]) => trace(geo.runs[run], points);
   const at = (i: number, o = 0, along = 0) => pointOf(geo.runs[geo.at[i].run], geo.at[i].s + along * c, o * c);
   const ends = [{ i: 0, m: -1 }, ...leaves.map((i) => ({ i, m: 1 }))], /** 相鄰的兩個區間都在同一段路線上，而且都有增建軌道 */ joined = (i: number, j: number) => hw.quad.includes(j) && geo.secs[i]?.run === geo.secs[j]?.run;
@@ -314,7 +314,7 @@ const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep
             <g className="nv-depot" transform={`translate(${N(house.x)},${N(house.y)}) scale(${N(c)})`}><polygon points="-12,10 -12,-4 0,-10 12,-4 12,10" /><path d="M-7 1h14M-7 6h14" /></g>
           </>}
           <path d={line(run, [[s - half, 0], [s + half, 0]])} strokeWidth={10 * c} />
-          {(hw.platform.includes(i) || (hw.quad.includes(i - 1) && hw.quad.includes(i))) && both.map((m) => { const w = reach(m, 13, TRACK.main + TRACK.loop - 4), o = m * (d + loop + 6 * c); return <path key={m} d={line(run, [[s - w, o], [s + w, o]])} strokeWidth={6 * c} />; })}
+          {(hw.platform.includes(i) || (hw.quad.includes(i - 1) && hw.quad.includes(i) && !slowOnly?.some((l) => l.includes(i)))) && both.map((m) => { const w = reach(m, 13, TRACK.main + TRACK.loop - 4), o = m * (d + loop + 6 * c); return <path key={m} d={line(run, [[s - w, o], [s + w, o]])} strokeWidth={6 * c} />; })}
           {q && (g === '/' || g === 'x') && <path d={line(q.run, [[mid - X, keep * d], [mid + X, keep * -d]])} strokeWidth={3 * c} />}
           {q && (g === '\\' || g === 'x') && <path d={line(q.run, [[mid - X, keep * -d], [mid + X, keep * d]])} strokeWidth={3 * c} />}
           {q && g === 'siding' && <path d={line(q.run, [[a, -d], [a + up, 0], [z - up, 0], [z, -d]]) + line(q.run, [[a, d], [a + up, 0]]) + line(q.run, [[z - up, 0], [z, d]])} strokeWidth={3 * c} />}

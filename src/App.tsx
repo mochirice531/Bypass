@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { LineId } from './data/line.ts';
 import { LINES } from './data/lines/index.ts';
 import { STAR_PAY } from './core/trust.ts';
@@ -10,22 +10,30 @@ import type { Plan } from './core/types.ts';
 import { BoxPick } from './ui/BoxPick.tsx';
 import { Money } from './ui/icons.tsx';
 import { SYSTEM_IDS } from './data/systems.ts';
-import { systemOf, type SystemId } from './data/network.ts';
+import { systemOf, type OwnId, type SystemId } from './data/network.ts';
 import { PLAIN } from './theme.ts';
 import { openLine } from './ui/clock.ts';
 import { City } from './ui/City.tsx';
 import { LineContext } from './ui/line.ts';
 import { Menu } from './ui/Menu.tsx';
 import { Systems } from './ui/Systems.tsx';
+import { Workshop } from './ui/Workshop.tsx';
+import { owns } from './ui/own.ts';
+import { openAny, Quests, takeTask, type Got } from './ui/Quests.tsx';
+import { quest } from './ui/tasks.ts';
+import { isTaskLink, readLink } from './data/taskFile.ts';
 import './ui/shell.css';
 import './ui/themes.css';
 import { cityNow, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
 import { resettle } from './ui/useJunction.ts';
 
-type Page = { at: 'menu' | 'city' | 'system' | 'boxes' } | { at: 'box'; id: LineId; /** 從主線帶過去的班表 */ bring?: Plan } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
+type Page = { at: 'menu' | 'city' | 'system' | 'boxes' } | { at: 'shop'; id?: OwnId } | { at: 'tasks' } | { at: 'task'; id: string } | { at: 'box'; id: LineId; /** 從主線帶過去的班表 */ bring?: Plan } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
 /** 網址指定路線或檢視時直接進遊戲，供測試使用 */
 const first = (): Page => {
+  owns();
+  if (query.get('page') === 'tasks') return { at: 'tasks' };
+  if (query.get('page') === 'shop') return { at: 'shop' };
   const own = query.get('box') as LineId | null;
   if (own && LINES[own]) { openLine(LINES[own].line.stations.length); return { at: 'box', id: own }; }
   const joint = JOINTS_EVENTS.find((e) => e.id === query.get('joint'));
@@ -48,13 +56,19 @@ export function App() {
   const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
   /** 沙盒不換主線所在的系統 */
   const boxes = useCallback(() => setPage({ at: 'boxes' }), []), box = useCallback((id: LineId, bring?: Plan) => { openLine(LINES[id]!.line.stations.length); setPage({ at: 'box', id, bring }); }, []);
-  if (page.at === 'box') return <Sandbox key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} />;
+  const shop = useCallback((id?: OwnId) => setPage({ at: 'shop', id }), []);
+  const tasks = useCallback(() => setPage({ at: 'tasks' }), []), task = useCallback((id: string) => { openLine(LINES[quest(id)!.task.line]!.line.stations.length); setPage({ at: 'task', id }); }, []), [bad, setBad] = useState('');
+  const got = useCallback((g: Got) => { if ('error' in g) setBad(g.error); else { setBad(''); if ('task' in g) task(g.task); else box(g.line); } }, [task, box]);
+  // 題目的連結：收下之後把網址清乾淨，重新整理才不會又跳回來
+  useEffect(() => { const { hash } = location; if (!isTaskLink(hash)) return; history.replaceState(null, '', location.pathname + location.search); void readLink(hash).then((r) => takeTask(r, got)); }, [got]);
+  if (page.at === 'task') { const q = quest(page.id); if (q) return <Sandbox key={page.id} id={q.task.line} quest={q} onHome={menu} onLines={tasks} onShop={shop} onTask={task} />; }
+  if (page.at === 'box') return <Sandbox key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} onShop={shop} onTask={task} />;
   if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
     <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }
   // 還沒選系統的兩頁不套用任何系統的樣式
-  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} onBox={boxes} /> : page.at === 'boxes' ? <BoxPick onPick={box} onBack={menu} /> : <Systems onPick={enter} onBack={menu} />}</div>;
+  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} onBox={boxes} onShop={shop} onTasks={tasks} onFile={() => openAny(got)} bad={bad} /> : page.at === 'tasks' || page.at === 'task' ? <Quests onPlay={task} onBox={boxes} onLine={box} onBack={menu} /> : page.at === 'shop' ? <Workshop id={page.id} onEdit={shop} onPlay={box} onBack={menu} onList={() => shop()} /> : page.at === 'boxes' ? <BoxPick onPick={box} onBack={menu} onShop={shop} /> : <Systems onPick={enter} onBack={menu} />}</div>;
   const { theme } = systemNow();
   return <div className="shell" data-sign={theme.sign} style={theme.vars as React.CSSProperties}><City onSystems={systems} onLine={line} onJoint={(id) => setPage({ at: 'joint', id })} /></div>;
 }

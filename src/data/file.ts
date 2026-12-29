@@ -1,27 +1,30 @@
 import { checks, list, object, whole } from '../core/check.ts';
 import { defineLine, type LineDef, type LineSpec } from './line.ts';
+import { ownLine, readDraft, type Draft } from './own.ts';
 import { DAY, HOURS, PERIODS } from './periods.ts';
 
 /**
- * 路線檔（.bypass.json）：一個檔案一條路線，存的就是 LineSpec，只有資料，沒有程式。
- * 內建的 14 條路線都能存成這個格式再讀回來，計算結果相同（tests/file.test.ts）。
- * kind 與 v 放在最外層；格式改變時 v 加一，舊的要繼續讀得進來。
+ * 路線檔（.bypass.json）：一個檔案一條路線，只有資料，沒有程式。
+ * line 是完整的 LineSpec，內建的路線都能存成這個格式再讀回來，計算結果相同（tests/file.test.ts）。
+ * draft 是路線工坊的精簡輸入，讀進來再算出完整的路線；匯出自製路線都用它，檔案小，也看得懂。
+ * kind 與 v 放在最外層；格式改變時 v 加一，舊的要繼續讀得進來。第 1 版只有 line。
  */
-export const FILE = { kind: 'bypass-line', v: 1 } as const;
-export interface LineFile { kind: typeof FILE.kind; v: number; line: LineSpec }
+export const FILE = { kind: 'bypass-line', v: 2 } as const;
+export interface LineFile { kind: typeof FILE.kind; v: number; line?: LineSpec; draft?: Draft }
 /** 【檔案上限】檔案多大、最多幾站、一段文字多長、一格最大的數字、最多幾層、一張清單最長 */
 export const LIMITS = { bytes: 1e6, stations: 45, text: 600, number: 1e7, depth: 8, items: 200 };
 
 /** 檔案裡有哪些欄位；true 是一定要有。LineSpec 加了欄位，這裡沒加就編譯不過 */
 const FIELDS: { [K in keyof Required<LineSpec>]: boolean } = {
   id: true, base: true, color: true, ink: true, flows: true, source: true, dirs: true, question: true, opening: true, ways: true, level: true, evening: true, templates: true, extraColors: true, surges: true, links: true, facts: true,
-  scale: false, params: false, note: false, emergency: false, tutorial: false, kana: false, terms: false, fiction: false, meets: false, longer: false, train: false,
+  scale: false, params: false, note: false, emergency: false, tutorial: false, kana: false, terms: false, fiction: false, meets: false, longer: false, signal: false, train: false,
 };
 const KEYS = Object.keys(FIELDS) as (keyof LineSpec)[];
 
 /** 只留下路線的資料，去掉算出來的部分 */
 export const specOf = (def: LineSpec): LineSpec => Object.fromEntries(KEYS.flatMap((k) => (def[k] === undefined ? [] : [[k, def[k]]]))) as unknown as LineSpec;
 export const packLine = (def: LineSpec): string => JSON.stringify({ ...FILE, line: specOf(def) } satisfies LineFile);
+export const packDraft = (draft: Draft): string => JSON.stringify({ ...FILE, draft } satisfies LineFile);
 
 /** 只收純文字、有限的數字、是非、空值、清單與欄位；回傳第一個不合的欄位 */
 function plain(x: unknown, at: string, depth = 0): string | null {
@@ -57,15 +60,25 @@ function shape(x: Record<string, unknown>): string | null {
   return null;
 }
 
-export type Read = { spec: LineSpec; def: LineDef } | { error: string };
+export type Read = { spec: LineSpec; def: LineDef; /** 工坊做的才有，可以繼續編輯 */ draft?: Draft } | { error: string };
 /** 檔案可能來自別人，格式不對就說明是哪一欄，不打開 */
 export function readLineFile(source: string): Read {
   if (source.length > LIMITS.bytes) return { error: '檔案太大。' };
   let x: unknown;
   try { x = JSON.parse(source); } catch { return { error: '這個檔案不是路線檔，或內容已經損壞。' }; }
-  if (!object(x) || x.kind !== FILE.kind || !object(x.line)) return { error: '這個檔案不是路線檔。' };
+  if (!object(x) || x.kind !== FILE.kind) return { error: '這個檔案不是路線檔。' };
   if (!whole(x.v, 1, FILE.v)) return { error: '這個檔案是新版做的，請重新整理頁面再試。' };
-  const { line } = x, no = (at: string) => ({ error: `檔案的「${at}」不對，沒有打開。` });
+  return object(x.draft) ? openDraft(x.draft) : object(x.line) ? openLine(x.line) : { error: '這個檔案不是路線檔。' };
+}
+/** 精簡的輸入 */
+export function openDraft(x: unknown): Read {
+  const draft = readDraft(x), bad = 'error' in draft ? draft.error : plain(draft, 'draft');
+  if ('error' in draft || bad) return { error: `檔案的「${bad}」不對，沒有打開。` };
+  try { const def = ownLine(draft); return { spec: def.own!.spec, def, draft }; } catch { return { error: '這條路線算不出來，沒有打開。' }; }
+}
+/** 完整的路線 */
+export function openLine(line: Record<string, unknown>): Read {
+  const no = (at: string) => ({ error: `檔案的「${at}」不對，沒有打開。` });
   for (const k of KEYS) if (FIELDS[k] && line[k] === undefined) return no(k);
   const own = specOf(line as unknown as LineSpec), bad = plain(own, 'line') ?? shape(own as unknown as Record<string, unknown>);
   if (bad) return no(bad);

@@ -20,11 +20,12 @@ export const COST = {
   platform: 2, // 【待避線改建成多月台再加的費用】
   quad: 2, // 【每一區間增建軌道的基本費用】
   long: 6, // 【加長月台與車輛的費用】全線一起改
+  signal: 6, // 【號誌更新的費用】全線一起改
   busy: [0.75, 1.5], // 【人流分界】平均人流的幾倍以上，加 1、再加 1
   under: 1, // 【地下施工的加價】
 };
 
-export type Work = 'passing' | 'platform' | 'quad' | 'long' | 'crossover' | 'siding';
+export type Work = 'passing' | 'platform' | 'quad' | 'long' | 'signal' | 'crossover' | 'siding';
 export interface Price { total: number; base: number; busy: number; under: number }
 
 const folk = (line: Line, i: number) => line.busy?.[i] ?? line.stations[i].inn + line.stations[i].out;
@@ -33,7 +34,7 @@ const mean = (line: Line) => line.stations.reduce((a, _, i) => a + folk(line, i)
 /** at：車站，或區間（k 站到 k+1 站，有支線時是 k+1 站的上游到 k+1 站） */
 export function price(line: Line, work: Work, at: number): Price {
   const base = COST[work];
-  if (work === 'long' || work === 'platform') return { total: base, base, busy: 0, under: 0 };
+  if (work === 'long' || work === 'signal' || work === 'platform') return { total: base, base, busy: 0, under: 0 };
   const between = work !== 'passing', v = (between ? (folk(line, parentOf(line, at + 1)) + folk(line, at + 1)) / 2 : folk(line, at)) / mean(line);
   const busy = COST.busy.filter((x) => v >= x).length, under = (between ? [parentOf(line, at + 1), at + 1] : [at]).every((i) => line.under?.includes(i)) ? COST.under : 0;
   return { total: base + busy + under, base, busy, under };
@@ -49,6 +50,7 @@ export function works(line: Line, start: Hardware, hw: Hardware): { work: Work; 
   hw.quad.filter((i) => !start.quad.includes(i)).forEach((i) => add('quad', i));
   for (const [k, v] of Object.entries(hw.points)) { const old = start.points[+k]; if (!old || kind(old) !== kind(v)) add(kind(v), +k); }
   if (hw.long && !start.long) add('long', 0);
+  if (hw.signal && !start.signal) add('signal', 0);
   return out;
 }
 export const spentOn = (line: Line, start: Hardware, hw: Hardware) => works(line, start, hw).reduce((a, w) => a + w.cost, 0);

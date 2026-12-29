@@ -33,7 +33,7 @@ export function delayed(line: Line, plan: Plan, trains: Train[], block: Block, p
   });
   // 同一段軌道上的前後車
   const sections = new Map<string, { k: number; r: number }[]>();
-  trains.forEach((t, k) => { for (let r = 0; r < t.run.length - 1; r++) { const a = t.run[r].i, b = t.run[r + 1].i, key = `${a}:${b}:${tracks.quad(a, b) && t.fast ? 1 : 0}`; sections.set(key, [...(sections.get(key) ?? []), { k, r }]); } });
+  trains.forEach((t, k) => { for (let r = 0; r < t.run.length - 1; r++) { const a = t.run[r].i, b = t.run[r + 1].i, key = `${a}:${b}:${(t.outer ? t.outer.includes(tracks.sec(a, b)) : tracks.quad(a, b) && t.fast) ? 1 : 0}`; sections.set(key, [...(sections.get(key) ?? []), { k, r }]); } });
   for (const l of sections.values()) {
     if (l.length < 2) continue;
     l.sort((x, y) => mod(trains[x.k].run[x.r].dep) - mod(trains[y.k].run[y.r].dep));

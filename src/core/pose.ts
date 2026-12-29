@@ -58,7 +58,7 @@ export function carPose(c: Car, time: number, step: number, keep: Dir = 1): Pose
   if (from.loop) out = inLoop((x - first) * step);
   if (ride.turn?.kind === 'loop') out = Math.max(out, inLoop((x - last) * step));
   for (const i of ride.aside) out = Math.max(out, inLoop((x - at(i)) * step));
-  if (ride.fast) out = Math.max(out, outer(c.flow.quad, x, step, (i) => { const r = run.find((v) => Number.isInteger(v.i) && v.i > i && parentOf(tree, v.i) === i); return r ? r.i - 1 : i; }, (k) => parentOf(tree, k + 1) - 1));
+  if (ride.fast) out = Math.max(out, outer(ride.outer ?? c.flow.quad, x, step, (i) => { const r = run.find((v) => Number.isInteger(v.i) && v.i > i && parentOf(tree, v.i) === i); return r ? r.i - 1 : i; }, (k) => parentOf(tree, k + 1) - 1));
   for (const r of run) if (!Number.isInteger(r.i) && (r.dep > r.arr || r === run[0] || r === run.at(-1))) mid = Math.max(mid, inSiding((x - r.i) * step, step));
   return {
     id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid), spin: 0,

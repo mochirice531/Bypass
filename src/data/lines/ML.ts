@@ -1,0 +1,62 @@
+import { perHour } from '../../core/timetable.ts';
+import type { SurgeEvent } from '../events.ts';
+import { FLOWS } from '../flow/ML.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
+import { ML_FACTS, ML_FORKS, ML_LINKS, ML_SLOW, ML_STATIONS } from '../stations/ML.ts';
+
+const M = 60;
+/** 四個終點 */
+const AMERSHAM = 22, CHESHAM = 23, WATFORD = 25, UXBRIDGE = 33, BAKER = 8, WEMBLEY = 10;
+/** 只有慢車軌有月台的站：Harrow 以南、以北 */
+const [SOUTH, NORTH] = ML_SLOW;
+const templates: LineSpec['templates'] = {
+  full: { name: 'Uxbridge', color: '#9B0056', from: 0, to: UXBRIDGE, skip: [], departs: perHour(6), auto: true },
+  short: { name: '區間車', color: '#6F6A64', from: 0, to: 27, skip: [], departs: perHour(4), auto: true },
+  express: { name: 'Uxbridge 快', color: '#D65A9B', from: 0, to: UXBRIDGE, skip: [...SOUTH], departs: perHour(4), auto: true },
+  'express-w': { name: 'Watford', color: '#1F6FA8', from: 0, to: WATFORD, skip: [], departs: perHour(4), auto: true },
+  'express-a': { name: 'Amersham', color: '#2E7D4F', from: 0, to: AMERSHAM, skip: [], departs: perHour(4), auto: true },
+  'express-c': { name: 'Chesham', color: '#B7791F', from: 0, to: CHESHAM, skip: [], departs: perHour(2), auto: true },
+};
+/**
+ * 【目標】數字由試算訂出，每一級至少三種解法，見 tests/ways.ts。
+ * 六站的上限 29 分擋住「幾乎全部走快車軌」：每小時只留 4 班慢車時是 31 分。
+ */
+const level: Level = {
+  start: {
+    services: [{ id: 'full', ...templates.full }, { id: 'express-w', ...templates['express-w'] }, { id: 'express-a', ...templates['express-a'] }, { id: 'express-c', ...templates['express-c'] }],
+    hardware: { points: { 0: 'x', 7: 'x', 9: 'x', 12: 'x', 17: 'x', 18: 'x', 21: 'x', 22: 'x', 24: 'x', 26: 'x', 32: 'x' }, passing: [], platform: [], quad: [10, 11, 12, 13, 14, 15, 16, 17], long: false, depot: [WEMBLEY, 19, WATFORD, UXBRIDGE] },
+  },
+  fleet: 48,
+  goals: [
+    { peak: 130, trust: 2, teach: '先把班次加夠。每站停的車越多，後面的車越容易追上' },
+    { peak: 130, far: 40, trust: 2, teach: '遠方的車改走快車軌，就不必跟在慢車後面' },
+    { peak: 125, far: 38, trust: 2, teach: '快車軌上沒有月台。有人快，就有人要留在慢車軌停那六站' },
+    { peak: 125, far: 38, reserve: 9, trust: 2, teach: '走得快，車就更早回來，同樣的班次可以少用幾組車' },
+  ],
+  extras: [{ id: 'comfy', name: '最擠 110% 以下', who: '往市區的人', teach: '要很多班次，又要有人願意走慢車軌', peak: 110 }],
+  far: { label: '四個終點到 Baker Street', from: [AMERSHAM, CHESHAM, WATFORD, UXBRIDGE], to: [BAKER] },
+  local: { label: '只有慢車軌的六站', from: [...SOUTH, ...NORTH], max: 29 },
+};
+/** 考題：預備車就在旁邊，難在什麼時候放出去。球場在車站旁是真的；人數與時間是假設值 */
+const match: SurgeEvent = {
+  id: 'wembley', name: '球場散場', place: WEMBLEY, hour: 21,
+  story: '足球賽結束，看球的人走進 Wembley Park。多數人往市區，也有人回 Harrow 和更遠的地方。',
+  tip: '球場旁就停著預備車，但是組數不多。太早全派出去，後面的人潮就沒有車了。',
+  cue: ['往市區的月台快滿了。第一組現在就要進站。', '人潮還沒散。第二組留到平常的車走了再補。'],
+  waves: [{ i: WEMBLEY, people: 36000, from: 5 * M, peak: 18 * M, to: 45 * M }],
+  dirs: [-1, 1], park: { t0: 3 },
+  end: 85 * M, limit: 5000, grace: 300, dwell: 75, background: 1, perDot: 100, best: 2, good: 3,
+  shift: { from: -5, to: 5, over: 6500 },
+};
+export const ML = defineLine({
+  id: 'ML', base: { id: 'london-ml', code: 'ML', name: '大都會線', name2: 'Metropolitan Line', peakDir: -1, stations: ML_STATIONS, under: [], parent: ML_STATIONS.map((_, i) => ML_FORKS[i] ?? i - 1), slowOnly: ML_SLOW },
+  color: '#9B0056', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
+  source: '客流是推估的：依英文維基百科所列的各站 2024 年進出站人數；市區取多少、尖峰一小時多少人進城是假設值。',
+  params: { capacity: 1000, speedKmh: 90, stopLoss: 35, dwell: 25, doorRate: 45, headway: 120, platformClear: 35, turnback: 300 },
+  train: { cars: 8, doors: 3 },
+  question: '快車軌是現成的，中間六站卻沒有月台。誰可以走快車軌，誰要留下來停？', note: '客流是推估的，尖峰人數是假設值。', opening: 169, ways: ['往郊區四個終點', '往市區'],
+  level, evening: { goals: [{ peak: 110, far: 39, reserve: 16, trust: 2, teach: '傍晚人往郊區走。班次少一點，還是要顧到那六站' }], far: { label: 'Baker Street 到四個終點', from: [BAKER], to: [AMERSHAM, CHESHAM, WATFORD, UXBRIDGE] }, local: level.local },
+  templates, extraColors: ['#8E6BB0', '#00A0A0', '#7A756C'], surges: [match], links: ML_LINKS, facts: ML_FACTS,
+  terms: { Uxbridge: '在 Harrow 分開，往 Uxbridge', 'Uxbridge 快': '不停 Harrow 以南的兩站', Watford: '在 Moor Park 分開，往 Watford', Amersham: '最遠的主線，往 Amersham', Chesham: '在 Chalfont & Latimer 分開，往 Chesham', 區間車: '往 Uxbridge 的車只開到 Rayners Lane' },
+  fiction: '站號、站距與軌道設備的位置是示意，中文站名是一般譯名。Wembley Park 到 Moor Park 的四股軌道是真的，哪兩股在外側照遊戲的畫法。現實中 Baker Street 以東、Rayners Lane 以西和別的地鐵共用軌道，Harrow 以北的快車軌和國鐵共用，往 Chesham 只有一股軌道，尖峰也只有一部分班次開到 Aldgate，這些都沒有做。',
+});

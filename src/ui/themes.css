@@ -70,3 +70,14 @@
 @media(max-width:900px){.systems .city-top{padding-left:18px}.systems ul{padding:18px;gap:18px;grid-template-columns:1fr}.systems .net{height:150px;padding:10px}.sys-name b{font-size:23px}.city-tabs button{padding:0 12px;font-size:15px}.city-tabs small{display:none}}
 /* 縮圖太小，路線標只留圓圈 */
 .systems .net-short{display:none}
+/* 灣區、倫敦：選單板用自己的深色牌，不用臺北的黃色 */
+:is([data-sign=bart],[data-sign=london]) .pop.board{background:var(--sign);color:#fff}
+:is([data-sign=bart],[data-sign=london]) .board-top{background:#0D1117;color:#fff;border-bottom:4px solid var(--line)}
+[data-sign=london] .board-top{background:#0D1838}
+:is([data-sign=bart],[data-sign=london]) .board section+section{border-left-color:#fff5}:is([data-sign=bart],[data-sign=london]) .pop.board h3{border-bottom-color:#fff5}
+:is([data-sign=bart],[data-sign=london]) .board i{background:#fff}:is([data-sign=bart],[data-sign=london]) .board i svg{stroke:#20232F}
+:is([data-sign=bart],[data-sign=london]) .board [aria-pressed=true] i{background:var(--line)}:is([data-sign=bart],[data-sign=london]) .board [aria-pressed=true] i svg{stroke:#fff}
+:is([data-sign=bart],[data-sign=london]) .led i{box-shadow:0 0 0 1.5px #fff}
+:is([data-sign=bart],[data-sign=london]) .board-foot{background:var(--line);color:var(--on-line)}
+@media(hover:hover){:is([data-sign=bart],[data-sign=london]) .board section button:hover:not(:disabled){background:#fff2}}
+:is([data-sign=bart],[data-sign=london]) .board :focus-visible{outline-color:#8CC2FF}

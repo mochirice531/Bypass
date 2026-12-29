@@ -1,8 +1,10 @@
 /** 一個鐵路系統一張路網圖、一份進度。各系統的路線代號不重複 */
-export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu';
+export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'london';
 /** 路網圖：自行繪製的示意座標，線條只走水平、垂直與 45 度，不照比例。
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
-export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS';
+/** 玩家在路線工坊做的路線：只給沙盒與題目用，沒有主線的進度與路網圖，不屬於任何系統 */
+export type OwnId = `u-${string}`;
+export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS' | 'TB' | 'ML';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -16,14 +18,15 @@ export interface NetLine {
   /** 不放路線標的端點：車開進別條線，不是這條線真正的終點 */
   bare?: number[];
 }
-export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 } };
+export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
+export const isOwn = (id: string): id is OwnId => id.startsWith('u-');
 
-/** 「x,y,站名位置」是車站；「@x,y」是到下一站之前的轉折；「>n」之後是從第 n 站分出去的支線 */
+/** 站名裡的空格寫成底線。「x,y,站名位置」是車站；「@x,y」是到下一站之前的轉折；「>n」之後是從第 n 站分出去的支線 */
 function net(id: LineId, names: string, at: string, bare?: number[]): NetLine {
-  const l: NetLine = { id, stations: [], names: names.split(' '), bends: {}, ...(bare && { bare }) };
+  const l: NetLine = { id, stations: [], names: names.split(' ').map((n) => n.replace(/_/g, ' ')), bends: {}, ...(bare && { bare }) };
   for (const s of at.split(' ')) {
     const n = l.stations.length;
     if (s[0] === '>') { (l.parent ??= {})[n] = +s.slice(1); continue; }
@@ -69,6 +72,12 @@ export const NETWORK: Record<LineId, NetLine> = {
   // 大師線：從京急川崎往右下
   DS: net('DS', '京急川崎 港町 鈴木町 川崎大師 東門前 大師橋 小島新田',
     '818,558,s 850,590,ne 882,622,ne 914,654,ne 946,686,ne 978,718,ne 1010,750,ne'),
+  // 舊金山灣區捷運：舊金山在左下，過了海灣往右上、右下分開
+  // 倫敦大都會線：市區在右下，往左上出城，往 Uxbridge 的支線往下
+  ML: net('ML', "Aldgate Liverpool_Street Moorgate Barbican Farringdon King's_Cross Euston_Square Great_Portland_St Baker_Street Finchley_Road Wembley_Park Preston_Road Northwick_Park Harrow-on-the-Hill North_Harrow Pinner Northwood_Hills Northwood Moor_Park Rickmansworth Chorleywood Chalfont_&_Latimer Amersham Chesham Croxley Watford West_Harrow Rayners_Lane Eastcote Ruislip_Manor Ruislip Ickenham Hillingdon Uxbridge",
+    '1180,860,s 1105,860,n 1030,860,s 955,860,n 880,860,s 805,860,n 730,860,s 655,860,n 580,860,s @550,860 510,820,ne 460,770,ne @440,750 440,690,e 440,630,e 440,570,e 440,515,e 440,460,e 440,405,e 440,350,e 440,295,w @440,275 385,220,sw 330,165,sw 275,110,sw @255,90 180,90,n >21 275,45,e >18 500,235,se 560,175,se >13 360,570,n @345,570 @320,595 320,635,w 320,687,w 320,739,w 320,791,w 320,843,w 320,895,w 320,947,w'),
+  TB: net('TB', 'Daly_City Balboa_Park Glen_Park 24th_St 16th_St Civic_Center Powell_St Montgomery_St Embarcadero West_Oakland 12th_St 19th_St MacArthur Rockridge Orinda Lafayette Walnut_Creek Pleasant_Hill Concord North_Concord Pittsburg/Bay_Point Ashby Downtown_Berkeley North_Berkeley El_Cerrito_Plaza El_Cerrito_del_Norte Richmond Lake_Merritt Fruitvale Coliseum San_Leandro Bay_Fair Castro_Valley West_Dublin Dublin/Pleasanton Hayward South_Hayward Union_City Fremont Warm_Springs Milpitas Berryessa',
+    '110,820,e 110,760,e 110,700,e 110,640,e 110,580,e @110,550 150,510,se 190,470,se 230,430,se 270,390,se @290,370 365,370,n @425,370 455,340,nw 491,304,nw 527,268,nw @547,248 610,248,s 685,248,n 760,248,s 835,248,n 910,248,s 985,248,n 1060,248,s 1135,248,n >12 527,216,e 527,170,e 527,124,e @527,100 497,70,ne @483,56 420,56,n 320,56,s >9 405,410,ne 445,450,ne 485,490,ne 525,530,ne 565,570,sw @585,590 660,590,n 750,590,s 850,590,n >31 565,620,e 565,672,e 565,724,e 565,776,e 565,828,e 565,880,e 565,932,e'),
 };
 
 /** 前一站；支線的第一站是分岔站，起點是 -1 */

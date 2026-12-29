@@ -3,10 +3,12 @@ import type { LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
 import { SYSTEM_IDS, SYSTEMS } from '../data/systems.ts';
 import { boxNow, mainPlan, SLOTS } from './box.ts';
+import { NextIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
+import { owns } from './own.ts';
 
 /** 沙盒選路線：做好的路線全部能用，不看主線有沒有解鎖 */
-export function BoxPick({ onPick, onBack }: { onPick: (id: LineId) => void; onBack: () => void }) {
+export function BoxPick({ onPick, onBack, onShop }: { onPick: (id: LineId) => void; onBack: () => void; onShop: () => void }) {
   const { lines, last } = boxNow();
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack(); };
@@ -20,5 +22,6 @@ export function BoxPick({ onPick, onBack }: { onPick: (id: LineId) => void; onBa
       const { line } = LINES[id]!, p = lines[id], n = p?.slots.flatMap((x, k) => (x ? [SLOTS[k]] : []));
       return <button key={id} onClick={() => onPick(id)}><Badge id={id} /><b>{line.name}{id === last && <em>上次</em>}</b><small>{n ? `班表${n.join('、')}` : `${line.stations.length} 站${mainPlan(id) ? '，可以拿主線的班表' : ''}`}</small></button>;
     })}</div></section>)}
+    <section><h2>自製路線</h2><div>{owns().map((x) => { const { line } = LINES[x.id]!, p = lines[x.id]; return <button key={x.id} onClick={() => onPick(x.id)}><Badge id={x.id} /><b>{line.name}{x.id === last && <em>上次</em>}</b><small>{p ? `班表${p.slots.flatMap((v, k) => (v ? [SLOTS[k]] : [])).join('、')}` : `${line.stations.length} 站`}，玩家自製</small></button>; })}</div><button className="txt fwd to-shop" onClick={() => onShop()}>{owns().length ? '到路線工坊' : '到路線工坊做一條'}<NextIcon /></button></section>
   </div>;
 }

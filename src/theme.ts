@@ -9,7 +9,7 @@ export interface Theme {
   /** 列車靠哪一側行駛。日本靠左，軌道圖的上下兩股對調 */ keep: 'right' | 'left';
   /** 路線檢視的兩端要不要放路線代號牌 */ endTag: boolean;
   /** 站名用哪一種語言顯示；沒有寫就是中文 */ lang?: 'ja';
-  /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu';
+  /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'london' | 'own';
 }
 export const taipeiMetro: Theme = {
   id: 'taipei-metro', sign: 'taipei',
@@ -27,6 +27,24 @@ export const keikyu: Theme = {
   id: 'keikyu', sign: 'keikyu', lang: 'ja',
   vars: { '--line': '#1C7FB6', '--on-line': '#FFFFFF', '--sign': '#1F3370', '--pick': '#FFFFFF', '--on-pick': '#1F3370', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: false }, stops: 'pill', keep: 'left', endTag: false,
+};
+/** 近黑色的牌子、白字，藍色是車身的藍。沒有查到官方色碼，顏色是近似值；不放公司標誌 */
+export const bart: Theme = {
+  id: 'bart', sign: 'bart',
+  vars: { '--line': '#0E7FB8', '--on-line': '#FFFFFF', '--sign': '#1B1F24', '--pick': '#0E7FB8', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: true }, stops: 'pill', keep: 'right', endTag: false,
+};
+/** 深藍的牌子、白字，洋紅是大都會線的顏色。沒有查到官方色碼，顏色是近似值；不放圓形標誌，也不用它的字型 */
+export const london: Theme = {
+  id: 'london', sign: 'london',
+  vars: { '--line': '#9B0056', '--on-line': '#FFFFFF', '--sign': '#14234F', '--pick': '#9B0056', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 26, h: 26, r: 13, stroke: 3.5, end: true }, stops: 'pill', keep: 'left', endTag: false,
+};
+/** 玩家自製的路線：不像任何一家公司，圓角的方框與墨綠色的牌子是遊戲自己的 */
+export const own: Theme = {
+  id: 'own', sign: 'own',
+  vars: { '--line': '#1F6F5C', '--on-line': '#FFFFFF', '--sign': '#23302C', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 26, h: 26, r: 4, stroke: 3, end: true }, stops: 'pill', keep: 'right', endTag: true,
 };
 /** 主選單與選擇系統的頁面：不屬於任何系統，只用黑白與遊戲自己的訊號黃 */
 export const PLAIN: Theme['vars'] = { '--line': '#111111', '--on-line': '#FFFFFF', '--sign': '#222222', '--pick': '#F9D616', '--on-pick': '#111111', '--board': '#F9D616', '--board-blue': '#2B6CB4' };

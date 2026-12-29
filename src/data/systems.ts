@@ -1,6 +1,6 @@
-import { hankyu, keikyu, taipeiMetro, taoyuan, type Theme } from '../theme.ts';
+import { bart, hankyu, keikyu, london, own, taipeiMetro, taoyuan, type Theme } from '../theme.ts';
 import { ORDER } from './lines/index.ts';
-import { systemOf, type LineId, type SystemId } from './network.ts';
+import { isOwn, systemOf, type LineId, type SystemId } from './network.ts';
 
 /** 一個鐵路系統：有哪些路線、長什麼樣子、怎麼介紹自己。進度各存一份，額度也不互通 */
 export interface System {
@@ -41,6 +41,20 @@ export const SYSTEMS: Record<SystemId, System> = {
     done: '三條線都排好了。往機場的車接得上，元旦清晨也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非京急電鐵官方作品。', theme: keikyu,
   },
+  bart: {
+    id: 'bart', name: '舊金山灣區捷運', short: '灣區', en: 'San Francisco Bay Area', about: '四條支線擠進一條海底隧道。多給一邊，另一邊就要少。',
+    order: ORDER.bart, draw: ['TB'], first: 'TB', finale: 0,
+    done: '四條支線的人都過了海，球賽散場也撐過去了。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非灣區捷運（BART）官方作品。', theme: bart,
+  },
+  london: {
+    id: 'london', name: '倫敦地鐵', short: '倫敦', en: 'London', about: '1863 年開業，世界最早的地鐵。快車軌已經有了，誰可以走？',
+    order: ORDER.london, draw: ['ML'], first: 'ML', finale: 0,
+    done: '四個終點的人都準時進城，球場散場也撐過去了。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非倫敦交通局（TfL）官方作品。', theme: london,
+  },
 };
 export const SYSTEM_IDS = Object.keys(SYSTEMS) as SystemId[];
-export const systemFor = (id: LineId) => SYSTEMS[systemOf(id)];
+/** 自製路線：名稱、樣式與聲明。不在選擇系統的頁面，沒有主線 */
+const OWN: Pick<System, 'name' | 'own' | 'theme'> = { name: '自製路線', own: '玩家自製，不是官方作品。', theme: own };
+export const systemFor = (id: LineId): Pick<System, 'name' | 'own' | 'theme'> => (isOwn(id) ? OWN : SYSTEMS[systemOf(id)]);

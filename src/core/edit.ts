@@ -19,6 +19,11 @@ export function toggleStop(s: Service, i: number, line?: Tree): Service {
   return withStops(s, l.includes(i) ? l.filter((x) => x !== i) : [...along(l, i, line), i], line);
 }
 
+/** 只有慢車軌有月台的站，依大站分段：這種車會經過的每一段，和現在是不是整段不停（走快車軌）。起訖站在段裡的不算 */
+export const laneParts = (s: Service, line: Line) => (line.slowOnly ?? []).flatMap((l) => { const path = routeOf(s, line), a = path.indexOf(l[0]) - 1, b = path.indexOf(l.at(-1)!) + 1; return a >= 0 && b > 0 && b < path.length ? [{ stations: l, from: path[a], to: path[b], fast: l.every((i) => s.skip.includes(i)) }] : []; });
+/** 一整段改走快車軌（沒有月台的站都不停）或慢車軌（每站停） */
+export const setLane = (s: Service, stations: number[], fast: boolean, line: Line): Service => withStops(s, [...stopsOf(s, line).filter((i) => !stations.includes(i)), ...(fast ? [] : stations)], line);
+
 /** 用選單指定端點。每站都停的車種延長後仍然每站停；本來就有通過站的，延長的部分通過。縮短時取消範圍外的站 */
 export function setEnd(s: Service, side: 'from' | 'to', i: number, line?: Tree): Service {
   const next = withStops(s, [...along(stopsOf(s, line), i, line).filter((x) => (side === 'to' ? x < i : x > i)), i], line);

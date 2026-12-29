@@ -24,14 +24,15 @@
 .conds p{padding:4px 0 8px}
 .pop .box-row{display:grid;grid-template-columns:auto minmax(0,1fr) 58px}.pop label.box-row input{width:100%;height:32px}
 /* 選路線 */
+.box-pick .to-shop{margin-top:10px}
 .box-pick>p{padding:18px 28px 0;font-size:var(--t-lead)}
 .box-pick section{padding:18px 28px 0}.box-pick section:last-child{padding-bottom:28px}
 .box-pick h2{margin-bottom:8px;font-size:var(--t-title)}
 .box-pick section>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1px 24px}
-.box-pick section button{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:0 12px;min-height:60px;padding:8px 6px;border-top:1px solid var(--rule);text-align:left}
+.box-pick section>div button{display:grid;grid-template-columns:34px 1fr;align-items:center;gap:0 12px;min-height:60px;padding:8px 6px;border-top:1px solid var(--rule);text-align:left}
 .box-pick .code{grid-row:1/3}.box-pick b{font-size:var(--t-lead)}.box-pick section small{color:var(--mute);font-size:var(--t-note)}
 .box-pick em{margin-left:8px;padding:1px 6px;background:var(--board,#F9D616);font-size:12px;font-style:normal}
-@media(hover:hover){.box-pick section button:hover{background:var(--soft)}}
+@media(hover:hover){.box-pick section>div button:hover{background:var(--soft)}}
 @media(max-width:900px){
   .conds{grid-template-columns:1fr;gap:10px}.box-row{grid-template-columns:64px minmax(0,1fr) 72px;gap:8px;min-height:44px}.conds .box-row>small{display:none}
   .boxed .bound{flex:1 1 0;min-width:0}.boxed .bound span{overflow:hidden;text-overflow:ellipsis}.boxed .bound small{display:none}.boxed header .badge .names small{display:block}
@@ -39,3 +40,5 @@
   .box-pick>p,.box-pick section{padding-left:18px;padding-right:18px}.box-pick section>div{grid-template-columns:1fr}
 }
 @media(max-width:700px){.sign.four button{padding:0 7px 0 6px;gap:4px;font-size:13px}.sign.four svg.i{display:none}}
+.made{margin-left:6px;white-space:nowrap}
+@media(max-width:700px){.made{display:none}}

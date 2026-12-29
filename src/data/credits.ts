@@ -15,9 +15,11 @@ export const CREDITS: { title: string; items: Credit[] }[] = [
       notice: '出典：「都市鉄道の混雑率調査結果（令和７年度実績）」（国土交通省），本遊戲已編輯加工。', links: [['混雜率調查', 'https://www.mlit.go.jp/report/press/content/002015142.pdf'], ['公共資料利用規約', 'https://www.digital.go.jp/resources/open_data/public_data_license_v1.0']] },
     { name: '京急本線的客流', use: '推估值，不是真實的每小時客流。依維基百科所列的 2024 年度各站一天平均人數，以及早上最擠的一小時戸部到横浜 31,317 人，由本遊戲計算。轉乘的比例是假設值。', links: [['日文維基百科：京急本線', 'https://ja.wikipedia.org/wiki/%E4%BA%AC%E6%80%A5%E6%9C%AC%E7%B7%9A']] },
     { name: '京急空港線與大師線的客流', use: '推估值，不是真實的每小時客流。依京急公布的 2025 年度各站一天平均上下車人數，由本遊戲計算。早上最擠的一小時有多少人、從品川與横浜來的人各佔幾成，都是假設值。', links: [['京急電鐵：各站上下車人數', 'https://www.keikyu.co.jp/ride/kakueki/']] },
+    { name: '舊金山灣區捷運的客流', use: '推估值，不是真實的每小時客流。依英文維基百科所列的各站一天平均人數（2026 年 8 月），以及同站引用的 2016 年報告：尖峰一小時有 28,000 多人通過海底隧道，由本遊戲計算。站距由車站座標推算。沒有使用灣區捷運公司的資料檔。', links: [['英文維基百科：車站列表', 'https://en.wikipedia.org/wiki/List_of_Bay_Area_Rapid_Transit_stations'], ['英文維基百科：海底隧道', 'https://en.wikipedia.org/wiki/Transbay_Tube']] },
   ] },
   { title: '車站', items: [
-    { name: '站名、里程與車站小知識', use: '依維基百科整理並改寫，阪急另外參考官方網站。', links: [['中文維基百科', 'https://zh.wikipedia.org/'], ['日文維基百科', 'https://ja.wikipedia.org/'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant']] },
+    { name: '倫敦大都會線的客流', use: '推估值，不是真實的每小時客流。依英文維基百科所列的各站 2024 年進出站人數，由本遊戲計算；市區各站取多少人、尖峰一小時多少人進城是假設值。站距由車站座標推算。沒有使用倫敦交通局的資料檔。', links: [['英文維基百科：車站列表', 'https://en.wikipedia.org/wiki/List_of_London_Underground_stations'], ['英文維基百科：大都會線', 'https://en.wikipedia.org/wiki/Metropolitan_line']] },
+    { name: '站名、里程與車站小知識', use: '依維基百科整理並改寫，阪急另外參考官方網站。', links: [['中文維基百科', 'https://zh.wikipedia.org/'], ['日文維基百科', 'https://ja.wikipedia.org/'], ['英文維基百科', 'https://en.wikipedia.org/'], ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant']] },
     { name: '軌道長度', use: '用來核對臺北各站之間的距離。', notice: '© OpenStreetMap 貢獻者', links: [['OpenStreetMap 著作權', 'https://www.openstreetmap.org/copyright']] },
   ] },
   { title: '程式與字型', items: [
@@ -27,4 +29,4 @@ export const CREDITS: { title: string; items: Credit[] }[] = [
   ] },
 ];
 /** 不是授權，但一定要讓人看到 */
-export const DISCLAIMER = '這不是臺北捷運、新北捷運、桃園捷運、阪急電鐵、京急電鐵或任何鐵路公司的官方作品，也沒有得到它們的贊助或認可。公司名稱、路線名稱與商標屬於各公司，這裡只用來說明是哪一條路線。軌道設備的位置、費用與疏運人數是遊戲的設計，路網圖是自行繪製的示意圖。';
+export const DISCLAIMER = '這不是臺北捷運、新北捷運、桃園捷運、阪急電鐵、京急電鐵、舊金山灣區捷運（BART）、倫敦交通局（TfL）或任何鐵路公司的官方作品，也沒有得到它們的贊助或認可。公司名稱、路線名稱與商標屬於各公司，這裡只用來說明是哪一條路線。軌道設備的位置、費用與疏運人數是遊戲的設計，路網圖是自行繪製的示意圖。';

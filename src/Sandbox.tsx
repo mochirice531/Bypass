@@ -14,6 +14,7 @@ import { FUND, money, spentOn } from './core/trust.ts';
 import { toolsAt, type Tool } from './core/unlock.ts';
 import type { Dir, Hardware, Plan, Points } from './core/types.ts';
 import type { LineId } from './data/line.ts';
+import { isOwn, type OwnId } from './data/network.ts';
 import { LINES } from './data/lines/index.ts';
 import { HOURS, periodAt, periodOf, PERIODS, type PeriodId } from './data/periods.ts';
 import { systemFor } from './data/systems.ts';
@@ -24,11 +25,17 @@ import { Clock, ClockPanel, PlayButton, Popover, RateButton } from './ui/Chrome.
 import { calm, changeFlow, hourNow, live, restartFlow, setDay, setHour, setPlaying, setWalking, useHour, usePlaying } from './ui/clock.ts';
 import { DayStrip, type Crowd } from './ui/DayStrip.tsx';
 import { Diagram, joinsOf, LineKey } from './ui/Diagram.tsx';
-import { LongTrains, SectionGear } from './ui/Hardware.tsx';
+import { LongTrains, Signals, SectionGear } from './ui/Hardware.tsx';
 import { ArrowIcon, ClockIcon, Coin, DiagramIcon, HardIcon, MenuIcon, NextIcon, PlatformIcon, RouteIcon, Say, SystemIcon } from './ui/icons.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
 import { branchStarts, colOf, LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
 import { Meets } from './ui/Meets.tsx';
+import { keepOwn, ownItem } from './ui/own.ts';
+import { Poster } from './ui/Poster.tsx';
+import { Help, MakeTask, Solved } from './ui/Quest.tsx';
+import { addTask, keepQuest, stamp, type Quest } from './ui/tasks.ts';
+import { learned } from './ui/save.ts';
+import { breaks, mark as markTask, met, NEEDS, TASK, valueOf as needValue } from './core/task.ts';
 import { PlatformView } from './ui/Platform.tsx';
 import { FOLK, readPref, savePref } from './ui/prefs.ts';
 import { PeriodPanel, ServicePanel } from './ui/Services.tsx';
@@ -50,34 +57,35 @@ const ALL = toolsAt(0, true), NONE = new Set<Tool>(), noop = () => {}, PLENTY = 
 const BUSY = 110; // 【走完一天時，擠到幾 % 就放慢】
 const times = (v: number) => `${+v.toFixed(2)} 倍`;
 
-interface Props { id: LineId; /** 從主線帶過來的班表 */ bring?: Plan; onHome: () => void; /** 換一條路線 */ onLines: () => void }
+interface Props { id: LineId; /** 從主線帶過來的班表 */ bring?: Plan; onHome: () => void; /** 換一條路線 */ onLines: () => void; /** 到路線工坊 */ onShop: (id?: OwnId) => void; /** 解題：開局、條件與限制照題目 */ quest?: Quest; /** 打開一題 */ onTask: (id: string) => void }
 /** 沙盒的外層：套用玩家調整的條件。只寫沙盒自己的存檔，不碰主線的進度 */
 export function Sandbox({ id, ...rest }: Props) {
-  const base = LINES[id]!, [saved] = useState(() => boxOf(base)), [tune, setTune] = useState(saved.tune), [used, setUsed] = useState(saved.tune);
+  const base = LINES[id]!, { quest } = rest, [saved] = useState((): BoxLine => (quest ? { slots: quest.slots, at: quest.at, tune: quest.task.tune, pin: base.meets ? 'wait' : 'crowd', event: null } : boxOf(base))), [tune, setTune] = useState(saved.tune), [used, setUsed] = useState(saved.tune);
   useEffect(() => { const t = setTimeout(() => setUsed(tune), SETTLE); return () => clearTimeout(t); }, [tune]);
   const def = useMemo(() => tuned(base, used), [base, tuneKey(used)]); // eslint-disable-line react-hooks/exhaustive-deps
   return <LineContext value={def}><Desk {...{ saved, tune, setTune }} {...rest} /></LineContext>;
 }
 
-function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'> & { saved: BoxLine; tune: Tune; setTune: (t: Tune) => void }) {
-  const def = useLine(), main = LINES[def.id]!, theme = useTheme(), sys = systemFor(def.id), { line, lineAt, lineOf, level, levelOf } = def, unit = unitOf(line), start = main.level.start, name = (i: number) => line.stations[i].name;
+function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: from, onTask }: Omit<Props, 'id'> & { saved: BoxLine; tune: Tune; setTune: (t: Tune) => void }) {
+  const def = useLine(), main = LINES[def.id]!, theme = useTheme(), sys = systemFor(def.id), { line, lineAt, lineOf, level, levelOf } = def, unit = unitOf(line), t = from?.task, start = t?.start ?? main.level.start, mine1 = isOwn(def.id) ? ownItem(def.id) : undefined, draft = mine1?.draft, name = (i: number) => line.stations[i].name;
   /** 三格班表，各自記得復原的步驟；空的一格是空清單。從主線帶過來的放進第一個空格，沒有空格就接在目前這一格後面，可以復原 */
   const [desk, setDesk] = useState<{ hist: Plan[][]; at: number }>(() => {
-    const hist = saved.slots.map((p) => (p ? [p] : [])), free = hist.findIndex((h) => !h.length), fresh = !boxNow().lines[def.id], at = !bring || fresh ? saved.at : free < 0 ? saved.at : free;
+    const hist = saved.slots.map((p) => (p ? [p] : [])), free = hist.findIndex((h) => !h.length), fresh = !t && !boxNow().lines[def.id], at = !bring || fresh ? saved.at : free < 0 ? saved.at : free;
     return { hist: bring ? hist.map((h, k) => (k !== at ? h : fresh ? [bring] : [...h, bring])) : hist, at };
   });
+  const [q, setQ] = useState(from), [sheet, setSheet] = useState<'make' | 'help' | 'done' | null>(null), [tips, setTips] = useState(() => !!t && !learned()), keepQ = (patch: Partial<Quest>) => { setQ((o) => o && { ...o, ...patch }); keepQuest(t!.id, patch); };
   const { hist, at } = desk, plan = hist[at].at(-1)!, [pin, setPin] = useState(saved.pin), [event, setEvent] = useState(saved.event), [ideas, setIdeas] = useState(boxNow().ideas), [idea, setIdea] = useState(() => Math.floor(Math.random() * IDEAS.length));
   const [tab, setTab] = useState<Tab>(bring ? 'system' : 'route'), mode: Mode = tab === 'set' ? 'route' : tab, [diagram, setDiagram] = useState(false), [dir, setDir] = useState<Dir>(() => def.dirs[periodAt(hourNow()).id]), [strip, setStrip] = useState<Strip>('crowd'), [showCrowd, setShowCrowd] = useState(true);
-  const [selected, setSelected] = useState(plan.services[0]?.id ?? ''), [timing, setTiming] = useState<string | null>(null), [pop, setPop] = useState<Pop | null>(null), [folk, setFolk] = useState(() => readPref(FOLK, false)), [quiet, setQuiet] = useState(isMuted());
-  const [note, setNote] = useState(() => (bring ? `主線的班表複製到${SLOTS[at]}了。這裡怎麼改，主線都不會變。` : Object.keys(boxNow().lines).length ? '' : '沙盒不限建設額度，也沒有目標。人數與車輛在「條件」調整，怎麼改都不影響主線。'));
+  const [selected, setSelected] = useState(plan.services[0]?.id ?? ''), [timing, setTiming] = useState<string | null>(null), [pop, setPop] = useState<Pop | null>(null), [folk, setFolk] = useState(() => readPref(FOLK, false)), [quiet, setQuiet] = useState(isMuted()), [poster, setPoster] = useState(false);
+  const [note, setNote] = useState(() => (t ? '' : bring ? `主線的班表複製到${SLOTS[at]}了。這裡怎麼改，主線都不會變。` : Object.keys(boxNow().lines).length ? '' : `沙盒不限建設額度，也沒有目標。人數與車輛在「條件」調整${mine1 ? '。這條路線是玩家自製，不是官方作品。' : '，怎麼改都不影響主線。'}`));
   const box = useRef<HTMLElement>(null), opener = useRef<HTMLElement | SVGElement | null>(null), [width, setWidth] = useState(1200), [tall, setTall] = useState(500);
   const hour = useHour(), period = periodAt(hour), cur = lineAt(hour), day = useDay(plan, hour), part = day.view(period.id), shown = day.view(slotOf(hour)) ?? part, partPlan = part?.src ?? plan, pending = !day.fresh('am') || !day.fresh(period.id);
-  const spent = spentOn(line, start.hardware, plan.hardware), { ev, start: enterSurge, stop: leaveSurge, rebase, acts } = useSurge(noop), inEvent = useRef(false);
+  const spent = spentOn(line, start.hardware, plan.hardware), left = t && t.limits.fund !== null ? t.limits.fund - spent : PLENTY, { ev, start: enterSurge, stop: leaveSurge, rebase, acts } = useSurge(noop), inEvent = useRef(false);
   inEvent.current = !!ev;
 
   // ---- 改班表與切換三格 ----
   const push = (l: Plan[], p: Plan, replace = false) => (p === l.at(-1) ? l : [...(replace && l.length > 1 ? l.slice(0, -1) : l.slice(-BOX.undo)), p]);
-  const edit = useCallback((fn: (p: Plan) => Plan, replace = false) => { setNote(''); setDesk((d) => ({ ...d, hist: d.hist.map((h, k) => (k === d.at ? push(h, fn(h.at(-1)!), replace) : h)) })); }, []);
+  const edit = useCallback((fn: (p: Plan) => Plan, replace = false) => { setNote(''); setDesk((d) => { const now = d.hist[d.at].at(-1)!, next = fn(now), no = t && next !== now && breaks(def, t, next); if (no) { queueMicrotask(() => setNote(no)); return d; } return { ...d, hist: d.hist.map((h, k) => (k === d.at ? push(h, next, replace) : h)) }; }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const undo = useCallback(() => { if (!inEvent.current) setDesk((d) => ({ ...d, hist: d.hist.map((h, k) => (k === d.at && h.length > 1 ? h.slice(0, -1) : h)) })); }, []);
   const jump = useRef(false);
   const goSlot = (k: number) => {
@@ -90,7 +98,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   const full = useRef(false);
   useEffect(() => {
     const slots = hist.map((h) => h.at(-1) ?? null);
-    if (!keepBox({ last: def.id, ideas, lines: { ...boxNow().lines, [def.id]: { slots, at, tune, pin, event } } }) && !full.current) { full.current = true; setNote('這個瀏覽器不能存檔，關閉後沙盒的內容會消失。'); }
+    if (!(t ? keepQuest(t.id, { slots, at }) : keepBox({ last: def.id, ideas, lines: { ...boxNow().lines, [def.id]: { slots, at, tune, pin, event } } })) && !full.current) { full.current = true; setNote('這個瀏覽器不能存檔，關閉後沙盒的內容會消失。'); }
   }, [hist, at, tune, pin, event, ideas, def.id]);
   useEffect(() => { if (!plan.services.some((s) => s.id === selected)) setSelected(plan.services[0]?.id ?? ''); }, [plan, selected]);
 
@@ -125,6 +133,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   const go = (t: Tab) => { setTab(t); setDiagram(false); setPop(null); box.current!.scrollTop = 0; };
   /** 編排班表時停在時段的代表小時 */
   const editing = tab !== 'route' || diagram;
+  useLayoutEffect(() => { if (t) setHour(periodOf(t.period).hour); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (editing && !inEvent.current) setHour(periodAt(hourNow()).hour); }, [editing]);
   useEffect(() => { setWalking(!editing && !pop && !ev); }, [editing, pop, ev]);
   const visit = useCallback((h: number) => { setHour(h); setPop(null); }, []), turned = useRef(period.id);
@@ -167,7 +176,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   const text = (p: Pin) => { const v = plan.services.length ? valueOf(p, seen) : p === 'fund' ? spent : null; return v === null ? '—' : show(p, v); };
 
   // ---- 撞線時的幫忙，和主線相同 ----
-  const clash = here?.blocked === 'conflict', advice = useAdvice(part, period.id, clash, PLENTY), sites = !pending && clash && advice ? advice.sites : [], canStagger = clash && period.id === 'am' && !def.meets && !pending;
+  const clash = here?.blocked === 'conflict', advice = useAdvice(part, period.id, clash, left), sites = !pending && clash && advice ? advice.sites : [], canStagger = clash && period.id === 'am' && !def.meets && !pending;
   const spread = useStagger(canStagger ? part : null, 'am', (v) => {
     if (!v) { setNote('錯不開，出發時刻怎麼調都還會撞線。換一個班距，或蓋待避線讓慢車先讓開。'); return; }
     play('goal'); edit((p) => (p === plan ? { ...plan, services: v.services } : p));
@@ -175,7 +184,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   });
 
   // ---- 突然湧入的人潮，沿用疏運 ----
-  const job = useMemo(() => (event && (tab === 'set' || ev) ? boxEvent(def, event) : null), [def, event, tab === 'set', !!ev]); // eslint-disable-line react-hooks/exhaustive-deps
+  const job = useMemo(() => (event && !t && (tab === 'set' || ev) ? boxEvent(def, event) : null), [def, event, tab === 'set', !!ev]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 快車每站都停會撞線的那份班表，疏運時就照平常的停靠站 */
   const [strict, setStrict] = useState<Plan | null>(null), asIs = strict === plan, task = useMemo(() => (job && asIs ? { ...job, keep: true as const } : job), [job, asIs]), jobAt: PeriodId = task ? eventPeriod(task) : 'night';
   const usual = useMemo(() => (task ? eventPlan(plan, task) : null), [plan, task]), normal = useEvaluation(usual, jobAt), check = task && normal.current && !normal.pending ? judge(lineOf(jobAt), levelOf(jobAt), normal.current.plan, normal.current.result) : null;
@@ -195,13 +204,24 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   const marks = sites.length ? sites.map((s) => ({ i: s.i, text: money(s.cost), site: true, onOpen: (el: Element) => open({ kind: 'station', i: s.i }, el) })) : event ? [{ i: event.i, text: `湧入 ${fmt(event.people)} 人`, icon: 'concert', onOpen: () => go('set') }] : [];
   const meeting = !!def.meets && tab === 'system', rows = Math.min(4, plan.services.length), below = meeting ? 400 : tab === 'system' ? 76 + 44 * rows : tab === 'hard' ? 190 : tab === 'set' ? 250 : 0;
   const tweak = (patch: Partial<Tune>) => setTune({ ...tune, ...patch }), setStation = (i: number, v: number) => { const { [i]: _, ...others } = tune.stations; tweak({ stations: v === 1 ? others : { ...others, [i]: v } }); }, changed = tuneKey(tune) !== tuneKey(plainTune(main));
+  // ---- 解題 ----
+  const done = t && day.fresh(t.period), marked = t && done ? markTask(def, t, plan, done) : null, seenAt = t && day.view(t.period);
+  const hand = () => {
+    if (!t || !q) return; if (!marked) { setNote('正在計算，等一下再交卷。'); return; }
+    play('tap');
+    if (marked.passed) { play('goal'); if (!q.won || done!.result.fleet <= q.won.fleet) keepQ({ won: { plan, fleet: done!.result.fleet } }); if (q.mine) keepQ({ task: { ...t, answer: plan } }); setPop(null); setSheet('done'); return; }
+    const tries = q.tries + 1; keepQ({ tries });
+    setNote(`${marked.blocked ? `還不能交卷。${marked.blocked}` : `還差一點。${marked.values.filter((v) => !v.ok).map((v) => `${v.need.kind === 'far' ? def.levelOf(t.period).far.label : NEEDS[v.need.kind]}現在 ${show(v.need.kind, v.value)}${unitText(v.need.kind, line)}`).join('、')}。`}${!q.mine && tries >= TASK.clue && q.seen === 0 ? '可以看提示了。' : ''}`);
+  };
+  const clue = !!q && !q.mine && !!t?.answer && q.tries >= TASK.clue;
   const say = ((): { text: string; blocked?: boolean; label?: string; act?: () => void; more?: ReactNode } | null => {
     if (note) return { text: note, label: '知道了', act: () => setNote('') };
     if (day.error) return { text: '計算發生錯誤，請復原上一步。', blocked: true, label: '復原上一步', act: undo };
     if (here?.blocked) {
-      const back = hist[at].length > 1 ? { label: '復原上一步', act: undo } : {}, lead = `${period.name}：${here.message}`;
+      const back = hist[at].length > 1 ? { label: '復原上一步', act: undo } : {}, lead = `${period.name}：${here.message}`, back1 = t ? hist[at].length > 1 ? { label: '復原上一步', act: undo } : {} : null;
       if (!plan.services.length) return { text: lead, label: '加開全程車', act: () => { play('tap'); edit((p) => withService(def, p, 'full').plan); go('system'); } };
       if (here.blocked === 'dwell') return { text: lead, blocked: true, label: '改回自動', act: fillDwell };
+      if (back1 && here.blocked === 'fleet') return { text: lead, blocked: true, ...back1 };
       if (here.blocked === 'fleet') return { text: `${lead}也可以在「條件」把車輛上限調高。`, blocked: true, label: '看條件', act: () => go('set') };
       if (sites.length) return { text: `${lead}黑色標記的站蓋待避線，撞線會變少。`, blocked: true, ...(tab === 'hard' ? back : { label: '看軌道', act: () => go('hard') }) };
       if (clash && !pending && advice === undefined) return { text: `${lead}正在找能讓慢車待避的站。`, blocked: true, ...back };
@@ -209,6 +229,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
     }
     const far = bad.find((id) => id !== period.id);
     if (far) return { text: `${periodOf(far).name}的班表還不能開，那個時段照上一版行駛。`, label: `看${periodOf(far).name}`, act: () => visit(periodOf(far).hour) };
+    if (t) return { text: marked?.passed ? '要求都做到了。按「交卷」。' : q!.cold ? `${t.text}遊戲更新過，這一題可能解不開。` : q!.mine && !t.answer ? '從開局排到符合要求，再按「交卷」。自己過關後才能匯出。' : t.text };
     if (!ideas) return null;
     const x = IDEAS[idea];
     return { text: `試試看：${x.text}`, label: '換一句', act: () => { const k = (idea + 1) % IDEAS.length; setIdea(k); const p = IDEAS[k].pin; setPin((p === 'crowd' && def.meets) || (p === 'far' && noFar) ? pins[0] : p); }, more: <button className="txt quiet" onClick={() => setIdeas(false)}>不用提議</button> };
@@ -218,12 +239,12 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
   return (
     <div className="app boxed" data-period={period.id} data-sign={theme.sign} data-ink={def.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': def.color, '--on-line': def.ink } as React.CSSProperties}>
       <header>
-        <button className="badge" disabled={!!ev} aria-label={`沙盒：${line.name}，換一條路線`} title="換一條路線" onClick={onLines}>
-          <span className="logo" aria-hidden="true">{line.code}</span><span className="names"><h1>{line.name}</h1><small><b className="box-tag">沙盒</b></small></span>
+        <button className="badge" disabled={!!ev} aria-label={t ? `挑戰：${t.title}，回挑戰` : `沙盒：${line.name}，換一條路線`} title={t ? '回挑戰' : '換一條路線'} onClick={onLines}>
+          <span className="logo" aria-hidden="true">{line.code}</span><span className="names"><h1>{t?.title ?? line.name}</h1><small><b className="box-tag">{t ? '挑戰' : '沙盒'}</b>{t ? <span className="made">{line.name}{t.draft && '（玩家自製）'}</span> : mine1 && <span className="made">玩家自製</span>}</small></span>
         </button>
         {ev ? <div className="sign" role="group" aria-label="檢視模式"><span className="tag">{ev.base.event.name}</span>
           {ev.phase !== 'plan' && ([['platform', '月台', 'Platform', <PlatformIcon />], ['track', '軌道', 'Tracks', <HardIcon />]] as const).map(([id, t, en, icon]) => <button key={id} aria-label={t} aria-pressed={look === id} onClick={() => { setLook(id); setPop(null); box.current!.scrollTop = 0; }}>{icon}<span>{t}<small>{en}</small></span><ArrowIcon /></button>)}
-        </div> : <div className="sign four" role="group" aria-label="檢視模式">{TABS.map((m) => <button key={m.id} aria-label={m.name} aria-pressed={!diagram && tab === m.id} onClick={() => go(m.id)}>{m.icon}<span>{m.name}<small>{m.en}</small></span><ArrowIcon /></button>)}</div>}
+        </div> : <div className="sign four" role="group" aria-label="檢視模式">{TABS.filter((m) => !t || m.id !== 'set').map((m) => <button key={m.id} aria-label={m.name} aria-pressed={!diagram && tab === m.id} onClick={() => go(m.id)}>{m.icon}<span>{m.name}<small>{m.en}</small></span><ArrowIcon /></button>)}</div>}
         <div className="tools">
           {!ev && <button className="ico" aria-label="復原上一步" title={`復原上一步，還能退 ${hist[at].length - 1} 步`} disabled={hist[at].length < 2} onClick={undo}><i className="undo">{PICT.undo}</i></button>}
           {!ev && <button className="ico" aria-label="運行圖" title="運行圖" aria-pressed={diagram} onClick={() => { setDiagram(!diagram); setPop(null); box.current!.scrollTop = 0; }}><DiagramIcon /></button>}
@@ -231,6 +252,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
           <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={pop?.kind === 'menu'} onClick={(e) => open({ kind: 'menu' }, e.currentTarget)}><MenuIcon /></button>
         </div>
       </header>
+      {tips && <div className="tips"><ol><li>「運行系統」可以改多久一班、停哪些站</li><li>下面的色帶越黑，那一段越擠</li><li>要求寫在最下面，都做到就按「交卷」</li></ol><button className="txt on" onClick={() => setTips(false)}>知道了</button></div>}
       <main ref={box} onScroll={() => { if (pop) setPop(null); }}>
         <div className={`stage ${diagram && !ev ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
           {ev ? <>
@@ -247,53 +269,63 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
             {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: part, tools: ALL, edit, selected, timing }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected }} id={period.id} open onSelect={setSelected} />}
           </div>}
           {!ev && !diagram && tab === 'hard' && <div className="panel">
-            <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong><span className="mute">沙盒不限額度，數字留著方便比較。</span></p>
-            {def.longer && <LongTrains plan={plan} left={PLENTY} onToggle={() => build((h) => ({ ...h, long: !h.long }))} />}
+            <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong><span className="mute">{!t ? '沙盒不限額度，數字留著方便比較。' : t.limits.fund === null ? '這一題不限額度。' : t.limits.fund ? `這一題最多用 ${t.limits.fund} 億。` : '這一題不能蓋任何設施。'}</span></p>
+            {def.longer && <LongTrains plan={plan} left={left} onToggle={() => build((h) => ({ ...h, long: !h.long }))} />}
+            {def.signal && <Signals plan={plan} left={left} onToggle={() => build((h) => { const { signal, ...rest } = h; return signal ? rest : { ...h, signal: true }; })} />}
             {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
             <p className="hint"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。位置為示意。</p>
           </div>}
-          {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
+          {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onMake={() => setSheet('make')} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
         </div>
       </main>
 
       {!ev && <DayStrip {...{ crowds, hour, dir }} whole={editing} bad={bad} goal={null} onPick={visit} />}
-      {ev ? <BoxStatus ev={ev} acts={acts} onBegin={() => { setLook('platform'); acts.begin(); }} onLeave={leave} /> : say && <div className={`status ${say.blocked ? 'blocked' : ''}`} role="status"><span><Say text={say.text} /></span>{say.act && <button className="txt" onClick={say.act}>{say.label}</button>}{say.more}</div>}
+      {ev ? <BoxStatus ev={ev} acts={acts} onBegin={() => { setLook('platform'); acts.begin(); }} onLeave={leave} /> : say && <div className={`status ${say.blocked ? 'blocked' : ''}`} role="status"><span><Say text={say.text} /></span>{say.act && <button className="txt" onClick={say.act}>{say.label}</button>}{say.more}{t && clue && <button className="txt" onClick={() => setSheet('help')}>看提示</button>}{t && <button className={`txt ${marked?.passed ? 'pulse' : 'on'}`} onClick={hand}>交卷</button>}</div>}
       <footer className={pending ? 'pending' : ''}>
         {ev ? <button className="bound" aria-label="離開，回沙盒" title="離開，回沙盒" onClick={leave}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span></button>
           : <button className="bound" title="切換方向" aria-label={`往${to.name}，按一下切換成往${bound(-dir as Dir).name}`} onClick={() => { play('tap'); setDir(-dir as Dir); }}><svg className={dir > 0 ? 'right' : ''} viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><b>{line.code}</b><span>{to.name}<small>{to.en}</small></span></button>}
         {ev ? <SurgeStats base={ev.base} out={ev.out} xs={ev.xs} /> : <>
           <div className="slots" role="group" aria-label="三格班表">{SLOTS.map((s, k) => <button key={s} aria-pressed={k === at} className={hist[k].length ? '' : 'empty'} aria-label={hist[k].length ? `班表${s}` : `班表${s}，空的。按一下把${SLOTS[at]}複製過來`} title={hist[k].length ? `切換到班表${s}` : `把${SLOTS[at]}複製到${s}，再各自修改`} onClick={() => goSlot(k)}>{s}</button>)}</div>
-          <dl className="pins">
+          {t ? <dl className="goals">{t.needs.map((n) => { const v = seenAt && plan.services.length ? needValue(def, t.period, n.kind, seenAt.result) : null; return <div key={n.kind} className={v !== null && met(n, v) && !marked?.blocked ? 'ok' : ''}><dt>{n.kind === 'far' ? def.levelOf(t.period).far.label : NEEDS[n.kind]}{t.period !== 'am' && `（${periodOf(t.period).name}）`}</dt><dd>{v === null ? '—' : show(n.kind, v)}{v !== null && unitText(n.kind, line)}<small>要 {show(n.kind, n.max)}{unitText(n.kind, line)}以下</small></dd></div>; })}</dl> : <dl className="pins">
             <div className="big"><dt>{label[pin]}<small>已釘選</small></dt><dd>{pin === 'crowd' ? <button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{text(pin)}{text(pin) !== '—' && '%'}</button> : <>{text(pin)}{text(pin) !== '—' && <small>{unitText(pin, line)}</small>}</>}</dd>
               <dd className="diff" role="status">{!plan.services.length ? '有班表才能比' : here?.blocked ? '修好才能比' : compared ? <span className={compared.good === null ? '' : compared.good ? 'better' : 'worse'}>{compared.good === null ? `和${compared.than}一樣` : `比${compared.than}${compared.text}`}{compared.good !== null && <small>　原本 {compared.from}</small>}</span> : pending ? '計算中' : '改班表就會比較'}</dd></div>
             {pins.filter((p) => p !== pin).map((p) => <div key={p}><dt>{label[p]}</dt><dd><button title="釘選這個數字，每次改班表都比較" aria-label={`${label[p]} ${text(p)}${unitText(p, line)}，按一下釘選`} onClick={() => { play('tap'); setPin(p); }}>{p === 'fleet' && pools.length ? pools.map((x) => <span key={x.name} className={`pool${x.used > x.all ? ' over' : ''}`}><small>{x.name.replace('車', '')} </small>{x.used}<small>/{x.all} </small></span>) : <>{text(p)}<small>{p === 'fleet' ? ` / ${level.fleet} ${unit}` : unitText(p, line)}</small></>}</button></dd></div>)}
             <div><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button></dd></div>
-          </dl></>}
+          </dl>}</>}
       </footer>
 
+      {poster && <Poster plan={plan} stamp={q?.won ? stamp(q.task.title, q.won.fleet, q.seen, unit) : undefined} onClose={() => setPoster(false)} />}
+      {sheet === 'make' && <MakeTask {...{ def, at, tune }} base={main} now={period.id} slots={hist.map((h) => h.at(-1) ?? null)} resultOf={(id) => day.fresh(id)?.result ?? null} onMake={(x) => { addTask(x, true); onTask(x.id); }} onClose={() => setSheet(null)} />}
+      {sheet === 'help' && q && <Help {...{ def, q }} onSee={(seen) => keepQ({ seen })} onPut={() => { const k = hist.findIndex((h) => !h.length), to = k < 0 ? (at + 1) % SLOTS.length : k; jump.current = true; setDesk((d) => ({ at: to, hist: d.hist.map((h, i) => (i === to ? push(h, q.task.answer!) : h)) })); setSheet(null); setNote(`出題者的解法放進${SLOTS[to]}了。`); }} onClose={() => setSheet(null)} />}
+      {sheet === 'done' && q && done && <Solved {...{ def, q, plan }} result={done.result} onPoster={() => { setSheet(null); setPoster(true); }} onList={onLines} onClose={() => setSheet(null)} />}
       {pop && <Popover rect={pop.rect} onClose={closePop} board={pop.kind === 'menu'} label={{ clock: '時鐘', menu: '選單', station: '車站', gear: '區間設備', dwell: '停車時間', section: '區間', train: '列車' }[pop.kind]}>
         {pop.kind === 'clock' && <ClockPanel when={period.name} />}
-        {pop.kind === 'menu' && <Board onClose={closePop} note={`沙盒有自己的存檔，不會改到主線的班表、額度與路線。${def.source}${sys.own}`} groups={[
+        {pop.kind === 'menu' && <Board onClose={closePop} note={`${mine1 || t ? '' : '沙盒有自己的存檔，不會改到主線的班表、額度與路線。'}${def.source}${sys.own}`} groups={[
           { name: '班表', en: 'Timetable', items: [
             { icon: PICT.home, name: '回到主選單', en: 'Main Menu', act: () => { leave(); onHome(); } },
-            { icon: PICT.city, name: '換一條路線', en: 'Choose Line', act: () => { leave(); onLines(); } },
-            { icon: PICT.open, name: '拿主線的班表', en: 'Copy from Main', disabled: !!ev || !mine, act: () => { edit(() => mine!); setNote(`主線的班表放進${SLOTS[at]}了。不要的話，按復原。`); setPop(null); } },
+            { icon: PICT.city, name: t ? '回挑戰' : '換一條路線', en: t ? 'Challenges' : 'Choose Line', act: () => { leave(); onLines(); } },
+            ...(t ? [] : mine1 ? draft ? [
+              { icon: PICT.open, name: '回路線工坊', en: 'Workshop', act: () => { leave(); onShop(draft.id); } },
+              { icon: PICT.save, name: `${SLOTS[at]}設成開局`, en: 'Set as Start', disabled: !!ev || !!here?.blocked, act: () => { const ok = keepOwn({ id: draft.id, draft: { ...draft, start: plan } }); setNote(ok ? `${SLOTS[at]}設成這條路線的開局班表了。匯出檔案時會一起帶著。` : '這個瀏覽器存不下了。'); setPop(null); } },
+            ] : [] : [{ icon: PICT.open, name: '拿主線的班表', en: 'Copy from Main', disabled: !!ev || !mine, act: () => { edit(() => mine!); setNote(`主線的班表放進${SLOTS[at]}了。不要的話，按復原。`); setPop(null); } }]),
+            ...(t ? [] : [{ icon: PICT.goal, name: '做成題目', en: 'Make a Challenge', disabled: !!ev || !plan.services.length || !!here?.blocked, act: () => { setPop(null); setSheet('make'); } }]),
+            { icon: PICT.poster, name: '停車案內圖', en: 'Stopping Guide', disabled: !!ev || !plan.services.length, act: () => { setPoster(true); setPop(null); } },
             ...SLOTS.flatMap((s, k) => (k === at ? [] : [{ icon: PICT.save, name: `${SLOTS[at]}複製到${s}`, en: `Copy to ${'ABC'[k]}`, disabled: !!ev, act: () => copyTo(k) }])),
             { icon: PICT.restart, name: `${SLOTS[at]}從頭開始`, en: 'Start Over', disabled: !!ev, act: () => { edit(() => start); setNote(`${SLOTS[at]}換回開局的班表了。不要的話，按復原。`); setPop(null); } },
           ] },
           { name: '設定', en: 'Settings', items: [
-            { icon: PICT.flow, name: '條件改回原本', en: 'Reset Conditions', disabled: !!ev || !changed, act: () => { setTune(plainTune(main)); setPop(null); } },
-            { icon: PICT.hint, name: `提議：${ideas ? '開' : '關'}`, en: 'Suggestions', pressed: ideas, act: () => setIdeas(!ideas) },
+            ...(t ? [] : [{ icon: PICT.flow, name: '條件改回原本', en: 'Reset Conditions', disabled: !!ev || !changed, act: () => { setTune(plainTune(main)); setPop(null); } },
+            { icon: PICT.hint, name: `提議：${ideas ? '開' : '關'}`, en: 'Suggestions', pressed: ideas, act: () => setIdeas(!ideas) }]),
             { icon: PICT.folk, name: `各站人數：${folk ? '顯示' : '隱藏'}`, en: 'Station Counts', pressed: folk, act: () => { setFolk(!folk); savePref(FOLK, !folk); } },
             { icon: quiet ? PICT.mute : PICT.sound, name: `音效：${quiet ? '關' : '開'}`, en: quiet ? 'Sound Off' : 'Sound On', pressed: !quiet, act: () => { setMuted(!quiet); setQuiet(!quiet); } },
           ] },
         ]} />}
         {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <>
-          <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={PLENTY} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => build((h) => ({ ...h, passing: flick(h.passing, pop.i), platform: h.platform.filter((x) => x !== pop.i) }))} onPlatform={() => build((h) => (h.passing.includes(pop.i) ? { ...h, platform: flick(h.platform, pop.i) } : h))} />
-          {mode === 'route' && <><hr /><label className="row box-row"><span>這一站的人數</span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
+          <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={left} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => build((h) => ({ ...h, passing: flick(h.passing, pop.i), platform: h.platform.filter((x) => x !== pop.i) }))} onPlatform={() => build((h) => (h.passing.includes(pop.i) ? { ...h, platform: flick(h.platform, pop.i) } : h))} />
+          {mode === 'route' && !t && <><hr /><label className="row box-row"><span>這一站的人數</span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
             <div className="row"><small>整天進出這一站的人一起變。</small><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div></>}
         </>)}
-        {pop.kind === 'gear' && <SectionGear {...{ line, plan }} tools={ALL} left={PLENTY} i={pop.i} onSet={(v) => setPoints(pop.i, v)} onQuad={() => build((h) => ({ ...h, quad: flick(h.quad, pop.i) }))} />}
+        {pop.kind === 'gear' && <SectionGear {...{ line, plan }} tools={ALL} left={left} i={pop.i} onSet={(v) => setPoints(pop.i, v)} onQuad={() => build((h) => ({ ...h, quad: flick(h.quad, pop.i) }))} />}
         {pop.kind === 'dwell' && partPlan.services[pop.service] && <DwellInfo i={pop.i} service={partPlan.services[pop.service]} shown={part} onSet={(l, v) => setDwell(partPlan.services[pop.service].id, l, v)} onAuto={() => setDwell(partPlan.services[pop.service].id, [pop.i], null)} />}
         {pop.kind === 'train' && <TrainInfo car={pop.car} />}
         {built && 'i' in pop && built.at === `${pop.kind}${pop.i}` && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
@@ -304,15 +336,16 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines }: Omit<Props, 'id'
 }
 
 /** 條件：車輛、全線人數、各站人數，以及突然湧入的人潮 */
-function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, limit, onReset, onStart }: { tune: Tune; tweak: (p: Partial<Tune>) => void; setStation: (i: number, v: number) => void; event: BoxEvent | null; setEvent: (e: BoxEvent | null) => void; changed: boolean; /** 人潮能不能開始：原因，或有幾組預備車 */ state: string | { reserve: number } | null; limit: number; onReset: () => void; onStart: () => void }) {
-  const def = useLine(), main = LINES[def.id]!, { line } = def, unit = unitOf(line), fleet = fleetRange(main), own = Object.entries(tune.stations), put = (p: Partial<BoxEvent>) => setEvent({ ...event!, ...p });
+function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, limit, onReset, onStart, onMake }: { onMake: () => void; tune: Tune; tweak: (p: Partial<Tune>) => void; setStation: (i: number, v: number) => void; event: BoxEvent | null; setEvent: (e: BoxEvent | null) => void; changed: boolean; /** 人潮能不能開始：原因，或有幾組預備車 */ state: string | { reserve: number } | null; limit: number; onReset: () => void; onStart: () => void }) {
+  const def = useLine(), main = LINES[def.id]!, { line } = def, unit = unitOf(line), fleet = fleetRange(main), was = isOwn(def.id) ? '原本' : '主線', own = Object.entries(tune.stations), put = (p: Partial<BoxEvent>) => setEvent({ ...event!, ...p });
   return <div className="panel conds">
     <section>
       <h3>平常</h3>
-      <label className="box-row"><span>車輛上限</span><input type="range" {...fleet} value={tune.fleet} onChange={(e) => tweak({ fleet: +e.target.value })} /><b>{tune.fleet} {unit}</b><small>主線 {main.level.fleet} {unit}</small></label>
-      <label className="box-row"><span>全線人數</span><input type="range" {...BOX.people} value={tune.people} onChange={(e) => tweak({ people: +e.target.value })} /><b>{times(tune.people)}</b><small>主線 1 倍</small></label>
+      <label className="box-row"><span>車輛上限</span><input type="range" {...fleet} value={tune.fleet} onChange={(e) => tweak({ fleet: +e.target.value })} /><b>{tune.fleet} {unit}</b><small>{was} {main.level.fleet} {unit}</small></label>
+      <label className="box-row"><span>全線人數</span><input type="range" {...BOX.people} value={tune.people} onChange={(e) => tweak({ people: +e.target.value })} /><b>{times(tune.people)}</b><small>{was} 1 倍</small></label>
       <div className="box-row"><span>單站人數</span><div className="box-chips">{own.length ? own.map(([i, v]) => <button key={i} className="txt" aria-label={`${line.stations[+i].name} ${times(v)}，改回原本`} title="改回原本" onClick={() => setStation(+i, 1)}>{line.stations[+i].name} {times(v)}<i aria-hidden="true">×</i></button>) : <span className="mute">點上面的車站調整。</span>}</div></div>
-      {changed && <button className="txt quiet" onClick={onReset}>全部改回主線的條件</button>}
+      {changed && <button className="txt quiet" onClick={onReset}>全部改回{was}的條件</button>}
+      <p className="mute">覺得這個狀況有趣？</p><button className="txt" onClick={onMake}>做成題目給朋友解</button>
     </section>
     <section>
       <h3>突然湧入的人潮</h3>

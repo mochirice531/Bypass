@@ -52,7 +52,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
     x: `停在多月台的車 ${QUICK}就能掉頭。兩種走法都行，每班車自動走空著的那股，最不容易撞線。`,
     siding: `掉頭要 ${SLOW}，但不擋正線。只停得下一列，要等下一班車開走才空出來。沒有車在這裡掉頭時，慢車也能進來讓車。`,
   };
-  const quad = price(line, 'quad', i), wide = hw.quad.includes(i);
+  const quad = price(line, 'quad', i), wide = hw.quad.includes(i), old = line.slowOnly?.some((l) => l.includes(i + 1) || l.includes(up));
   return <>
     <h2>{n(up)} ─ {n(i + 1)}</h2>
     <Why p={tools.has('gear') ? price(line, 'siding', i) : quad} />
@@ -69,7 +69,8 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
         <div className="row"><small>{NOTE[now]}</small><button className="txt quiet cut" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
       </> : <small>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</small>}
     </>}
-    {tools.has('works') && <>{tools.has('gear') && <hr />}
+    {tools.has('works') && old && <>{tools.has('gear') && <hr />}<Item pic="quad" name="快車軌" on action={null}>本來就有四股軌道。中間沒有停車的班次走外側快車軌</Item></>}
+    {tools.has('works') && !old && <>{tools.has('gear') && <hr />}
       <Item pic="quad" name="增建軌道" on={wide} action={<Build on={wide} cost={quad.total} left={left} name="增建軌道" onClick={onQuad} />}>快車走外側兩股，連續兩段以上才有效</Item>
     </>}
   </>;
@@ -94,6 +95,12 @@ export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPl
 export function LongTrains({ plan, left, onToggle }: { plan: Plan; left: number; onToggle: () => void }) {
   const on = plan.hardware.long, { longer } = useLine();
   return <Item pic="long" name="加長列車" on={on} action={<Build on={on} cost={COST.long} left={left} name="加長列車" words={['加長', '改回']} onClick={onToggle} />}>{longer}</Item>;
+}
+
+/** 全線更新號誌，兩班車可以隔得更近 */
+export function Signals({ plan, left, onToggle }: { plan: Plan; left: number; onToggle: () => void }) {
+  const on = !!plan.hardware.signal, { signal } = useLine();
+  return <Item pic="signal" name="更新號誌" on={on} action={<Build on={on} cost={COST.signal} left={left} name="更新號誌" words={['更新', '改回']} onClick={onToggle} />}>{signal}</Item>;
 }
 
 /** 建設額度：總額最大，下面一格一億，深色是已用、黃色是可用 */

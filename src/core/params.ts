@@ -6,6 +6,7 @@ export const PARAMS = {
   doorBase: 10, // 【開關門時間】秒
   doorRate: 40, // 【每秒上下車人數】整列車
   headway: 90, // 【最小行車間隔】秒
+  quick: 0, // 【號誌更新後的最小行車間隔】秒，0 是這條路線不能更新
   platformClear: 40, // 【月台清空時間】秒
   transferTime: 30, // 【換車所需時間】秒
   transferPenalty: 120, // 【換車的心理負擔】秒
@@ -28,6 +29,8 @@ export type Params = typeof PARAMS;
 export const paramsOf = (line: { params?: Params }): Params => line.params ?? PARAMS;
 /** 每列車定員，依車輛有沒有加長 */
 export const seats = (hw: { long: boolean }, p: Params = PARAMS) => Math.round(p.capacity * (hw.long ? p.longer : 1));
+/** 依設施調整過的參數：加長後的定員、號誌更新後的行車間隔 */
+export const tuned = (hw: { long: boolean; signal?: true }, p: Params): Params => ({ ...p, capacity: seats(hw, p), ...(hw.signal && p.quick && { headway: p.quick }) });
 
 /** 可選的每小時班次：都能整除一小時，班表才會每小時重複 */
 export const PER_HOUR = [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24];

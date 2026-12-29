@@ -53,6 +53,7 @@ export interface LineSpec {
   /** 軌道與車種和現實有什麼不同，寫在選單下方。沒有寫就是臺北各線共用的說法 */ fiction?: string;
   /** 別線的車何時到站。人少、不會擠的路線改看轉乘要等多久，畫面上取代混雜率 */ meets?: Omit<Meet, 'people'>[];
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
+  /** 號誌更新的說明；沒有就是不能更新。更新後的間隔寫在 params.quick */ signal?: string;
   /** 月台畫面上的列車：幾節、每節一側幾個門。沒有寫就是臺北的 6 節 4 門 */ train?: { cars: number; doors: number };
 }
 export interface LineDef extends LineSpec {
@@ -63,6 +64,7 @@ export interface LineDef extends LineSpec {
   levelOf(id: PeriodId): Level;
   /** 整條路線的全部目標，依達成的順序 */ course: Level;
   /** 全部事件，依出現順序 */ events: SurgeEvent[];
+  /** 不是內建的路線：背景程序沒有它的資料，計算時要一起送過去。內容不同，rev 就不同 */ own?: { rev: string; spec: LineSpec };
   /** 沙盒：玩家調整的條件。主線沒有 */ box?: Tune;
   /** 這條線的疏運用什麼規模的月台；沙盒自己放的人潮照它 */ like?: Pick<SurgeEvent, 'limit' | 'dwell' | 'perDot' | 'rest'>;
 }

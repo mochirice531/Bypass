@@ -1,5 +1,5 @@
 import type { Assignment, Line, Plan, Result, Service, Train } from './types.ts';
-import { seats, type Params } from './params.ts';
+import { tuned, type Params } from './params.ts';
 import { assignBoth } from './assign.ts';
 import { stopsOf } from './edit.ts';
 import { buildOD } from './demand.ts';
@@ -27,7 +27,7 @@ function meanMinutes(od: number[][], time: number[][], from: number[], to: numbe
 
 /** 色帶順序只影響畫面。計算時一律依 id 排序，避免重新排序後班表跟著變。from 是沿用的班表各車種的停車秒數：夠用就照同一份時刻行駛，不夠的站才延長 */
 export function evaluate(line: Line, level: Level, plan: Plan, q: Params, from?: Result['dwell']): Result {
-  const p = { ...q, capacity: seats(plan.hardware, q) }, order = orderOf(plan);
+  const p = tuned(plan.hardware, q), order = orderOf(plan);
   return restore(order, settle(line, level, sorted(plan, order), p, from && order.map((k) => from[k])));
 }
 /** 依 id 排序時，第幾個是原本的第幾種車 */
@@ -78,7 +78,7 @@ const BUDGET = 4500, DEPTH = 3, WIDE = 6, SITES = 3; // BUDGET：最多找幾毫
 export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Params, points: number, hint: number[] = []): Advice | null {
   // 慢車借用袋狀軌等快車時，也會和掉頭的車搶位置，同樣可用待避線解決
   if (!r.conflicts.some((c) => c.kind !== 'turn') || !plan.services.some((x) => x.skip.length)) return null;
-  const hw = plan.hardware, until = Date.now() + BUDGET, q = { ...p, capacity: seats(hw, p) };
+  const hw = plan.hardware, until = Date.now() + BUDGET, q = tuned(hw, p);
   const services = [...plan.services].sort((a, b) => (a.id < b.id ? -1 : 1)), timed = services.map((s) => ({ ...s, dwell: r.dwell[plan.services.indexOf(s)] }));
   const cost = (add: number[]) => add.reduce((a, i) => a + price(line, 'passing', i).total, 0);
   const built = (add: number[]) => ({ ...hw, passing: [...hw.passing, ...add].sort((a, b) => a - b) }), key = (add: number[]) => [...add].sort((a, b) => a - b).join();
