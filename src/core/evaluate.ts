@@ -4,7 +4,7 @@ import { assignBoth } from './assign.ts';
 import { stopsOf } from './edit.ts';
 import { buildOD } from './demand.ts';
 import { buildTrains, checkTrains, fleetSize } from './schedule.ts';
-import { hops, isEnd, stopsAt, within } from './route.ts';
+import { flips, hops, isEnd, stopsAt, within } from './route.ts';
 import { ratioAt } from './cars.ts';
 import { missingTurns } from './hardware.ts';
 import { price } from './trust.ts';
@@ -163,7 +163,7 @@ export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: 
     riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),
     up, down, peak,
     need: plan.services.map((s, k) => Array.from({ length: n }, (_, i) =>
-      i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / (p.doorRate * (line.cars ? Math.min(ratioAt(line, s, i, 1), ratioAt(line, s, i, -1)) : 1)) + (s.couple?.at === i ? line.cars?.time ?? 0 : 0)) : null)),
+      i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / (p.doorRate * (line.cars ? Math.min(ratioAt(line, s, i, 1), ratioAt(line, s, i, -1)) : 1)) + (s.couple?.at === i ? line.cars?.time ?? 0 : 0) + (line.flip?.at === i && flips(line, s) ? line.flip.time : 0)) : null)),
     farMin: meanMinutes(od, (level.far.back ? down : up).time, level.far.from, level.far.to),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
   };

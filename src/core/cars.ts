@@ -1,3 +1,4 @@
+import { stopsAt } from './route.ts';
 import type { Dir, Line, Plan, Service } from './types.ts';
 
 /**
@@ -25,7 +26,7 @@ export const coupleSpots = (line: Pick<Line, 'cars'>, s: Service) => (line.cars?
 /** 停靠站的月台不夠長的地方 */
 export function overlong(line: Line, plan: Plan): { service: number; station: number; cars: number; max: number }[] {
   const max = line.cars?.platforms;
-  return !max ? [] : plan.services.flatMap((s, service) => max.flatMap((m, i) => (i >= s.from && i <= s.to && !s.skip.includes(i) && longestAt(line, s, i) > m ? [{ service, station: i, cars: longestAt(line, s, i), max: m }] : [])));
+  return !max ? [] : plan.services.flatMap((s, service) => max.flatMap((m, i) => (stopsAt(s, i, line) && longestAt(line, s, i) > m ? [{ service, station: i, cars: longestAt(line, s, i), max: m }] : [])));
 }
 /** 停靠站或起訖站改了以後，不能再加掛的就拿掉；讓路站也只留行駛範圍內的 */
 export function tidy(line: Pick<Line, 'cars'>, s: Service): Service {

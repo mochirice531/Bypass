@@ -72,7 +72,8 @@ export function eventPlan(p: Plan, e: SurgeEvent): Plan {
 }
 
 /** 事件當時的路線：沒有車的那一段，起點和終點在那裡的旅客都不來搭；關閉的車站，旅客改用鄰站 */
-export function eventLine(line: Line, { cut, shut }: SurgeEvent): Line {
+export function eventLine(from: Line, { cut, shut, cars }: SurgeEvent): Line {
+  const line = cars && from.cars ? { ...from, cars: { ...from.cars, spare: cars } } : from;
   if (shut?.own) {
     const { i, near } = shut.own, move = (l: number[]) => l.map((v, k) => (k === i ? 0 : v + l[i] * (near.find(([q]) => q === k)?.[1] ?? 0)));
     const od = line.od!.map(move), rows = od.map((r, o) => r.map((v, q) => (o === i || o === q ? 0 : v + od[i][q] * (near.find(([k]) => k === o)?.[1] ?? 0))));

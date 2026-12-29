@@ -56,10 +56,19 @@ export function makeSide(def: LineDef, e: JointEvent, plan: Plan): Side {
 }
 
 export type Pair<T> = [T, T];
-/** 兩條線合起來能分幾組 */
+/** 兩條線合起來能分幾份 */
 export const poolOf = (e: JointEvent, s: Pair<Pick<Side, 'saved'>>) => Math.floor((s[0].saved + s[1].saved) / e.per);
+/** 每一邊的一組預備車算幾份；只有車能拆能接的事件不同 */
+export const costOf = (e: Pick<JointEvent, 'split'>): Pair<number> => e.split?.cost ?? [1, 1];
+/** 幾份車的說法：「5 組」，或車能拆能接時的「20 節」 */
+export const amount = (e: Pick<JointEvent, 'split'>, n: number) => (e.split ? n * e.split.size : n);
+export const wordOf = (e: Pick<JointEvent, 'split'>) => (e.split ? '節' : '組');
+/** 第一條線分到 a 組時，剩下的夠另一條線幾組 */
+export const shareOf = (e: Pick<JointEvent, 'split'>, pool: number, a: number): Pair<number> => { const [x, y] = costOf(e); return [a, Math.floor((pool - a * x) / y)]; };
+/** 兩邊各幾組，合起來算幾份 */
+export const unitsOf = (e: Pick<JointEvent, 'split'>, [a, b]: Pair<number>) => { const [x, y] = costOf(e); return a * x + b * y; };
 /** 還沒分之前先平分，單數時第一條線多一組。這只是起點，不是建議 */
-export const firstSplit = (e: JointEvent, s: Pair<Pick<Side, 'saved'>>): Pair<number> => { const n = poolOf(e, s); return [Math.ceil(n / 2), Math.floor(n / 2)]; };
+export const firstSplit = (e: JointEvent, s: Pair<Pick<Side, 'saved'>>): Pair<number> => { const n = poolOf(e, s), [x] = costOf(e); return shareOf(e, n, Math.min(Math.ceil(n / 2 / x), Math.floor(n / x))); };
 
 /** 一邊的安排 */
 export interface Part { base: SurgeBase; parking: Parking; xs: Dispatch[]; out: Outcome }
@@ -140,7 +149,7 @@ export function store(p: Part, id: string, by: 1 | -1): Change | null {
 /** 兩邊合起來的結果 */
 export interface JointOutcome { /** 先失敗的那一邊；都成功是 null */ fail: 0 | 1 | null; /** 什麼時候結束 */ end: number; /** 合計用了幾組 */ used: number; grade: 0 | 1 | 2 | 3 }
 export function jointOutcome(e: JointEvent, p: Pair<Pick<Part, 'base' | 'out'>>): JointOutcome {
-  const [a, b] = p.map((v) => v.out.fail?.t ?? Infinity), fail = a === Infinity && b === Infinity ? null : a <= b ? 0 : 1, used = p[0].out.used + p[1].out.used;
+  const [a, b] = p.map((v) => v.out.fail?.t ?? Infinity), fail = a === Infinity && b === Infinity ? null : a <= b ? 0 : 1, used = unitsOf(e, [p[0].out.used, p[1].out.used]);
   if (fail !== null) return { fail, end: Math.min(a, b), used, grade: 0 };
   return { fail, end: Math.min(p[0].base.event.end, Math.max(...p.map((v) => v.out.clear!)) + 60), used, grade: used <= e.best ? 3 : used <= e.good ? 2 : 1 };
 }
@@ -184,13 +193,13 @@ export function* rescue(b: SurgeBase): Generator<void, { parking: Parking; xs: D
 }
 
 /** 參考解行不行得通：null 是可以，'short' 是車不夠兩邊都救，0 或 1 是那一邊給再多車也救不了 */
-export const lacking = (e: JointEvent, s: Pair<Side>, refs: Pair<{ xs: Dispatch[] }>): 'short' | 0 | 1 | null => { const k = refs.findIndex((r, i) => simulate(s[i].base, r.xs).fail); return k >= 0 ? (k as 0 | 1) : refs[0].xs.length + refs[1].xs.length > poolOf(e, s) ? 'short' : null; };
+export const lacking = (e: JointEvent, s: Pair<Side>, refs: Pair<{ xs: Dispatch[] }>): 'short' | 0 | 1 | null => { const k = refs.findIndex((r, i) => simulate(s[i].base, r.xs).fail); return k >= 0 ? (k as 0 | 1) : unitsOf(e, [refs[0].xs.length, refs[1].xs.length]) > poolOf(e, s) ? 'short' : null; };
 /** 兩邊各自的參考解合起來；車不夠兩邊都救時回傳 null */
 export function combine(e: JointEvent, s: Pair<Side>, refs: Pair<{ parking: Parking; xs: Dispatch[] }>): { split: Pair<number>; parts: Pair<Part> } | null {
   const pool = poolOf(e, s), need = refs.map((r) => r.xs.length) as Pair<number>;
   if (lacking(e, s, refs) !== null) return null;
   // 多的車分給第二條線，不影響結果
-  const split: Pair<number> = [need[0], pool - need[0]];
+  const split = shareOf(e, pool, need[0]);
   const parts = s.map((v, k) => { const base = { ...v.base, reserve: split[k] }, count = refs[k].xs.reduce<Parking>((a, x) => ({ ...a, [x.yard]: (a[x.yard] ?? 0) + 1 }), {}), [depot] = base.yards; count[depot.id] = (count[depot.id] ?? 0) + split[k] - need[k]; return made(base, count, refs[k].xs); }) as Pair<Part>;
   return { split, parts };
 }

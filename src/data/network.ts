@@ -2,7 +2,7 @@
 export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu';
 /** 路網圖：自行繪製的示意座標，線條只走水平、垂直與 45 度，不照比例。
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
-export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK';
+export type LineId = 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -13,15 +13,17 @@ export interface NetLine {
   parent?: Record<number, number>;
   /** 區間 k（前一站到第 k+1 站）途中的轉折點 */
   bends: Record<number, [number, number][]>;
+  /** 不放路線標的端點：車開進別條線，不是這條線真正的終點 */
+  bare?: number[];
 }
 export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
 
 /** 「x,y,站名位置」是車站；「@x,y」是到下一站之前的轉折；「>n」之後是從第 n 站分出去的支線 */
-function net(id: LineId, names: string, at: string): NetLine {
-  const l: NetLine = { id, stations: [], names: names.split(' '), bends: {} };
+function net(id: LineId, names: string, at: string, bare?: number[]): NetLine {
+  const l: NetLine = { id, stations: [], names: names.split(' '), bends: {}, ...(bare && { bare }) };
   for (const s of at.split(' ')) {
     const n = l.stations.length;
     if (s[0] === '>') { (l.parent ??= {})[n] = +s.slice(1); continue; }
@@ -60,7 +62,13 @@ export const NETWORK: Record<LineId, NetLine> = {
     '1140,130,n 1064,130,s 988,130,n 912,130,s 836,130,n 760,130,s @730,130 690,170,se 640,220,se 590,270,se 540,320,se 490,370,se 440,420,se 390,470,se 340,520,se @320,540 320,580,e 320,632,e 320,684,e 320,736,e 320,788,e 320,840,e @320,870 280,910,se 220,910,s'),
   // 京急本線：品川在右上，往下經過川崎、横浜，金沢文庫在左下
   KK: net('KK', '品川 北品川 新馬場 青物横丁 鮫洲 立会川 大森海岸 平和島 大森町 梅屋敷 京急蒲田 雑色 六郷土手 京急川崎 八丁畷 鶴見市場 京急鶴見 花月総持寺 生麦 京急新子安 子安 神奈川新町 京急東神奈川 神奈川 横浜 戸部 日ノ出町 黄金町 南太田 井土ヶ谷 弘明寺 上大岡 屏風浦 杉田 京急富岡 能見台 金沢文庫',
-    '1100,60,e 1100,96,e 1100,132,e 1100,168,e 1100,204,e 1100,240,e 1100,276,e 1100,312,e 1100,348,e 1100,384,e 1100,420,e @1100,436 1066,470,se 1032,504,se 998,538,se 964,572,se 930,606,se 896,640,se @876,660 834,660,n 772,660,s 710,660,n 648,660,s 586,660,n 524,660,s 462,660,n 400,660,s @370,660 @340,690 340,712,e 340,740,e 340,768,e 340,796,e 340,824,e 340,852,e 340,880,e 340,908,e 340,936,e 340,964,e 340,992,e 340,1020,e'),
+    '900,60,w 900,96,w 900,132,w 900,168,w 900,204,w 900,240,w 900,276,w 900,312,w 900,348,w 900,384,w 900,420,w @900,436 866,470,nw 832,504,nw 798,538,nw 764,572,nw 730,606,nw 696,640,nw @676,660 642,660,n 588,660,n 534,660,n 484,660,n 430,660,n 330,660,n 266,660,n 200,660,n @170,660 @140,690 140,712,e 140,740,e 140,768,e 140,796,e 140,824,e 140,852,e 140,880,e 140,908,e 140,936,e 140,964,e 140,992,e 140,1020,e'),
+  // 空港線：機場在右下，往上到品川、往左下到横浜的一段和本線並排
+  HA: net('HA', '羽田空港第1・第2 羽田空港第3 天空橋 穴守稲荷 大鳥居 糀谷 京急蒲田 平和島 青物横丁 品川 京急川崎 京急鶴見 神奈川新町 京急東神奈川 横浜',
+    '1060,620,e 1060,576,e 1060,532,e @1060,510 1026,476,ne 998,448,ne @970,420 958,420,n 914,420,e 914,312,e 914,168,e 914,60,e >6 @914,442 808,548,se 706,650,se @682,674 430,674,s 330,674,s 200,674,s', [9, 14]),
+  // 大師線：從京急川崎往右下
+  DS: net('DS', '京急川崎 港町 鈴木町 川崎大師 東門前 大師橋 小島新田',
+    '818,558,s 850,590,ne 882,622,ne 914,654,ne 946,686,ne 978,718,ne 1010,750,ne'),
 };
 
 /** 前一站；支線的第一站是分岔站，起點是 -1 */
@@ -82,12 +90,12 @@ export function pointAt(l: NetLine, k: number, f: number): { x: number; y: numbe
 }
 
 export interface Joint { x: number; y: number; ids: [LineId, number][] }
-/** 轉乘站：不同路線相距 14 以內的車站算同一處，座標取中點 */
+/** 轉乘站：不同路線相距約 14 以內的車站算同一處，座標取中點 */
 export const JOINTS: Joint[] = (() => {
   const all = Object.values(NETWORK).flatMap((l) => l.stations.map((s, i) => ({ s, id: [l.id, i] as [LineId, number] })));
   const groups: (typeof all)[] = [];
   for (const a of all) {
-    const g = groups.find((g) => systemOf(g[0].id[0]) === systemOf(a.id[0]) && g.some((b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) <= 14));
+    const g = groups.find((g) => systemOf(g[0].id[0]) === systemOf(a.id[0]) && g.some((b) => Math.hypot(a.s.x - b.s.x, a.s.y - b.s.y) <= 14.2));
     if (g) g.push(a); else groups.push([a]);
   }
   const mid = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
@@ -121,7 +129,7 @@ export const nameOver = (id: LineId, t: { y: number; i: number }) => t.y < NETWO
 export function tagsOf(id: LineId, d = 32): { x: number; y: number; i: number }[] {
   const l = NETWORK[id], n = l.stations.length, starts = Object.keys(l.parent ?? {}).map(Number);
   const ends = [0, ...[...starts, n].filter((e) => !starts.includes(e - 1)).map((e) => e - 1)];
-  return ends.filter((i) => (jointAt(id, i)?.ids.length ?? 1) < 3).map((i) => {
+  return ends.filter((i) => !l.bare?.includes(i) && (jointAt(id, i)?.ids.length ?? 1) < 3).map((i) => {
     const a = i ? pointAt(l, i - 1, 1).angle : pointAt(l, 0, 0).angle + 180, r = a * Math.PI / 180;
     return { i, x: l.stations[i].x + Math.cos(r) * d, y: l.stations[i].y + Math.sin(r) * d };
   });

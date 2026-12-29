@@ -6,7 +6,7 @@ import { HOUR, paramsOf, seats, type Params } from './params.ts';
 import { backAt, blocks, overlap, turnAt, usesOf, ways, type Use } from './hardware.ts';
 import { delayed } from './delay.ts';
 import { buildTrains, checkTrains, fleetBy, insertTrain } from './schedule.ts';
-import { above, ahead, farEnd, heading, hops, isFork, isLeaf, kidsOf, leavesOf, linked, meetOf, pathOf, stopsAt } from './route.ts';
+import { above, ahead, farEnd, flips, heading, hops, isFork, isLeaf, kidsOf, leavesOf, linked, meetOf, pathOf, stopsAt } from './route.ts';
 import { poolUse } from './pools.ts';
 import { ratioAt } from './cars.ts';
 import { rotate, type Link } from './rotation.ts';
@@ -142,8 +142,12 @@ export function park(b: SurgeBase, want: Parking = b.event.park): Parking {
 }
 export const remaining = (p: Parking, xs: Order[], yard: string) => (p[yard] ?? 0) - xs.filter((x) => x.yard === yard).length;
 
+/** 預備車的長度，停不停得進這種車停的每一站 */
+export const holds = (b: Pick<SurgeBase, 'line'>, s: Service) => !b.line.cars || b.line.cars.platforms.every((m, i) => m >= b.line.cars!.spare || !stopsAt(s, i, b.line));
 /** 每站都停、開到底的系統：預備車預設照它行駛，顏色也相同 */
 export function plain(b: SurgeBase, dir: Dir) {
+  // 預備車太長、停不進小站時，改照停站最多、每一站都停得下的快車行駛
+  if (b.line.cars && b.line.cars.spare > Math.min(...b.line.cars.platforms)) return b.services.filter((s) => holds(b, s) && (dir > 0 ? isLeaf(b.line, s.to) : s.from === 0) && places(b.event).every((i) => stopsAt(s, i, b.line))).sort((p, q) => p.skip.length - q.skip.length)[0]?.id;
   return b.services.find((s) => s.skip.every((i) => i === b.event.shut?.own?.i) && (dir > 0 ? isLeaf(b.line, s.to) : s.from === 0) && places(b.event).every((i) => stopsAt(s, i, b.line)))?.id;
 }
 /** 建議的派法：散場站在前方就直接開過去，否則掉頭；從第一個散場站開始載客 */
@@ -172,6 +176,8 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
   // 自己還停在袋狀軌裡時，別的車不能先進去掉頭
   if (y.kind === 'siding' && others.some((x) => turnsOf(x).some((u) => u.at === y.at && u.start < t))) return null;
   const every = line.stations.map((_, i) => i), dwell = Object.fromEntries(places(b.event).map((i) => [i, b.event.dwell])), id = b.services.length;
+  /** 要在分岔站掉頭的車，在那裡多停幾秒，空車也一樣 */
+  const flip = (s: Service): Service => { const f = line.flip; return f && flips(line, s) ? { ...s, skip: s.skip.filter((i) => i !== f.at), dwell: { ...s.dwell, [f.at]: (s.skip.includes(f.at) ? 0 : s.dwell?.[f.at] ?? 0) + f.time } } : s; };
   const service = (a: number, z: number, skip: number[], name: string): Service => ({ id: name, name: '預備車', color: EXTRA_COLOR, from: Math.min(a, z), to: Math.max(a, z), skip, departs: [[], []], auto: false, dwell, ...(line.cars && { cars: line.cars.spare }) });
   const sys = b.services.find((s) => s.id === o.as), end = sys ? (o.dir > 0 ? sys.to : sys.from) : farEnd(line, o.from, o.dir);
   /** 往 o.dir 開，在 a 時還沒過 z */
@@ -199,7 +205,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
     return null;
   };
   if (before(y.at, o.from)) {
-    const s = serve(y.at), train = insertTrain(line, plan, s, id, o.dir, t, all, close), rest = train && finish(s, train);
+    const s = flip(serve(y.at)), train = insertTrain(line, plan, s, id, o.dir, t, all, close), rest = train && finish(s, train);
     return train && rest && { ...orderOf(o), t, legs: [{ service: s, train }], turn: null, rest };
   }
   const spots = [
@@ -211,7 +217,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
   ].sort((q, z) => hops(line, q.at, y.at) - hops(line, z.at, y.at));
   const away = -o.dir as Dir;
   for (const q of spots) {
-    const s1 = service(y.at, q.at, every, 'extra-empty'), first = insertTrain(line, plan, s1, id, away, t, all, close);
+    const s1 = flip(service(y.at, q.at, every, 'extra-empty')), first = insertTrain(line, plan, s1, id, away, t, all, close);
     if (!first) continue;
     const arr = first.run.at(-1)!.arr, back = backAt(line, plan.hardware, q.at, away, own, y.at), quick = back < own.turnback;
     for (let wait = 0; wait <= 600; wait += SNAP) {
@@ -219,7 +225,7 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
       if (turn && !vacant(turn)) break;
       const here = quick ? finish(s1, first, back + wait) : [];
       if (!here) continue;
-      const s2 = serve(q.at), second = insertTrain(line, plan, s2, id, o.dir, go, all, close), rest = second && finish(s2, second);
+      const s2 = flip(serve(q.at)), second = insertTrain(line, plan, s2, id, o.dir, go, all, close), rest = second && finish(s2, second);
       if (second && rest) return { ...orderOf(o), t, legs: [{ service: s1, train: first }, { service: s2, train: second }], turn, rest: [...here, ...rest] };
     }
   }
@@ -295,7 +301,7 @@ export const arrived = (e: SurgeEvent, t: number, i?: number) => e.waves.reduce(
 
 /** 散場的人往哪裡去：依各站早上進站的人數，也就是住在附近的人 */
 export function homes(line: Line, e: SurgeEvent) {
-  const from = places(e), w = line.stations.map((s, i) => (from.includes(i) ? 0 : e.to === 'work' ? line.homes?.work[i] ?? s.out : line.homes?.live[i] ?? s.inn)), sum = w.reduce((a, b) => a + b, 0);
+  const from = places(e), w = line.stations.map((s, i) => (typeof e.to === 'number' ? Number(i === e.to) : from.includes(i) ? 0 : e.to === 'work' ? line.homes?.work[i] ?? s.out : line.homes?.live[i] ?? s.inn)), sum = w.reduce((a, b) => a + b, 0);
   return w.map((v) => v / sum);
 }
 
@@ -408,6 +414,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
   const total = (dir: Dir, i: number, t: number) => base[di(dir)][i] * ((t - START) / HOUR) + go[di(dir)][i] * arrived(e, t, i);
   const waiting = (dir: Dir, i: number, t: number) => {
     const l = calls[di(dir)][i];
+    if (!l) return { all: 0, stuck: 0 }; // 城市事件換到另一邊的瞬間，畫面還拿著上一條線的站號
     let k = -1;
     while (k + 1 < l.length && l[k + 1].arr <= t) k++;
     if (k < 0) return { all: Math.max(0, total(dir, i, t)), stuck: 0 };

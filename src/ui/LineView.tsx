@@ -231,8 +231,10 @@ export const LineView = memo(function LineView(props: Props) {
   const links = (s: string) => (airy && route ? all[s] ?? [] : []);
   // 站名斜排 45 度，色點與轉乘標示越多越高；直排時由下往上是站名、色點、轉乘
   const CH = 15, foot = frame && mode === 'system' ? 17 : 0, /** 直排時站名的底端離路線多遠 */ base = mode === 'hard' ? 31 : 12, chips = Math.max(0, ...line.stations.map((s) => links(s.name).length));
+  /** 斜排的站名佔多長；比平常長很多的才加高 */
+  const wordOf = (s: string) => [...s].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 8.2 : 14), 0), longName = Math.max(...line.stations.map((s) => wordOf(s.name))), tall = longName > 100 ? longName + 4 : 0;
   const lineTop = upright ? base + 6 + CH * Math.max(...line.stations.map((s) => [...s.name].length)) + (dots.length ? 4 + 12 * dots.length : 0) + (chips ? 24 * chips + 3 : 0)
-    : Math.round(19 + Math.SQRT1_2 * ((airy && route ? 106 : 92) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) + foot : mode === 'hard' ? 80 : 72;
+    : Math.round(19 + Math.SQRT1_2 * (Math.max(airy && route ? 106 : 92, tall && tall + (airy && route ? 24 : 0)) + (dots.length ? 6 + 13 * dots.length : 0))), bodyH = mode === 'system' ? bands.length * (BH + GAP) + foot : mode === 'hard' ? 80 : 72;
   const mid = mode === 'hard' ? lineTop + 29 : route ? lineTop + 19 : lineTop + bodyH / 2, platY = lineTop + bodyH + 9;
   const rows = showCrowd ? (mode === 'system' || strip === 'dwell' ? bands.length : 1) : 0, countH = flow ? (line.stations.some((s) => s.transfer !== null) ? 44 : 30) : 0, markH = marks?.length ? 38 : 0;
   // 跨線橫渡線的牌子：附近沒有任務標記時放在同一列，否則多一列
@@ -320,7 +322,7 @@ export const LineView = memo(function LineView(props: Props) {
         {links(s.name).map((l, k) => { const y = top - 12 * on.length - 22 - 24 * k; return <g key={l.name}>{l.ring ? <circle cx={X(i)} cy={y + 9} r={9.5} fill="#fff" stroke={l.color} strokeWidth={2.5} /> : <rect x={X(i) - 13} y={y + 1} width={26} height={16} rx={2} fill={l.color} />}<text x={X(i)} y={y + (l.ring ? 12.4 : 13.3)} textAnchor="middle" fontSize={l.ring ? 9.5 : 11.5} fontWeight={l.ring ? 800 : 700} fill={l.ring ? l.color : l.ink}>{l.code}</text></g>; })}
       </g>;
     }
-    const len = [...s.name].reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 8.2 : 14), 0);
+    const len = wordOf(s.name);
     // 代號是中文字時，牌子要寬一點
     let end = len + 4;
     const tags = links(s.name).map((l) => { const at = end, w = Math.max(22, [...l.code].reduce((a, c) => a + (c > '\u2e80' ? 12 : 8), 6)); end += w + 3; return { l, at, w }; });
@@ -449,7 +451,7 @@ export const LineView = memo(function LineView(props: Props) {
             {(g === '\\' || g === 'x') && rail(c - 8, mid - keep * d, c + 8, mid + keep * d)}
             {g === 'siding' && <path d={`M${a} ${mid - d}L${a + 7} ${mid}H${z - 7}L${z} ${mid - d}M${a} ${mid + d}L${a + 7} ${mid}M${z - 7} ${mid}L${z} ${mid + d}`} fill="none" stroke="#000" strokeWidth={3} />}
             <rect className="hit" data-at={i} data-hint={plan.hardware.passing[0] === i ? 'loop' : undefined} x={X(i) - 12} y={mid - 29} width={24} height={78} rx={5} aria-label={`${s.name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title></rect>
-            {i < n - 1 && (tools.has('gear') || tools.has('works')) && <rect className="hit" data-hint={i === 16 ? 'section' : undefined} x={SX(i) + 12} y={mid - 29} width={step - 24} height={58} rx={5} aria-label={`${line.stations[parentOf(line, i + 1)].name}到${line.stations[i + 1].name}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${s.name} ─ ${line.stations[i + 1].name}`}</title></rect>}
+            {i < n - 1 && (tools.has('gear') || tools.has('works')) && <rect className="hit" data-hint={i === 16 ? 'section' : undefined} x={SX(i) + 12} y={mid - 29} width={step - 24} height={58} rx={5} aria-label={`${line.stations[parentOf(line, i + 1)].name}到${line.stations[i + 1].name}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${line.stations[parentOf(line, i + 1)].name} ─ ${line.stations[i + 1].name}`}</title></rect>}
           </g>
         );
       })}

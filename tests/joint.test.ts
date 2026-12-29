@@ -46,7 +46,7 @@ describe('城市事件：跨年散場', () => {
   it('資料完整：兩邊都有人潮、同時結束，人數是整數', () => {
     for (const j of JOINTS_EVENTS) {
       const [a, b] = j.lines.map((id) => j.sides[id]!);
-      expect([a.end, a.hour, a.limit]).toEqual([b.end, b.hour, b.limit]); expect(a.hour).toBe(j.hour);
+      expect([a.end, a.hour]).toEqual([b.end, b.hour]); expect(a.hour).toBe(j.hour);
       for (const s of [a, b]) { expect(s.shift).toBeUndefined(); for (const w of s.waves) { expect(Number.isInteger(w.people)).toBe(true); expect(w.from < w.peak && w.peak < w.to && w.to < s.end).toBe(true); } }
     }
   });

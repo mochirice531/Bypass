@@ -61,6 +61,31 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
       [fast({ 'express-k': 6 }), two({ express: 4 }), hook({ 'express-k': 6 })],
     ];
   })(),
+  HA: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    /** 横浜來的車直接開進機場 */
+    const direct = of(['full', 4], ['express-k', 4], ['express-y', 4]), dense = of(['full', 10], ['express-y', 5]);
+    /** 在京急蒲田換車 */
+    const change = of(['full', 5], ['express-k', 3], ['express-m', 5], ['short', 6]), fast = of(['full', 8], ['express-k', 4], ['express-m', 4]);
+    return [
+      [of(['full', 6], ['express-y', 4])(), of(['full', 4], ['express-k', 6], ['express-m', 4], ['short', 4])(), of(['full', 6], ['express-k', 4], ['express-m', 4])()],
+      [direct(), dense(), change(), fast()],
+      [direct(), dense(), change(), fast()],
+      [direct(), dense(), change(), fast()],
+      [direct({ full: 2 }), dense({ full: 6, 'express-y': 4 }), change({ full: 2, 'express-m': 4, short: 5 }), fast({ full: 4, 'express-m': 3 })],
+    ];
+  })(),
+  DS: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm, ...(run.some(([t]) => t === 'short') && { hw: { points: { 4: 'siding' } } }) });
+    const a = of(['full', 6], ['express', 5]), b = of(['full', 8], ['express', 3]), c = of(['full', 4], ['short', 3], ['express', 5]), d = of(['full', 6], ['express', 6]);
+    return [
+      [of(['full', 8])(), of(['full', 4], ['express', 5])(), a()],
+      [of(['full', 10])(), a(), b()],
+      [a(), b(), c(), d()],
+      [a(), b(), c(), d()],
+      [a({ express: 3 }), b({ full: 5 }), c({ full: 2 }), d({ full: 4 })],
+    ];
+  })(),
   KT: (() => {
     const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
     const plain = of(['express', 8], ['full', 6], ['express-n', 8]), semi = of(['express', 8], ['express-j', 4], ['short', 4], ['express-n', 8]), stop = of(['express-s', 8], ['full', 6], ['express-n', 8]), both = of(['express-s', 8], ['express-j', 4], ['short', 4], ['express-n', 8]);

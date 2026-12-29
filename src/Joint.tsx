@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { branches, breaksAt, jointOutcome, overtime, regular, type Pair, type Part, type Side } from './core/joint.ts';
+import { amount, branches, breaksAt, costOf, jointOutcome, overtime, regular, shareOf, unitsOf, wordOf, type Pair, type Part, type Side } from './core/joint.ts';
 import { arrived, callOf, crowdest, gone, people, places, type Outcome, type SurgeBase } from './core/surge.ts';
 import type { JointEvent } from './data/joint.ts';
 import { LINES } from './data/lines/index.ts';
@@ -20,7 +20,8 @@ const SIDES = [0, 1] as const;
 const tone = (id: Side['id']) => { const d = LINES[id]!; return { '--line': d.color, '--on-line': d.ink } as React.CSSProperties; };
 const Code = ({ id }: { id: Side['id'] }) => { const l = LINE_INFO[id]; return <b className={l.ring ? 'code ring' : 'code'} aria-hidden="true" style={l.ring ? { color: l.color } : { background: l.color, color: l.ink }}>{l.code}</b>; };
 const spotOf = (b: SurgeBase, i = b.event.place) => b.line.stations[i].name;
-const allOf = (p: Pair<Part>) => p.reduce((a, q) => a + q.xs.length, 0);
+/** 已經排了幾份車 */
+const allOf = (e: JointEvent, p: Pair<Part>) => unitsOf(e, [p[0].xs.length, p[1].xs.length]);
 
 /** 城市事件：兩條線同時疏運，預備車合起來分。成績由 onDone 交給外面存 */
 export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { event: JointEvent; /** 以前拿到幾顆星 */ got?: number; /** 完成時顯示的獎勵 */ reward?: ReactNode; onLeave: () => void; onDone: (grade: number, used: number) => void }) {
@@ -44,14 +45,14 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [j, acts, playing]);
-  const sum = j && jointOutcome(e, j.parts), used = j ? allOf(j.parts) : 0, grade = j?.phase === 'done' && sum ? (j.helped ? Math.min(1, sum.grade) : sum.grade) : 0;
+  const sum = j && jointOutcome(e, j.parts), used = j ? allOf(e, j.parts) : 0, grade = j?.phase === 'done' && sum ? (j.helped ? Math.min(1, sum.grade) : sum.grade) : 0;
   return <div className="app joint" data-sign={theme.sign} data-ink={j && !desk && LINES[j.sides[j.at].id]!.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
     <header>
       <span className="logos" aria-hidden="true">{e.lines.map((id) => <Code key={id} id={id} />)}</span>
       <span className="names"><h1>{e.name}</h1><small>城市事件</small></span>
       {j && <div className="sign" role="group" aria-label="看哪一邊">
         <span className="tag">{e.name}</span>
-        {plan && <button className="share" aria-label="分車" aria-pressed={desk} onClick={() => acts.look('desk')}><span>分車<small>{j.pool} 組</small></span><ArrowIcon /></button>}
+        {plan && <button className="share" aria-label="分車" aria-pressed={desk} onClick={() => acts.look('desk')}><span>分車<small>{amount(e, j.pool)} {wordOf(e)}</small></span><ArrowIcon /></button>}
         {SIDES.map((k) => <button key={k} aria-label={`${nameOf(j.sides[k])}，${spotOf(j.parts[k].base)}`} aria-pressed={!desk && j.at === k} onClick={() => acts.look(k)}><Code id={j.sides[k].id} /><span>{spotOf(j.parts[k].base)}<small>{nameOf(j.sides[k])}</small></span><ArrowIcon /></button>)}
       </div>}
       <div className="tools">{j?.phase === 'run' && <RateButton onSteady={acts.steady} />}{j && <span className="ico wide"><ClockIcon /><Clock /></span>}</div>
@@ -68,29 +69,31 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     {j && <Status {...{ e, j, acts, refs, grade, got, reward, onLeave }} />}
     <footer>
       <button className="bound" title="離開，回路網圖" aria-label="離開，回路網圖" onClick={onLeave}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span></button>
-      {j && <><div className="goals tier">{([['都載完', 1, Infinity], [`${e.good} 組內`, 2, e.good], [`${e.best} 組內`, 3, e.best]] as const).map(([t, n, max]) => <span key={n} title={used > max ? `已經排了 ${used} 組` : undefined} className={j.phase === 'done' && grade >= n ? 'got fresh' : used > max ? 'lost' : ''}><Stars n={n} />{t}</span>)}</div>
-        <Totals j={j} /></>}
+      {j && <><div className="goals tier">{([['都載完', 1, Infinity], [`${amount(e, e.good)} ${wordOf(e)}內`, 2, e.good], [`${amount(e, e.best)} ${wordOf(e)}內`, 3, e.best]] as const).map(([t, n, max]) => <span key={n} title={used > max ? `已經排了 ${amount(e, used)} ${wordOf(e)}` : undefined} className={j.phase === 'done' && grade >= n ? 'got fresh' : used > max ? 'lost' : ''}><Stars n={n} />{t}</span>)}</div>
+        <Totals e={e} j={j} /></>}
     </footer>
   </div>;
 }
 
 /** 分車頁：兩邊的人潮畫在同一條時間軸上，比較哪一邊急，再分預備車 */
 function Desk({ e, j, acts }: { e: JointEvent; j: Joint; acts: JointActs }) {
-  const { parts, sides, pool } = j, { limit } = parts[0].base.event, top = Math.max(...sides.map((s) => flow(s.base).max)), cap = Math.min(2 * limit, Math.max(1.3 * limit, ...sides.map((s) => peakOf(s.base, s.alone)))), end = parts[0].base.event.end, spare = sides[0].saved + sides[1].saved, shut = parts[0].base.event.shut;
+  const { parts, sides, pool } = j, { limit } = parts[0].base.event, top = Math.max(...sides.map((s) => flow(s.base).max)), cap = Math.min(2 * limit, Math.max(1.3 * limit, ...sides.map((s) => peakOf(s.base, s.alone)))), end = parts[0].base.event.end, spare = sides[0].saved + sides[1].saved, u = wordOf(e), cost = costOf(e), first = parts[0].base.reserve, shut = parts[0].base.event.shut;
   // 上一次演到哪裡：任何一邊失敗就結束
   const last = j.ghost[0] ? Math.min(end, ...j.ghost.map((g) => g?.fail?.t ?? end)) : 0;
+  /** 第一條線改成 n 組，剩下的夠不夠 */
+  const ok = (n: number) => n >= 0 && shareOf(e, pool, n)[1] >= 0;
   const by = (k: 0 | 1, n: 1 | -1) => acts.split((k ? -n : n) as 1 | -1);
   return <div className="desk">
-    <div className="split" role="group" aria-label={`分配 ${pool} 組預備車`}>
+    <div className="split" role="group" aria-label={`分配 ${amount(e, pool)} ${u}預備車`}>
       {SIDES.map((k) => { const n = parts[k].base.reserve, name = nameOf(sides[k]); return <div key={k} className="share-of" style={tone(sides[k].id)}>
         <Code id={sides[k].id} /><b>{name}</b>
-        <span className="step"><button aria-label={`${name}少分一組`} disabled={n <= 0} onClick={() => by(k, -1)}>−</button><output aria-live="polite">{n} 組</output><button aria-label={`${name}多分一組`} disabled={n >= pool} onClick={() => by(k, 1)}>＋</button></span>
+        <span className="step"><button aria-label={`${name}少分一組`} disabled={!ok(first + (k ? 1 : -1))} onClick={() => by(k, -1)}>−</button><output aria-live="polite">{n} 組{e.split && <small>{amount(e, n * cost[k])} 節</small>}</output><button aria-label={`${name}多分一組`} disabled={!ok(first + (k ? -1 : 1))} onClick={() => by(k, 1)}>＋</button></span>
       </div>; })}
-      <div className="cars" aria-hidden="true">{Array.from({ length: pool }, (_, k) => <i key={k} style={{ background: LINES[sides[k < parts[0].base.reserve ? 0 : 1].id]!.color }} />)}</div>
+      <div className="cars" aria-hidden="true">{Array.from({ length: pool }, (_, k) => <i key={k} style={{ background: LINES[sides[k < first * cost[0] ? 0 : 1].id]!.color }} />)}</div>
     </div>
-    <p className="why">兩條線平常省下 {sides[0].saved}＋{sides[1].saved}＝{spare} 組。其他車站今晚也很忙，每 {e.per} 組只能抽 1 組，所以有 <b>{pool} 組</b>可以分。{pool < e.good && '平常的夜間班次少開一點，就能多抽幾組。'}</p>
+    <p className="why">兩條線平常省下 {sides[0].saved}＋{sides[1].saved}＝{spare} {u}。其他車站{e.split ? '這時候' : '今晚'}也很忙，每 {e.per} {u}只能抽 {amount(e, 1)} {u}，所以有 <b>{amount(e, pool)} {u}</b>可以分。{e.split && SIDES.map((k) => `${nameOf(sides[k])}一組 ${amount(e, cost[k])} 節`).join('，') + '。'}{pool < e.good && `平常的夜間班次少開一點，就能多抽幾${u}。`}</p>
     {shut && <p className="why"><b>{shut.name}關閉。</b>{shut.moves}。</p>}
-    <div className="legend"><span><i className="wave" />湧入的人潮</span><span><i className="trace" />不派車時，最擠的月台</span>{last > 0 && <span><i className="trace old" />上一次</span>}<span><i className="cap" />月台上限 {fmt(parts[0].base.event.limit)} 人</span></div>
+    <div className="legend"><span><i className="wave" />湧入的人潮</span><span><i className="trace" />不派車時，最擠的月台</span>{last > 0 && <span><i className="trace old" />上一次</span>}<span><i className="cap" />月台上限 {parts[0].base.event.limit === parts[1].base.event.limit ? `${fmt(parts[0].base.event.limit)} 人` : SIDES.map((k) => `${spotOf(parts[k].base)} ${fmt(parts[k].base.event.limit)} 人`).join('、')}</span></div>
     {SIDES.map((k) => <Forecast key={k} side={sides[k]} part={parts[k]} ghost={j.ghost[k]} last={last} top={top} cap={cap} onOpen={() => acts.look(k)} />)}
     <div className="scale" aria-hidden="true"><div>{Array.from({ length: Math.floor(end / 600) + 1 }, (_, m) => <em key={m} style={{ left: `${((m * 600) / end) * 100}%` }}>{eventClock(parts[0].base.event, m * 600)}</em>)}</div></div>
   </div>;
@@ -111,7 +114,7 @@ function Forecast({ side, part, ghost, last, top, cap, onOpen }: { side: Side; p
   const none = useMemo(() => trace(b, alone, cap), [b, alone, cap]), old = useMemo(() => (ghost && last ? trace(b, ghost, cap, last) : ''), [b, ghost, last, cap]);
   return <div className="forecast">
     <button className="who" onClick={onOpen} title="看這一邊的月台，先把車排好">
-      <Code id={side.id} /><span><b>{spotOf(b)}</b><small>散場 {near(people(e))} 人　平常每小時 {regular(b)} 班</small>{ways.length > 0 && <small>{ways.map((w) => `往${spotOf(b, w.to)} ${w.freq} 班`).join('、')}</small>}</span>
+      <Code id={side.id} /><span><b>{spotOf(b)}</b><small>湧入 {near(people(e))} 人　平常每小時 {regular(b)} 班</small>{ways.length > 0 && <small>{ways.map((w) => `往${spotOf(b, w.to)} ${w.freq} 班`).join('、')}</small>}</span>
       <strong>{over ? <>會超過上限 {over} 分鐘</> : '不會超過上限'}</strong><small className="did">{part.xs.length ? `這是不派車的時候。排了 ${part.xs.length} 組` : '這是不派車的時候'}</small>
     </button>
     <div className="field"><svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" role="img" aria-label={`${spotOf(b)}不派車時，會超過上限 ${over} 分鐘`}><path d={wave} className="wave" /><path d={`M0 ${y0}H1000`} className="limit" /><path d={none} className="trace" /><clipPath id={id}><rect x={0} y={-5} width={1000} height={y0 + 5} /></clipPath><path d={none} className="trace hot" clipPath={`url(#${id})`} />{old && <path d={old} className="trace old" />}</svg></div>
@@ -143,10 +146,10 @@ function Heading({ j, acts }: { j: Joint; acts: JointActs }) {
   </div>;
 }
 
-function Totals({ j }: { j: Joint }) {
-  const t = useTime(), sent = j.parts.reduce((a, p) => a + p.xs.filter((x) => gone(x, t)).length, 0);
+function Totals({ e, j }: { e: JointEvent; j: Joint }) {
+  const t = useTime(), sent = unitsOf(e, j.parts.map((p) => p.xs.filter((x) => gone(x, t)).length) as Pair<number>);
   return <dl>
-    <div className="big"><dt>兩邊一共用了</dt><dd>{allOf(j.parts)}<small> / {j.pool} 組{j.phase === 'run' && `，出發 ${sent}`}</small></dd></div>
+    <div className="big"><dt>兩邊一共用了</dt><dd>{amount(e, allOf(e, j.parts))}<small> / {amount(e, j.pool)} {wordOf(e)}{j.phase === 'run' && `，出發 ${amount(e, sent)}`}</small></dd></div>
     {SIDES.map((k) => { const { base: b, out } = j.parts[k]; return <div key={k}><dt>{spotOf(b)}{places(b.event).length > 1 && '一帶'}月台</dt><dd>{near(places(b.event).reduce((a, i) => a + out.platform(i, t), 0))}<small> 人</small></dd></div>; })}
   </dl>;
 }
@@ -165,9 +168,9 @@ function advise(j: Joint, k: 0 | 1) {
 }
 
 function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEvent; j: Joint; acts: JointActs; refs: Refs | Lack | null; grade: number; got: number; reward?: ReactNode; onLeave: () => void }) {
-  const playing = usePlaying(), clock = useClock(), { parts, sides } = j, sum = jointOutcome(e, parts), queued = allOf(parts), all = queued === j.pool;
+  const playing = usePlaying(), clock = useClock(), { parts, sides } = j, sum = jointOutcome(e, parts), queued = allOf(e, parts), all = parts.every((p) => p.xs.length === p.base.reserve);
   if (j.phase === 'plan') return <div className="status" role="status">
-    {j.desk ? <span><Say text={j.note[0]?.text ?? j.note[1]?.text ?? (j.helped ? '已照建議分好、排好。按「開始」看看，也可以再調整。' : queued ? `排了 ${queued} 組。分好的車都留著，調整後再開始。` : `先救哪一邊？${e.tip}`)} /></span>
+    {j.desk ? <span><Say text={j.note[0]?.text ?? j.note[1]?.text ?? (j.helped ? '已照建議分好、排好。按「開始」看看，也可以再調整。' : queued ? `排了 ${amount(e, queued)} ${wordOf(e)}。分好的車都留著，調整後再開始。` : `先救哪一邊？${e.tip}`)} /></span>
       : <span><Say text={j.note[j.at]?.text ?? (parts[j.at].base.reserve ? (parts[j.at].xs.length ? `這一邊排了 ${parts[j.at].xs.length} 組。開始後還是可以暫停、加派或調整。` : parts[j.at].base.event.tip) : '這一邊沒有分到預備車。回「分車」可以改。')} /></span>}
     {j.desk && <button className="txt" onClick={() => acts.look(j.at)}>先排車</button>}
     <button className="txt pulse fwd" onClick={acts.begin}>開始<NextIcon /></button></div>;
@@ -175,12 +178,12 @@ function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEve
     <button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button>{all && <button className="txt" onClick={acts.skip}>直接看結果</button>}</div>;
   const f = sum.fail, use = SIDES.map((k) => `${nameOf(sides[k])} ${parts[k].out.used} 組`).join('、'), lack = refs !== null && !Array.isArray(refs) ? (refs as Lack) : null;
   if (f === null) return <div className="status win" role="status"><strong>兩邊都載完了<Stars n={grade} /></strong>
-    <span><span>{eventClock(parts[0].base.event, Math.max(...parts.map((p) => p.out.clear!)))} 載完 {fmt(parts.reduce((a, p) => a + people(p.base.event), 0))} 人，一共用了 {sum.used} 組（{use}）。</span>
-      {j.helped ? <span>看過建議的這一輪，最多 1 顆星。離開後重新開始就能再挑戰。</span> : grade < 3 ? <span>用 {e.best} 組以內就有 3 顆星。{got >= 3 ? '' : '省下平常的夜間班次，或讓散場的車站平常多幾班，都會有幫助。'}</span> : null}</span>
+    <span><span>{eventClock(parts[0].base.event, Math.max(...parts.map((p) => p.out.clear!)))} 載完 {fmt(parts.reduce((a, p) => a + people(p.base.event), 0))} 人，一共用了 {amount(e, sum.used)} {wordOf(e)}（{use}）。</span>
+      {j.helped ? <span>看過建議的這一輪，最多 1 顆星。離開後重新開始就能再挑戰。</span> : grade < 3 ? <span>用 {amount(e, e.best)} {wordOf(e)}以內就有 3 顆星。{got >= 3 ? '' : '省下平常的夜間班次，或讓散場的車站平常多幾班，都會有幫助。'}</span> : null}</span>
     {reward}<button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回路網圖<NextIcon /></button></div>;
   const { base: b, out } = parts[f], x = out.fail!;
   return <div className="status win fail" role="status"><strong>{nameOf(sides[f])}沒能載完</strong>
-    <span><span>{x.kind === 'platform' ? `${eventClock(b.event, x.t)}，${spotOf(b, x.i)}月台擠了 ${near(x.people)} 人，超過上限太久。` : `到了 ${eventClock(b.event, b.event.end)}，${spotOf(b, x.i)}還有 ${near(x.people)} 人。`}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽幾組。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
+    <span><span>{x.kind === 'platform' ? `${eventClock(b.event, x.t)}，${spotOf(b, x.i)}月台擠了 ${near(x.people)} 人，超過上限太久。` : `到了 ${eventClock(b.event, b.event.end)}，${spotOf(b, x.i)}還有 ${near(x.people)} 人。`}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽一些車。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
     {j.tries >= 2 && !j.helped && lack === null && <button className="txt" disabled={!refs} onClick={() => refs && acts.advised(refs as Refs)}>{refs ? '照建議排一次' : '正在找建議'}</button>}
     <button className="txt fwd" onClick={onLeave}>回路網圖<NextIcon /></button><button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></div>;
 }

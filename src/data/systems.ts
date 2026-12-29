@@ -37,8 +37,8 @@ export const SYSTEMS: Record<SystemId, System> = {
   },
   keikyu: {
     id: 'keikyu', name: '京急電鐵', short: '京急', en: 'Keikyu', about: '車可以接長，也能在半路加掛。要多開一班，還是把車接長？',
-    order: ORDER.keikyu, draw: ['KK'], first: 'KK', finale: 0,
-    done: '京急本線排好了。快車追得過慢車，最擠的一段也載得下。',
+    order: ORDER.keikyu, draw: ['HA', 'DS', 'KK'], first: 'KK', finale: 1,
+    done: '三條線都排好了。往機場的車接得上，元旦清晨也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非京急電鐵官方作品。', theme: keikyu,
   },
 };

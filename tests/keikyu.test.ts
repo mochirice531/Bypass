@@ -12,7 +12,7 @@ import { park, prepare, simulate, suggest, timed } from '../src/core/surge.ts';
 import { perHour } from '../src/core/timetable.ts';
 import type { Plan, Service } from '../src/core/types.ts';
 import type { Template } from '../src/data/line.ts';
-import { LINES } from '../src/data/lines/index.ts';
+import { LINES, ORDER } from '../src/data/lines/index.ts';
 import { readLine } from '../src/ui/save.ts';
 import { make, WAYS, type Way } from './ways.ts';
 
@@ -23,7 +23,7 @@ const whole = of(['express', 10, { cars: 12 }], ['full', 6]), part = of(['expres
 
 describe('列車長度', () => {
   it('只有京急的車輛以節計算', () => {
-    for (const d of Object.values(LINES)) { expect(unitOf(d!.line), d!.id).toBe(d!.id === 'KK' ? '節' : '組'); if (d!.id !== 'KK') { expect(d!.line.cars, d!.id).toBeUndefined(); expect(d!.line.oneway, d!.id).toBeUndefined(); } }
+    for (const d of Object.values(LINES)) { const own = ORDER.keikyu.includes(d!.id); expect(unitOf(d!.line), d!.id).toBe(own ? '節' : '組'); if (!own) expect(d!.line.cars, d!.id).toBeUndefined(); if (d!.id !== 'KK') expect(d!.line.oneway, d!.id).toBeUndefined(); }
   });
   it('加掛的四節只在神奈川新町到金沢文庫之間掛著', () => {
     const s = part.services.find((v) => v.couple)!;

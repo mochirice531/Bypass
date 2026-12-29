@@ -42,6 +42,8 @@ export interface Line {
   /** 列車長度可以不同的路線，車輛以「節」計算。base 是 params.capacity 對應的節數，也是沒有指定時的長度；sizes 是能選的長度；spare 是一組預備車幾節；
    * couple 是能加掛與切離的站，每次 add 節，多停 time 秒；platforms 是各站月台停得下幾節 */
   cars?: { base: number; sizes: number[]; spare: number; couple: number[]; add: number; time: number; platforms: number[] };
+  /** 開進支線要掉頭的分岔站：開往 to 那條支線的車，在 at 站換方向，多停 time 秒，所以一定要停那一站 */
+  flip?: { at: number; to: number; time: number };
   /** 待避線只有一個方向能用的站：站 → 方向 */
   oneway?: Record<number, Dir>;
   /** 在地下的車站，施工較貴 */

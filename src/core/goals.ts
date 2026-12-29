@@ -4,7 +4,7 @@ import { HOUR } from './params.ts';
 import { overlong, ratioAt, unitOf } from './cars.ts';
 import { poolUse } from './pools.ts';
 import { norm } from './timetable.ts';
-import { above, ahead, hops, leavesOf, parentOf, stopsAt } from './route.ts';
+import { above, ahead, flips, hops, leavesOf, parentOf, stopsAt } from './route.ts';
 import { turnSpots } from './hardware.ts';
 
 /** why：班表不成立的原因，畫面依此提供對應的按鈕 */
@@ -55,6 +55,8 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     const near = [...turnSpots(line, plan.hardware, side), ...(side === 'to' ? leavesOf(line) : [0])].filter((i) => (side === 'to' ? i !== s.from && above(line, s.from, i) : i !== s.to && above(line, i, s.to))).sort((a, b) => hops(line, a, x.station) - hops(line, b, x.station))[0];
     return no('turn', `${s.name}在${name(x.station)}無法掉頭，正線上不能折返。${near === undefined ? '請改用其他端點' : `最近能掉頭的是${name(near)}${plan.hardware.depot.includes(near) ? '（機廠）' : ''}，請改到那裡`}，或增設掉頭設備。`);
   }
+  const past = line.flip && plan.services.find((s) => flips(line, s) && !stopsAt(s, line.flip!.at, line));
+  if (past) return no('stops', `${past.name}開往${name(past.to)}，要先在${name(line.flip!.at)}掉頭，不能通過那一站。請讓它停${name(line.flip!.at)}。`);
   const long = overlong(line, plan)[0];
   if (long) return no('stops', `${name(long.station)}的月台只停得下 ${long.max} 節，${plan.services[long.service].name}有 ${long.cars} 節。把車改短，或不要停這一站。`);
   // 車不夠時蓋什麼都沒用，所以先於撞線提醒

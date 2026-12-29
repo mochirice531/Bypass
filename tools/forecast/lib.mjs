@@ -13,13 +13,14 @@ export const EARLY = [1, 1, 1, 0.88, 0.7, 0.58, 0.52, 0.48, 0.42, 0.34, 0.24, 0.
  * section：【校準】早上最擠的一小時，section.from 站往起點方向開出的人數是 section.people；section.way 是 1 時改看往站號遞增方向進站的人數。
  * far：【旅行距離傾向】公里；near：【短程少搭車】幾公里以內多半走路或騎車。
  * extra：另外加上去的旅客（例如機場），每小時一張表。
+ * omit：不算在這條線的起訖，例如兩端都在本線上的人，他們搭的是本線的車。
  */
-export function forecast({ id, title, rows, parent = {}, section, far = 20, near = 2, shape = SHAPE, early = EARLY, extra, notes }) {
+export function forecast({ id, title, rows, parent = {}, section, far = 20, near = 2, shape = SHAPE, early = EARLY, extra, omit = () => false, notes }) {
   const n = rows.length, up = rows.map((_, i) => parent[i] ?? i - 1), chain = (i) => { const l = []; for (let v = i; v >= 0; v = up[v]) l.push(v); return l; }, chains = rows.map((_, i) => chain(i));
   const meet = (a, b) => chains[a].find((v) => chains[b].includes(v)), km = (a, b) => rows[a][1] + rows[b][1] - 2 * rows[meet(a, b)][1];
   const on = rows.map((r) => r[2] * r[3] + r[4] * r[5]), out = rows.map((r) => r[2] * (1 - r[3]) + r[4] * (1 - r[5])), even = sum(on) / sum(out), off = out.map((v) => v * even);
   // 反覆調整，讓每站的上車與下車人數比例都對得上
-  let od = rows.map((_, i) => rows.map((_, j) => { const d = km(i, j); return i === j ? 0 : Math.exp(-d / far) * (d < near ? 0.2 : 1); }));
+  let od = rows.map((_, i) => rows.map((_, j) => { const d = km(i, j); return i === j || omit(i, j) ? 0 : Math.exp(-d / far) * (d < near ? 0.2 : 1); }));
   for (let k = 0; k < 300; k++) {
     for (let i = 0; i < n; i++) { const f = on[i] / sum(od[i]); od[i] = od[i].map((v) => v * f); }
     for (let j = 0; j < n; j++) { const f = off[j] / sum(od.map((r) => r[j])); for (const r of od) r[j] *= f; }

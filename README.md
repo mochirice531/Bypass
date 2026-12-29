@@ -52,12 +52,14 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 
 **日本的京急本線：** 車太擠時，要多開一班，還是把車接長？
 
+**京急空港線與大師線：** 横浜來的車要換方向才進得了機場，大師線的月台只停得下 4 節。
+
 ![阪急神戸線的運行系統](docs/images/readme-hankyu.png)
 
 ## 哪些是真的
 
 - 臺北捷運已通車路線的客流，取自 2026 年 11 月的公開資料，再依遊戲微調。
-- 萬大線、桃園機場捷運、阪急三條線與京急本線的客流是推估的。
+- 萬大線、桃園機場捷運、阪急三條線與京急三條線的客流是推估的。
 - 軌道設備的位置、費用與疏運人數是遊戲的設計。現實中，遊戲裡的臺北路線都沒有快車。
 
 ## 目前的狀況
@@ -79,6 +81,7 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 | 臺北各線的客流（`src/data/realFlow.ts`、`src/data/flow/`，萬大線與神戸線除外） | 臺北大眾捷運股份有限公司 [2026] [[臺北捷運每日分時各站 OD 流量統計資料](https://data.gov.tw/dataset/128506)，2026 年 11 月]。此開放資料依[政府資料開放授權條款](https://data.gov.tw/license) (Open Government Data License) 進行公眾釋出，使用者於遵守本條款各項規定之前提下，得利用之。本專案計算平日平均並微調，在哪一站轉乘是推估的。**再利用時要保留這段標示** |
 | 桃園機場捷運的客流（推估） | 依桃園捷運公司公布的 115 年 11 月[各站平均日運量](https://data.gov.tw/dataset/164957)，依[政府資料開放授權條款](https://data.gov.tw/license)使用 |
 | 京急本線的客流（推估） | 依[日文維基百科](https://ja.wikipedia.org/wiki/%E4%BA%AC%E6%80%A5%E6%9C%AC%E7%B7%9A)所列的 2024 年度各站人數與最擠一小時的人數 |
+| 京急空港線與大師線的客流（推估） | 依京急電鐵公布的 2025 年度[各站一天平均上下車人數](https://www.keikyu.co.jp/ride/kakueki/)。它不是真實的每小時客流 |
 | 阪急三條線的客流（推估） | 依阪急電鐵公布的 2025 年各站平日人數，以及[都市鉄道の混雑率調査結果（令和７年度実績）](https://www.mlit.go.jp/report/press/content/002015142.pdf)（国土交通省，已編輯加工）。它不是真實的每小時客流 |
 | 站名、里程與車站小知識（`src/data/stations/`） | 依中文與日文維基百科整理並改寫，維基百科的文字採用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant)。臺北的站距用 [© OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)的軌道長度核對 |
 | Noto Sans TC、Noto Sans JP | SIL Open Font License 1.1 |

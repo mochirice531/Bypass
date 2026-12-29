@@ -22,7 +22,7 @@ export function Graduate({ grade, onHome }: { grade: number; onHome: () => void 
     <div>
       <Stars n={grade} />
       <h2 id="grad-title">新手教學完成！</h2>
-      <p>散場的人都平安回家了。</p>
+      <p>大家都平安上車離開了。</p>
       <ul><li><b>混雜率</b>100% 是剛好載滿，越低越不擠</li><li><b>切換畫面</b>路線看人潮，運行系統排班，軌道施工</li><li><b>區間車</b>只跑最擠的那一段</li><li><b>快車</b>少停幾站，慢車在待避線讓它先走</li><li><b>預備車</b>人潮湧出時派上場</li></ul>
       <button ref={go} className="txt on fwd" onClick={onHome}>回主畫面<NextIcon /></button>
       <small>這條線的進度會留著，其他路線也能玩了。</small>
@@ -49,7 +49,7 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
     <div className={`status win ${o.fail ? 'fail' : ''}`} role="status">
       <strong>{o.fail ? '沒能載完' : <>{e.block ? '撐過去了' : '疏運完成'}<Stars n={grade} /></>}</strong>
       <span>
-        {o.fail ? <span>{o.fail.kind === 'platform' ? `${eventClock(e, o.fail.t)}，${name(o.fail.i)}月台擠了 ${near(o.fail.people)} 人，超過上限太久。` : `到了 ${eventClock(e, e.end)}，${name(o.fail.i)}還有 ${near(o.fail.people)} 人。`}{hopeless ? (e.block ? `試算後，照目前的設備很難撐過。${name(e.place)}到${name(e.block.i)}之間要有能停預備車的袋狀軌。` : e.cut ? '試算後，照現在的預備車很難載完。回平常班表，把傍晚的班次少開一點，多留預備車。' : '試算後，照這份班表很難載完。改一下臨時班表，讓散場的車站多一點車，或多留預備車。') : tip}</span>
+        {o.fail ? <span>{o.fail.kind === 'platform' ? `${eventClock(e, o.fail.t)}，${name(o.fail.i)}月台擠了 ${near(o.fail.people)} 人，超過上限太久。` : `到了 ${eventClock(e, e.end)}，${name(o.fail.i)}還有 ${near(o.fail.people)} 人。`}{hopeless ? (e.block ? `試算後，照目前的設備很難撐過。${name(e.place)}到${name(e.block.i)}之間要有能停預備車的袋狀軌。` : e.cut ? '試算後，照現在的預備車很難載完。回平常班表，把傍晚的班次少開一點，多留預備車。' : '試算後，照這份班表很難載完。改一下臨時班表，讓最擠的車站多一點車，或多留預備車。') : tip}</span>
           : <><span>{eventClock(e, o.clear!)} 載完 {fmt(people(e))} 人，用了 {o.used} 組{b.added > 0 && `（其中 ${b.added} 組是臨時班表多開的）`}。最擠時{name(o.worst.i)}月台有 {near(o.worst.people)} 人。</span>{ev.helped ? <span>看過建議的這一輪，最多 1 顆星。離開後重新開始就能再挑戰。</span> : tip && <span>{tip}</span>}</>}
         {fresh && !o.fail && !free && !fresh.points && <span>這次額度沒有增加，同樣的成績只算一次。{STAR_PAY[got] < STAR_PAY[3] && `拿到 3 顆星額度再加 ${money(STAR_PAY[3] - STAR_PAY[got])}。`}</span>}
         {fresh && !o.fail && fresh.points > 0 && got < 3 && <span>拿到 3 顆星額度再加 {money(STAR_PAY[3] - STAR_PAY[got])}。</span>}

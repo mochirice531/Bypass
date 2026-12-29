@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SKIM } from '../core/brief.ts';
 import { eventPeriod } from '../core/day.ts';
-import { aim, bothIdle, bounds, breaksAt, cancel, change, clear, combine, firstSplit, jointOutcome, lacking, move, partOf, poolOf, remake, rescue, resize, send, sideHalt, sideOf, sidePlan, step, store, type Change, type Pair, type Part, type Side } from '../core/joint.ts';
+import { aim, bothIdle, bounds, breaksAt, cancel, change, clear, combine, costOf, firstSplit, jointOutcome, lacking, move, partOf, poolOf, remake, rescue, resize, send, shareOf, sideHalt, sideOf, sidePlan, step, store, type Change, type Pair, type Part, type Side } from '../core/joint.ts';
 import { SurgeScene } from '../core/scene.ts';
 import { crowdest, reapply, type Dispatch, type Outcome, type Parking } from '../core/surge.ts';
 import type { Result } from '../core/types.ts';
@@ -108,7 +108,7 @@ export function useJoint(e: JointEvent, onDone: (grade: number, used: number) =>
     if (!found || 'halt' in found) return;
     const { sides } = found, pool = poolOf(e, sides), old = kept.get(e.id), was = playingNow();
     let split = firstSplit(e, sides);
-    if (old) { const a = Math.min(pool, Math.round((old[0].base.reserve / (old[0].base.reserve + old[1].base.reserve || 1)) * pool)); split = [a, pool - a]; }
+    if (old) { const [x, y] = costOf(e), m = old[0].base.reserve * x, all = m + old[1].base.reserve * y; split = shareOf(e, pool, Math.min(Math.floor(pool / x), Math.round(((m / (all || 1)) * pool) / x))); }
     // 平常班表可能改過，上次排的車盡量照舊
     const parts = sides.map((s, k) => { const fresh = partOf(s, split[k]); if (!old) return fresh; const r = reapply(fresh.base, old[k].base, old[k].parking, old[k].xs); return remake(fresh, r.parking, r.xs); }) as Pair<Part>;
     put({ sides, parts, pool, at: 0, desk: true, phase: 'plan', round: 0, tries: 0, helped: false, steady: false, bound: sides.map((s) => bounds(s.base)[0]?.as) as Joint['bound'], warned: both(false), sel: both(null), note: both(null), ghost: both(null) });
@@ -148,8 +148,9 @@ export function useJoint(e: JointEvent, onDone: (grade: number, used: number) =>
         const v = now.current;
         if (!v || v.phase !== 'plan') return;
         const n = v.parts[0].base.reserve + by;
-        if (n < 0 || n > v.pool) return;
-        const parts = v.parts.map((p, k) => resize(p, k ? v.pool - n : n)) as Pair<Part & { lost: number }>;
+        const share = shareOf(e, v.pool, n);
+        if (n < 0 || share[1] < 0) return;
+        const parts = v.parts.map((p, k) => resize(p, share[k])) as Pair<Part & { lost: number }>;
         play('tap');
         set(v, { parts, sel: both(null), note: parts.map((p) => (p.lost ? { text: `少分了車，有 ${p.lost} 組已經拿掉。`, t: 0 } : null)) as Pair<Say> });
       },

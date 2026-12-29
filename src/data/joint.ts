@@ -13,6 +13,7 @@ export interface JointEvent {
   story: string; tip: string;
   /** 人數從哪裡來 */ source: string;
   /** 每一邊的人潮。預備車要幾組、用幾組算幾顆星，由這件事件一起決定 */ sides: Partial<Record<LineId, SurgeEvent>>;
+  /** 車能拆能接的時候，分車用「節」計算：size 是最小的一段幾節，cost 是兩邊的一組預備車各要幾段。沒有寫就是一組算一份 */ split?: { size: number; cost: [number, number] };
   per: number; // 【幾組抽一組】其他車站也有人潮，兩條線平常省下的車合起來，每幾組只能抽一組來支援散場
   best: number; // 兩條線合計出動幾組以內是 3 顆星
   good: number; // 出動幾組以內是 2 顆星
@@ -89,6 +90,25 @@ export const JOINTS_EVENTS: JointEvent[] = [
         ...RULE, hour: 20, grace: 300, id: 'yodogawa-city-TZ', name: '淀川煙火', place: 2, dirs: [1], park: { t0: 3 },
         story: '往寶塚的人也等在十三。', tip: '人比神戸線少一點，但宝塚線的夜間班次也可能比較少。',
         waves: wave(28000, [3, 20, 55], [[2, 1, 0]]),
+      },
+    },
+  },
+  {
+    id: 'sunrise-city', name: '元旦清晨', lines: ['KK', 'DS'], hour: 5,
+    story: '元旦早上五點多，天還沒亮。要去三浦海岸看日出的人，擠在横浜，都要坐到金沢文庫再往南。在川崎大師參拜了一整晚的人，也正要回家。',
+    tip: '京急本線一組要接成 8 節，大師線一組只有 4 節。同樣 8 節車，要給看日出的人，還是參拜的人？',
+    source: '元旦有開往三浦海岸的加班車，大師線也有新年的班次，這些是真的。兩邊同時擠滿、共用同一批車與人數，都是遊戲的設計。',
+    split: { size: 4, cost: [2, 1] }, per: 9, best: 5, good: 7,
+    sides: {
+      KK: {
+        ...RULE, hour: 5, grace: 240, cars: 8, keep: true, id: 'sunrise-city-KK', name: '元旦清晨', place: 24, dirs: [1], park: {}, to: 36, rest: 200,
+        story: '要去看日出的人等在横浜。', tip: '一組有 8 節，載得多，也用掉兩倍的車。車庫在神奈川新町，幾分鐘就到横浜。',
+        waves: wave(24000, [3, 18, 45], [[24, 1, 0]]),
+      },
+      DS: {
+        ...RULE, hour: 5, grace: 240, limit: 1300, perDot: 30, dwell: 45, keep: true, id: 'sunrise-city-DS', name: '元旦清晨', place: 3, dirs: [-1], park: {},
+        story: '參拜完的人等在川崎大師。', tip: '一組只有 4 節，載不了多少人，要隔開幾分鐘。',
+        waves: wave(8300, [6, 22, 48], [[3, 1, 0]]),
       },
     },
   },
