@@ -20,7 +20,7 @@ export function Menu({ onLine, onStart }: { /** 選擇鐵路系統 */ onStart: (
     <div className="home-panel">
       <h1>bypass<small>排一份讓大家都上得了車的班表</small></h1>
       <nav aria-label="主選單">
-        {lesson ? <button className="go" onClick={() => onLine(lesson)}><span>新手教學<small>{begun ? `接著玩，目標 ${begun.best} / ${def!.course.goals.length}` : '從一條線開始，邊玩邊學'}</small></span><ArrowIcon /></button> : <>
+        {lesson ? <button className="go" onClick={() => onLine(lesson)}><span>新手教學<small>{begun ? '接著上次的地方' : '幾分鐘學會看混雜率、改班表與疏運'}</small></span><ArrowIcon /></button> : <>
           <button className="go" onClick={onStart}><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></button>
           {last && def && <button onClick={() => onLine(last.id)}>繼續上次<small>{def.line.name}，目標 {last.best} / {def.course.goals.length}</small><Badge id={last.id} /></button>}
           <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>

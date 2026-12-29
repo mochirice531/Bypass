@@ -22,14 +22,14 @@ const PLATFORMS = Array.from({ length: LAST + 1 }, (_, i) => (i === 0 || i === L
 /** 【目標】數字由試算訂出，每一級至少三種解法，見 tests/ways.ts */
 const level: Level = {
   start: { services: [{ id: 'express', ...templates.express, departs: perHour(10) }, { id: 'full', ...templates.full, departs: perHour(8) }], hardware: { points: { 0: 'x', 9: 'x', 10: 'x', 12: 'x', 13: 'x', 35: 'x' }, passing: [4, 7, KAMATA, KAWASAKI, 16, 18, 20, SHIMMACHI, 28, KAMIOOKA, 34], platform: [7, KAMATA, KAWASAKI, SHIMMACHI, KAMIOOKA], quad: [], long: false, depot: [SHIMMACHI, LAST] } },
-  fleet: 270,
+  fleet: 246, // 【車廂上限】特急全程掛 12 節要 258 節，刻意不夠：要選哪一段掛長車，或少開別種車
   goals: [
-    { peak: 205, trust: 2, teach: '特急載不下。點「長度」把它接長，不必多佔一班車的位置' },
-    { peak: 190, trust: 3, teach: '普通停的小站，月台只停得下 6 節。快車可以接長，普通只能多開' },
-    { peak: 190, far: 33.5, trust: 2, teach: '停得少的車跑得快。普通在哪一站讓路，也會影響快車' },
-    { peak: 190, far: 33.5, reserve: 60, trust: 2, teach: '最擠的是横浜以南。在神奈川新町加掛，品川那一側就不必拖著 12 節跑' },
+    { peak: 205, trust: 2, teach: '特急載不下，但車廂不夠全程都掛 12 節。哪一段才需要長車？' },
+    { peak: 190, reserve: 24, trust: 3, teach: '車廂很缺。普通的月台只停得下 6 節，不能接長，還要開這麼多班嗎？' },
+    { peak: 190, far: 33.2, trust: 2, teach: '加掛要多停 60 秒，坐最遠的人會變慢。停站更少的快特可以補上' },
+    { peak: 190, far: 33.2, reserve: 36, trust: 2, teach: '快特載走遠的人以後，每種車還要開這麼多、掛這麼長嗎？' },
   ],
-  extras: [{ id: 'far', name: '金沢文庫到品川 30.5 分', who: '搭最遠的人', teach: '停站最少的快特，又要開得密', far: 30.5 }],
+  extras: [{ id: 'far', name: '金沢文庫到品川 29.5 分', who: '搭最遠的人', teach: '停站最少的快特開得更密，就會追上普通車。普通車要在哪裡等？', far: 29.5 }],
   far: { label: '金沢文庫到品川', from: [LAST], to: [0] },
   local: { label: '各站旅客', from: Array.from({ length: LAST + 1 }, (_, i) => i), max: 25 },
 };
@@ -61,7 +61,7 @@ export const KK = defineLine({
   params: { capacity: 976, speedKmh: 100, stopLoss: 24, dwell: 15, doorRate: 60, headway: 55, platformClear: 15 },
   train: { cars: 8, doors: 3 },
   question: '車太擠時，要多開一班，還是把車接長？', note: '客流是推估的。', opening: 231, ways: ['往金沢文庫', '往品川'],
-  level, evening: { goals: [{ peak: 160, far: 35, reserve: 90, trust: 2, teach: '傍晚的人比早上少，長的車也很佔車廂。哪一種可以少開？' }], far: { label: '品川到金沢文庫', from: [0], to: [LAST] }, local: level.local },
+  level, evening: { goals: [{ peak: 160, far: 35, reserve: 66, trust: 2, teach: '傍晚的人比早上少，長的車也很佔車廂。哪一種可以少開？' }], far: { label: '品川到金沢文庫', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#7F1083', '#00A0A0', '#C74A10'], surges: [fireworks], emergency: outage, links: KK_LINKS, facts: KK_FACTS, kana: KK_KANA,
   fiction: '軌道設備的位置與各站月台長度是示意，只有單方向能讓路的鶴見、生麦、富岡沒有畫出來。',
   terms: {

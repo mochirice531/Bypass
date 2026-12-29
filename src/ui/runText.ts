@@ -1,5 +1,5 @@
 import type { SurgeEvent } from '../data/events.ts';
-import { crowdest, most, type SurgeBase, type Yard } from '../core/surge.ts';
+import { crowdest, doom, most, type SurgeBase, type Yard } from '../core/surge.ts';
 import type { Surge } from './useSurge.ts';
 
 export const two = (v: number) => String(v).padStart(2, '0');
@@ -8,6 +8,10 @@ export const spot = (b: SurgeBase, i: number) => b.line.stations[i].name;
 export const label = (b: SurgeBase, y: Yard) => (y.kind === 'depot' ? `${spot(b, y.at)}機廠` : y.kind === 'tail' ? `${spot(b, y.at)}尾軌` : `${spot(b, Math.floor(y.at))}旁袋狀軌`);
 /** 故障點和人最多的車站之間，停得下預備車的袋狀軌 */
 export const refuge = (b: SurgeBase) => { const k = b.event.block; return k ? b.yards.filter((y) => y.kind === 'siding' && !y.busy && (y.at - k.i) * k.dir > 0 && (b.event.place - y.at) * k.dir > 0) : []; };
+/** 超過上限多久才算失敗，例如「3 分鐘」「2 分半」 */
+export const graceText = (e: Pick<SurgeEvent, 'grace'>) => { const m = Math.floor(e.grace / 60); return e.grace % 60 ? `${m} 分半` : `${m} 分鐘`; };
+/** 倒數以 10 秒為單位，數字才不會跳得看不清楚 */
+const countdown = (sec: number) => { const s = Math.ceil(sec / 10) * 10, m = Math.floor(s / 60); return m ? `${m} 分${s % 60 ? ` ${s % 60} 秒` : '鐘'}` : `${s} 秒`; };
 /** 疏運時狀態列上的一句話 */
 export function runText({ base, out, xs, note, phase, warned }: Pick<Surge, 'base' | 'out' | 'xs' | 'note' | 'phase' | 'warned'>, t: number) {
   const e = base.event, c = crowdest(base, out, t), over = c.v > e.limit;
@@ -19,7 +23,7 @@ export function runText({ base, out, xs, note, phase, warned }: Pick<Surge, 'bas
   if (k && phase === 'plan') text = note?.text ?? (xs.length ? `上次派的 ${xs.length} 組還留著，可以調整後再開始。` : `隨時可能故障。先把預備車停到${refuge(base).map((y) => label(base, y)).join('或') || '近一點的地方'}，再按「開始」。`);
   else if (phase === 'plan') text = note?.text ?? (xs.length || base.added ? `排了 ${xs.length} 組${base.added ? `，加上臨時班表多開的，共用 ${xs.length + base.added} 組` : ''}。按「開始」後還是可以暫停、加派或調整。` : `${next && next === soon[0] ? at(next) : '人潮已經開始湧入'}。${e.tip}`);
   else if (note && t >= note.t && t < note.t + (warned ? 60 : 180)) text = note.text;
-  else if (over) text = `${spot(base, c.i)}月台超過上限，再不疏通就要失敗了！`;
+  else if (over) { const d = doom(base, out, t)!; text = `${spot(base, d.i)}月台超過上限，再 ${countdown(d.left)}就失敗！`; }
   else if (c.v > e.limit * 0.7) text = `${spot(base, c.i)}月台快滿了。`;
   else if (k && t < k.to) text = t < k.from ? '列車正常行駛中。' : xs.length ? `搶修中，${k1}。${xs.length < most(base) ? '要不要再派一組？' : '預備車都排好了，看著月台。'}` : `搶修中，${k1}。${e.tip}`;
   else if (k && t < k.to + 600) text = '已經通車，後面的車會一班接一班進站。';

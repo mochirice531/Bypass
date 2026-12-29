@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Dir } from '../core/types.ts';
 import { leavesOf, linked } from '../core/route.ts';
-import { EXTRA_COLOR, fullOf, places } from '../core/surge.ts';
+import { crowdest, EXTRA_COLOR, fullOf, places } from '../core/surge.ts';
 import { aboard, alighted, hasOuter, placed, visits, type Visit } from '../core/platform.ts';
 import { SurgeScene } from '../core/scene.ts';
 import { paramsOf, seats } from '../core/params.ts';
@@ -21,6 +21,7 @@ const TRAIN = { cars: 6, doors: 4 }; // 【一列幾節、每節一側幾個門�
 const WALK = 3.2; // 【步行速度】每遊戲秒幾像素
 const RUN = 0.03; // 【離目標越遠走越快】每遊戲秒補上多少比例
 const NEAR = 0.7; // 【接近上限】月台人數達上限的幾成時提醒
+const FOLLOW = { from: 0.15, lead: 1.3 }; // 【自動切到最擠的月台】達上限的幾成才切、要比現在看的月台多幾倍
 const FONT = '"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif';
 /** 上下兩側軌道各往哪個方向；靠左行駛的系統相反 */
 const RIGHT: Dir[] = [-1, 1], LEFT: Dir[] = [1, -1];
@@ -39,14 +40,25 @@ const fmt = (v: number) => v.toLocaleString('en-US');
 
 export function PlatformView({ ev, width, room }: { ev: Surge; width: number; room: number }) {
   const { base } = ev, { event: e, line } = base, all = useMemo(() => places(e).sort((a, b) => a - b), [e]);
-  const [at, setAt] = useState(e.place), DIRS = useDirs(), [top, low] = DIRS;
+  const [at, setAt] = useState(e.place), DIRS = useDirs(), [top, low] = DIRS, /** 這一輪玩家自己選過月台，就不再自動切換 */ chosen = useRef(false);
+  useEffect(() => { chosen.current = false; }, [ev.round]);
+  /** 散場站不只一個時，跟著最擠的那一站；差距夠大才切，免得來回跳 */
+  useEffect(() => {
+    if (all.length < 2) return;
+    return subscribe(() => {
+      const s = scene();
+      if (!s || chosen.current) return;
+      const top = crowdest(base, s.out, s.time);
+      if (top.i !== at && top.v > e.limit * FOLLOW.from && top.v > s.out.platform(at, s.time) * FOLLOW.lead) setAt(top.i);
+    });
+  }, [all, at, base, e]);
   const lists = useMemo(() => { const trips = scene()?.trips ?? []; return DIRS.map((d) => visits(base, trips, at, d)); }, [base, ev.out, at, DIRS]);
   const H = Math.round(Math.max(150, Math.min(430, room - 64, Math.max(200, width * 0.18))));
   /** 這個方向的終點；有支線時不只一個 */
   const ends = (d: Dir) => (d > 0 ? leavesOf(line).filter((i) => i === at || linked(line, at, i)) : [e.cut?.i ?? 0]), way = (d: Dir) => ends(d).map((i) => line.stations[i].name).join('・');
   return <div className="platform">
     <div className="edge">
-      <span className="mini stops" role="group" aria-label="看哪一站的月台">{all.map((i) => <button key={i} aria-pressed={i === at} onClick={() => setAt(i)}>{line.stations[i].name}<Count i={i} limit={e.limit} /></button>)}</span>
+      <span className="mini stops" role="group" aria-label="看哪一站的月台">{all.map((i) => <button key={i} aria-pressed={i === at} onClick={() => { chosen.current = true; setAt(i); }}>{line.stations[i].name}<Count i={i} limit={e.limit} /></button>)}</span>
       <span className="mute cap">上限 {fmt(e.limit)} 人</span>
       <Bound dir={top} name={way(top)} here={ends(top).includes(at)} list={lists[0]} />
     </div>

@@ -329,6 +329,18 @@ export function crowdest(b: SurgeBase, o: Pick<Outcome, 'platform'>, t: number) 
   return places(b.event).map((i) => ({ i, v: o.platform(i, t) })).reduce((p, q) => (q.v > p.v ? q : p));
 }
 
+const TICK = 5; // 【每幾秒看一次月台人數】
+/** 月台已經超過上限時，再撐幾秒就失敗；取最急的一站。都沒有超過是 null */
+export function doom(b: SurgeBase, o: Pick<Outcome, 'platform'>, t: number): { i: number; left: number } | null {
+  const { limit, grace } = b.event;
+  return places(b.event).reduce<{ i: number; left: number } | null>((best, i) => {
+    let over = 0;
+    if (o.platform(i, t) <= limit) return best;
+    while (over < grace && o.platform(i, t - over - TICK) > limit) over += TICK;
+    return !best || grace - over < best.left ? { i, left: grace - over } : best;
+  }, null);
+}
+
 export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
   const { event: e, line } = b, n = line.stations.length, od = getOD(line, paramsOf(line)), home = homes(line, e), from = places(e), SEATS = seats(b.plan.hardware, paramsOf(line));
   const stop = e.end + 20 * 60, first = Math.min(...e.waves.map((w) => w.from));
@@ -414,7 +426,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
   const platform = (i: number, t: number) => waiting(1, i, t).all + waiting(-1, i, t).all;
   let worst: Moment = { i: e.place, t: first, people: 0 }, over: Moment | null = null, excess = 0;
   const since: Record<number, number> = {};
-  for (let t = first; t <= e.end; t += 5) for (const i of from) {
+  for (let t = first; t <= e.end; t += TICK) for (const i of from) {
     const v = platform(i, t);
     excess += Math.max(0, v - e.limit);
     if (over) continue;

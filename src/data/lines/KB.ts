@@ -31,7 +31,8 @@ const level: Level = {
     { peak: 180, far: 29, trust: 2, teach: '從神戸三宮出發的人不能等太久，停站最少的車還是要有幾班' },
     { peak: 180, far: 29, reserve: 8, trust: 2, teach: '西宮北口有車庫，普通車不必每班都開到神戸三宮' },
   ],
-  extras: [],
+  // 不蓋設施做不到：建設額度的用途
+  extras: [{ id: 'far', name: '神戸三宮到大阪梅田 27 分', who: '從神戸通勤的人', teach: '特急再密一點，慢車就擋在前面。額度夠蓋幾處待避線，該分在哪幾站？', far: 27 }],
   far: { label: '神戸三宮到大阪梅田', from: [LAST], to: [0] },
   local: { label: '各站旅客', from: Array.from({ length: LAST + 1 }, (_, i) => i), max: 40 },
 };

@@ -10,7 +10,7 @@ import { norm } from '../core/timetable.ts';
 import { seek, useTime } from './clock.ts';
 import { FUND, STAR_PAY } from '../core/trust.ts';
 import { Money, NextIcon, Say, Stars } from './icons.tsx';
-import { eventClock, label, refuge, runText, spot, two } from './runText.ts';
+import { eventClock, graceText, label, refuge, runText, spot, two } from './runText.ts';
 import { AHEAD, describe, type Surge, type SurgeActs } from './useSurge.ts';
 
 export interface Record1 { /** 幾顆星 */ grade: number; used: number }
@@ -36,7 +36,7 @@ function AlertCard({ base, blocked, record, onStart }: { base: SurgeBase; blocke
     <div className="row tight"><span>不通的區段</span><b>{spot(base, k.i)}往{spot(base, k.dir > 0 ? last : 0)}</b></div>
     <div className="row tight"><span>最危險的月台</span><b>{spot(base, e.place)}</b></div>
     <hr />
-    <div className="row tight"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div>
+    <div className="row tight"><span>月台上限<small>超過 {graceText(e)}就失敗</small></span><b>{fmt(e.limit)} 人</b></div>
     <div className="row tight"><span>可用的預備車</span><b className={base.reserve ? '' : 'warn'}>{base.reserve} 組，最多派 {e.orders} 組</b></div>
     <Tiers event={e} got={record?.grade ?? 0} />
     {record && <div className="row tight"><span>最佳成績</span><b>用 {record.used} 組</b></div>}
@@ -64,7 +64,7 @@ export function SurgeCard({ base, blocked, record, wide, onStart, onReset }: { /
     {e.shut && <><div className="row tight"><span>關閉的車站</span><b>{e.shut.name}</b></div><p className="story">{e.shut.moves}。</p></>}
     {places(e).map((i) => <div key={i} className="row tight"><span>{spot(base, i)}</span><b>{fmt(people(e, i))} 人</b></div>)}
     <hr />
-    <div className="row tight"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div>
+    <div className="row tight"><span>月台上限<small>超過 {graceText(e)}就失敗</small></span><b>{fmt(e.limit)} 人</b></div>
     <div className="row tight"><span>可用的預備車</span><b className={short ? 'warn' : ''}>{base.reserve} 組</b></div>
     {onReset && <div className="row tight"><span>沿用上次的臨時班表</span>{reset}</div>}
     {wide && <TurnTip b={base} />}
@@ -144,8 +144,8 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
   };
   const nowRef = useRef(0);
   return (
-    <div className="surge">
-      <div className="legend"><span><i className="wave" />預告的人潮</span><span><i className="trace" />最擠的月台（紅色虛線是上限 {fmt(e.limit)} 人）</span>{cut && <span><i className="stop" />不通的時段</span>}{open && <span><i className="trace soon" />接下來 5 分鐘</span>}{old && <span><i className="trace old" />上一次</span>}<span><i className="tick" />平常的車，每小時照班表重複</span></div>
+    <div className={`surge ${phase}`}>
+      <div className="legend"><span><i className="wave" />預告的人潮</span><span><i className="trace" />最擠的月台（紅色虛線是上限 {fmt(e.limit)} 人，超過 {graceText(e)}就失敗）</span>{cut && <span><i className="stop" />不通的時段</span>}{open && <span><i className="trace soon" />接下來 5 分鐘</span>}{old && <span><i className="trace old" />上一次</span>}<span><i className="tick" />平常的車，每小時照班表重複</span></div>
       <div className="field">
         <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={wave} className="wave" /><path d={`M0 ${H - H / 1.15}H1000`} className="limit" />{old && <path d={old} className="trace old" />}</svg>
         <Trace d={trace} end={e.end} all={!open} />

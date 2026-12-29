@@ -11,7 +11,7 @@ export function openLine(stations: number) {
   const next = new Live(stations);
   next.time = live.time;
   if (scene === live) scene = next;
-  live = next; flowOf = () => null; walking = false; hold = rushTo = 0; jumped++;
+  live = next; flowOf = () => null; walking = false; hold = rushTo = film = 0; jumped++;
 }
 export const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SPEED = 60; // 【平常的播放倍率】現實 1 秒等於遊戲 1 分鐘
@@ -27,6 +27,7 @@ const SPREAD = 38 * 60; // 【新班表傳到最擠區間所需的時間】秒
  */
 let scene: Scene = live, hour = PERIODS[0].hour, sceneHour = 0, rate = 1, jumped = 0;
 let skim = 1, skimTo = 1; // 疏運時沒有事要做，就自動放快
+let film = 0; // 播放超車時固定的倍率；0 是照平常
 let walking = false, pace = SPEED, flowOf: (hour: number) => Flow | null = () => null, busy: (hour: number) => boolean = () => false;
 /** 每次跳到別的時刻就加一；畫面據此直接對齊，不做漸變 */
 export const jumps = () => jumped;
@@ -45,6 +46,7 @@ export const pauseFor = (ms: number) => { hold = performance.now() + ms; };
 
 /** 每個小時的列車與客流從哪裡來、哪幾個小時要放慢 */
 export function setDay(flows: typeof flowOf, slow: typeof busy) { flowOf = flows; busy = slow; }
+export const setFilm = (v: number) => { film = v; };
 export const setWalking = (on: boolean) => { walking = on; };
 export const hourNow = () => hour;
 export const useHour = () => useSyncExternalStore(subscribe, () => hour);
@@ -71,6 +73,7 @@ function tick(now: number) {
   if (scene !== live) { skim += (skimTo - skim) * Math.min(1, dt * EASE); scene.advance(dt * SURGE * Math.max(rate, skim)); }
   else {
     // 快慢之間漸漸變換，不突然跳動
+    if (film) { live.advance(dt * film); emit(); return; }
     const goal = walking ? (busy(hour) ? WALK.busy : WALK.easy) : SPEED;
     pace += (goal - pace) * Math.min(1, dt * 2.5);
     let v = pace;

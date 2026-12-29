@@ -32,7 +32,8 @@ const level: Level = {
     { peak: 182, far: 46, trust: 2, teach: '從京都來的人要早點到，停得少的車不能太少' },
     { peak: 182, far: 46, reserve: 8, trust: 2, teach: '開到京都的車很長，一班要用很多車。普通不必都開到底' },
   ],
-  extras: [],
+  // 不蓋設施做不到：建設額度的用途
+  extras: [{ id: 'far', name: '165% 以下，京都到大阪 43 分', who: '從京都通勤的人', teach: '普通車少開一點，特急就跑得順，只是千里線來的車會擋在淡路前面。在哪裡讓？', peak: 165, far: 43 }],
   far: { label: '京都河原町到大阪梅田', from: [LAST], to: [0] },
   local: { label: '各站旅客', from: Array.from({ length: SENRI + 1 }, (_, i) => i), max: 40 },
 };

@@ -16,10 +16,14 @@ const day = (def: LineDef, p: Plan) => {
 };
 /** 進階要求的解法 */
 const EXTRAS: Partial<Record<LineId, Way[]>> = {
-  A: [{ run: [['express', 4], ['full', 6]] }],
+  A: [{ run: [['express', 6], ['full', 6]], hw: { passing: [2, 3, 7, 8, 20] } }, { run: [['express', 6], ['full', 6]], hw: { passing: [2, 4, 7, 8, 20] } }],
   BL: [{ run: [['short', 10, { from: 0, to: 20 }], ['full', 12]], hw: { long: true } }, { run: [['short', 12, { from: 0, to: 20 }], ['full', 10]], hw: { long: true } }, { run: [['full', 20]], hw: { long: true } }],
   G: [{ run: [['short', 3, { to: 7 }], ['full', 12], ['express', 4]], hw: { points: { 7: 'siding' } } }, { run: [['short', 4, { to: 5 }], ['full', 12], ['express', 4]], hw: { points: { 5: 'siding' } } }, { run: [['short', 4, { to: 7 }], ['full', 10], ['express', 5]], hw: { points: { 7: 'siding' } } }],
-  KK: [{ run: [['express-k', 10, { cars: 12 }], ['full', 8]] }],
+  KK: [{ run: [['express-k', 12, { cars: 12 }], ['full', 6]], hw: { passing: [4, 7, 10, 13, 16, 18, 20, 21, 25, 28, 31, 34] } }, { run: [['express-k', 12, { cars: 12 }], ['full', 6]], hw: { passing: [4, 7, 10, 13, 16, 18, 20, 21, 23, 28, 31, 34] } }],
+  KB: [{ run: [['express', 10], ['express-r', 6], ['short', 8]], hw: { passing: [1, 4, 5, 6, 7, 12] } }, { run: [['express', 10], ['express-q', 6], ['full', 4], ['short', 4]], hw: { passing: [3, 4, 5, 6, 7, 12] } }],
+  KT: [{ run: [['express', 8], ['full', 4], ['short', 4], ['express-n', 10]], hw: { passing: [3, 4, 6, 7, 10, 13, 18, 22] } }, { run: [['express', 8], ['full', 4], ['short', 4], ['express-n', 12]], hw: { passing: [3, 4, 6, 7, 10, 13, 18, 22] } }],
+  LG: [{ run: [['short', 4], ['full', 8], ['express', 12]], hw: { passing: [3] } }, { run: [['full', 12], ['express', 12]], hw: { passing: [3] } }],
+  TZ: [{ run: [['express', 12], ['full', 4], ['short', 4]], hw: { passing: [1, 4, 6, 12, 13] } }, { run: [['express', 12], ['full', 10]], hw: { passing: [1, 4, 6, 12, 13] } }],
   O: [{ run: [['short', 8, { from: 7, to: 20 }], ['full', 4], ['full', 12, { to: 25 }]], hw: { points: { 6: 'siding' } } }, { run: [['short', 10, { from: 7, to: 25 }], ['full', 12], ['full', 2, { to: 25 }]], hw: { points: { 6: 'siding' } } }],
 };
 const say = (w: Way) => JSON.stringify(w);
@@ -61,6 +65,10 @@ for (const id of Object.values(ORDER).flat()) {
       const met = (w: Way) => { const d = day(def, make(def, w)); return { ids: extrasMet(def.level, d.am.v, d.am.r), ...d }; };
       for (const w of hard!) { const d = met(w); expect(d.ids, `${say(w)} ${Math.round(d.am.r.peak?.value ?? 0)}%`).toEqual(def.level.extras.map((x) => x.id)); expect(d.cost).toBeLessThanOrEqual(earned(def.course, def.course.goals.length, [1], 0)); }
       expect(ways.at(-1)!.filter((w) => met(w).ids.length).length).toBeLessThan(ways.at(-1)!.length);
+    }, 60000);
+    // 建設額度要有用途：同樣的班次，不蓋設施就開不了
+    if (hard && ['LG', 'KB', 'TZ', 'KT', 'A', 'KK'].includes(id)) it('進階要求要蓋設施才做得到，同樣的班次不蓋就撞線', () => {
+      for (const { hw: _, ...w } of hard) expect(day(def, make(def, w)).am.v.blocked, say(w)).toBe('conflict');
     }, 60000);
     // 看轉乘時間的路線早晚用同一份時刻，沒有另外的班距要排
     if (!def.meets) it('早尖峰做完後，不改傍晚的班距還差一級', () => {

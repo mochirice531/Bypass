@@ -7,8 +7,11 @@ import { evaluate } from '../src/core/evaluate.ts';
 import { judge } from '../src/core/goals.ts';
 import { rotate } from '../src/core/rotation.ts';
 import { dwellAt } from '../src/core/schedule.ts';
+import { withService } from '../src/core/services.ts';
 import { park, prepare, simulate, suggest, timed } from '../src/core/surge.ts';
+import { perHour } from '../src/core/timetable.ts';
 import type { Plan, Service } from '../src/core/types.ts';
+import type { Template } from '../src/data/line.ts';
 import { LINES } from '../src/data/lines/index.ts';
 import { readLine } from '../src/ui/save.ts';
 import { make, WAYS, type Way } from './ways.ts';
@@ -64,6 +67,16 @@ describe('接長還是多開', () => {
     const many = at(of(['express', 9], ['full', 6]), 'pm'), long = at(of(['express', 6, { cars: 12 }], ['full', 6]), 'pm');
     expect(Math.abs(many.fleet - long.fleet)).toBeLessThanOrEqual(12); expect(many.farMin!).toBeLessThan(long.farMin!);
   });
+});
+
+describe('目標的難度', () => {
+  it('開局只做一個動作，最多達成一級；特急全程接長到 12 節，車廂不夠', () => {
+    const s0 = K.level.start, set = (id: string, over: Partial<Service>): Plan => ({ ...s0, services: s0.services.map((s) => (s.id === id ? { ...s, ...over } : s)) });
+    const tries = s0.services.flatMap((s) => [...K.line.cars!.sizes.map((cars) => set(s.id, { cars })), ...coupleSpots(K.line, s).flatMap((i) => (['to', 'from'] as const).map((side) => set(s.id, { couple: { at: i, cars: 4, side } }))), ...[4, 5, 6, 8, 10, 12, 15].map((n) => set(s.id, { departs: perHour(n) }))]);
+    const got = [...tries, ...(Object.keys(K.templates) as Template[]).map((t) => withService(K, s0, t).plan)].map((p) => judge(K.line, K.level, p, evaluatePeriod(K, p, 'am')).achieved);
+    expect(Math.max(...got)).toBe(1);
+    const p = set('express', { cars: 12 }); expect(judge(K.line, K.level, p, evaluatePeriod(K, p, 'am')).blocked).toBe('fleet');
+  }, 60000);
 });
 
 describe('讓路與時刻', () => {

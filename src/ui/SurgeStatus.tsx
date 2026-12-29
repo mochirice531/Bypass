@@ -1,5 +1,5 @@
 import { sudden } from '../data/events.ts';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { most, people, places } from '../core/surge.ts';
 import { FUND, money, STAR_PAY } from '../core/trust.ts';
 import type { UNLOCKS } from '../core/unlock.ts';
@@ -7,11 +7,28 @@ import { fmt, num } from './text.ts';
 import { setPlaying, usePlaying } from './clock.ts';
 import { Coin, NextIcon, Stars } from './icons.tsx';
 import { useLine } from './line.ts';
+import { graceText } from './runText.ts';
 import { advice as surgeAdvice, eventClock, near, RunText } from './Surge.tsx';
 import type { Surge, SurgeActs } from './useSurge.ts';
 
 /** 額度提高時的提醒：金幣、增加多少與新的總額 */
 export const Pay = ({ v, total }: { v: number; total: number }) => <div className="pay" role="note"><Coin /><b>+{money(v)}</b><small>{FUND.name}提高<br />{money(total - v)} → {money(total)}</small></div>;
+
+/** 新手教學完成：蓋住整個畫面的一張卡，只有回主選單一條路 */
+export function Graduate({ grade, onHome }: { grade: number; onHome: () => void }) {
+  const go = useRef<HTMLButtonElement>(null);
+  useEffect(() => { go.current?.focus(); }, []);
+  return <div className="grad" role="dialog" aria-modal="true" aria-labelledby="grad-title">
+    <div>
+      <Stars n={grade} />
+      <h2 id="grad-title">新手教學完成！</h2>
+      <p>散場的人都平安回家了。</p>
+      <ul><li><b>混雜率</b>100% 是剛好載滿，越低越不擠</li><li><b>切換畫面</b>路線看人潮，運行系統排班，軌道施工</li><li><b>區間車</b>只跑最擠的那一段</li><li><b>快車</b>少停幾站，慢車在待避線讓它先走</li><li><b>預備車</b>人潮湧出時派上場</li></ul>
+      <button ref={go} className="txt on fwd" onClick={onHome}>回主畫面<NextIcon /></button>
+      <small>這條線的進度會留著，其他路線也能玩了。</small>
+    </div>
+  </div>;
+}
 
 /** halt：臨時班表不能成立的原因；busy：正在計算 */
 export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless, halt, busy, onBegin, onTable, onLeave, onHelp }: { ev: Surge; acts: SurgeActs; grade: number; /** 這件的最佳成績 */ got: number; /** 目前的額度總額 */ total: number; /** 開放全部工具時不計額度 */ free: boolean; fresh: { tools: typeof UNLOCKS; points: number; alarm: boolean; opened: string[] } | null; hopeless: boolean; halt: string | null; busy: boolean; onBegin: () => void; onTable: () => void; onLeave: () => void; onHelp: (() => void) | null }) {
@@ -51,5 +68,5 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
 export function SurgeStation({ i, ev }: { i: number; ev: Surge }) {
   const { line } = useLine(), s = line.stations[i], e = ev.base.event, from = places(e).includes(i);
   return <><h2>{line.code}{s.code} {s.name}</h2><div className="mute">{s.en}</div>
-    {from ? <><div className="row"><span>湧入的旅客</span><b>{fmt(people(e, i))} 人</b></div><div className="row"><span>月台上限</span><b>{fmt(e.limit)} 人</b></div></> : <div className="row"><span>{e.cut && i < e.cut.i ? `${e.cut.why}。` : '只有一般旅客'}</span></div>}</>;
+    {from ? <><div className="row"><span>湧入的旅客</span><b>{fmt(people(e, i))} 人</b></div><div className="row"><span>月台上限</span><b>{fmt(e.limit)} 人，超過 {graceText(e)}就失敗</b></div></> : <div className="row"><span>{e.cut && i < e.cut.i ? `${e.cut.why}。` : '只有一般旅客'}</span></div>}</>;
 }

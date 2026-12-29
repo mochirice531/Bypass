@@ -30,7 +30,8 @@ const level: Level = {
     { peak: 182, far: 35.7, trust: 2, teach: '從宝塚來的人要早點到。多停站的車太多，他們就慢了' },
     { peak: 182, far: 35.7, reserve: 8, trust: 2, teach: '雲雀丘花屋敷有車庫，普通不必每班都開到宝塚' },
   ],
-  extras: [],
+  // 不蓋設施做不到：建設額度的用途
+  extras: [{ id: 'far', name: '宝塚到大阪梅田 34 分', who: '從宝塚通勤的人', teach: '急行開到每 5 分鐘一班時，誰來不及讓路？在哪裡讓？', far: 34 }],
   far: { label: '宝塚到大阪梅田', from: [LAST], to: [0] },
   local: { label: '各站旅客', from: Array.from({ length: LAST + 1 }, (_, i) => i), max: 40 },
 };

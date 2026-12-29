@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Advice } from '../core/evaluate.ts';
 import { planAt, slotKey, slotOf, type Slot } from '../core/day.ts';
+import type { Staggered } from '../core/stagger.ts';
 import type { Dispatch, Parking, SurgeBase } from '../core/surge.ts';
 import type { Plan, Result, Service } from '../core/types.ts';
 import type { LineId } from '../data/line.ts';
@@ -133,6 +134,21 @@ export function useAdvice(shown: Evaluated | null, period: PeriodId, wanted: boo
     return () => w.terminate();
   }, [result, wanted, points]); // eslint-disable-line react-hooks/exhaustive-deps
   return !wanted ? null : found && found.for === result ? found.advice : undefined;
+}
+
+/** 自動錯開：按下後在背景找，找到就交給 done；null 表示錯不開。找到一半改了班表就作廢 */
+export function useStagger(shown: Evaluated | null, period: PeriodId, done: (v: Staggered | null) => void): { busy: boolean; start: () => void } {
+  const { id: line } = useLine(), [wanted, setWanted] = useState<Plan | null>(null), src = shown?.src ?? null, latest = useRef(done), busy = !!wanted && wanted === src;
+  latest.current = done;
+  useEffect(() => {
+    if (!busy || !shown) return;
+    const w = open(), end = (v: Staggered | null) => { w.terminate(); setWanted(null); latest.current(v); };
+    w.onmessage = (e: MessageEvent<{ staggered: Staggered | null }>) => end(e.data.staggered);
+    w.onerror = () => end(null);
+    w.postMessage({ id: 0, line, plan: shown.src, period, stagger: shown.result });
+    return () => w.terminate();
+  }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { busy, start: () => setWanted(src) };
 }
 
 export interface Reference { parking: Parking; xs: Dispatch[] }

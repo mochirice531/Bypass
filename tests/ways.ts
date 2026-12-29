@@ -50,15 +50,15 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
   })(),
   KK: (() => {
     const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
-    /** 接長到 12 節、只在神奈川新町以南掛 12 節、兩種快車都開 */
-    const long: Partial<Service> = { cars: 12 }, join: Partial<Service> = { couple: { at: 21, cars: 4, side: 'to' } };
-    const part = of(['express', 10, join], ['full', 6]), fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), all = of(['express', 10, long], ['full', 6]);
+    /** 接長到 12 節、只在横浜那一側掛 12 節、兩種快車都開。車廂不夠特急全程掛 12 節又維持普通的班次 */
+    const long: Partial<Service> = { cars: 12 }, join: Partial<Service> = { couple: { at: 21, cars: 4, side: 'to' } }, far: Partial<Service> = { couple: { at: 13, cars: 4, side: 'to' } };
+    const part = of(['express', 10, join], ['full', 6]), fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), hook = of(['express-k', 8, far], ['full', 8]), mix = of(['express', 4], ['express-k', 6, far], ['full', 6]);
     return [
       [of(['express', 8, long], ['full', 8])(), of(['express', 8, join], ['full', 8])(), of(['express', 6, long], ['express-r', 4], ['full', 8])()],
-      [part(), fast(), two(), all()],
-      [part(), fast(), two(), all()],
-      [part(), fast(), two()],
-      [part({ express: 8 }), fast({ 'express-k': 6 }), two({ express: 4 })],
+      [part(), fast(), two(), hook()],
+      [fast(), two(), hook(), mix()],
+      [fast(), two(), hook(), mix()],
+      [fast({ 'express-k': 6 }), two({ express: 4 }), hook({ 'express-k': 6 })],
     ];
   })(),
   KT: (() => {

@@ -25,7 +25,7 @@ const level: Level = {
     { peak: 95, far: 48.5, trust: 2, teach: '趕飛機的人坐在往機場的車上。直達車停得越多，就要開得越密' },
     { peak: 95, far: 48.5, reserve: 8, trust: 2, teach: '兩種車不能互相代替，看哪一種還有剩' },
   ],
-  extras: [{ id: 'far', name: '台北車站到機場 45.5 分', who: '趕飛機的人', teach: '直達車不多停、又要開得密。上班的人就交給普通車', far: 45.5 }],
+  extras: [{ id: 'far', name: '台北車站到機場 43 分', who: '趕飛機的人', teach: '直達車開得更密，就會追上普通車。普通車要在哪裡等？', far: 43 }],
   far: { label: '台北車站到機場', from: [0], to: [11, 12], back: true },
   local: { label: '各站旅客', from: Array.from({ length: LAST + 1 }, (_, i) => i), max: 60 },
 };

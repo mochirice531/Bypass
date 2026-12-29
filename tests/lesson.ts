@@ -22,7 +22,7 @@ export function follow(full: number, short: number, express: number, sites: numb
     if (h.mode) { mode = h.mode; open = null; }
     const [, act, kind] = h.target.match(/^(add|more|less)-(full|short|express)$/) ?? [];
     if (act) { const c = kind as keyof typeof n; n[c] = act === 'add' ? { full: 6, short: 4, express: 2 }[c] : act === 'more' ? PER_HOUR.find((x) => x > n[c])! : PER_HOUR.filter((x) => x < n[c]).at(-1)!; }
-    else if (h.target === 'mode-hard') mode = 'hard';
+    else if (h.target.startsWith('mode-')) mode = h.target.slice(5) as Course['mode'];
     else if (h.target === 'loop') open = sites[0];
     else if (h.target === 'build-passing') { sites = sites.includes(open!) ? sites.filter((x) => x !== open) : [...sites, open!]; open = null; }
     else open = +h.target.match(/\d+/)![0];

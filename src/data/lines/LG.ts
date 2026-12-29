@@ -36,7 +36,8 @@ const level: Level = {
     { peak: 150, reserve: 8, trust: 3, teach: '不用每班都開到莒光，省下來的車留著備用' },
     { peak: 150, reserve: 8, far: 17.5, trust: 2, teach: '從莒光進城太久了，看看哪些站不必每班都停' },
   ],
-  extras: [],
+  // 不蓋設施做不到：建設額度的用途
+  extras: [{ id: 'far', name: '120% 以下，莒光到中正紀念堂 14.5 分', who: '坐到底站的人', teach: '快車一直追上前面的車。讓它等，還是讓前面的車等？', peak: 120, far: 14.5 }],
   far: { label: '莒光到中正紀念堂', from: [LAST], to: [0] },
   local: { label: '各站旅客', from: Array.from({ length: LAST + 1 }, (_, i) => i), max: 40 },
 };

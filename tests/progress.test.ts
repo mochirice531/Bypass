@@ -105,7 +105,7 @@ describe('新手引導', () => {
     expect(told).toEqual(['rate', 'jam', 'system', 'short']);
     expect(first(now({ jam: false }), ['rate'])).toBe('system');
     expect(first(now({ jam: true, short: true }))).toBeUndefined();
-    expect(TOUR.map((h) => !!h.look)).toEqual([true, true, true, false]);
+    expect(TOUR.map((h) => !!h.look)).toEqual([true, true, false, false]);
     expect(replayable(open).map((h) => h.id)).toEqual(['rate']);
   });
   it('開場說明的文字由現況填入，不留空格', () => {

@@ -2,9 +2,9 @@
 export type Tool = 'stops' | 'express' | 'times' | 'surge' | 'gear' | 'platform' | 'dwell' | 'day' | 'works';
 export const UNLOCKS: { at?: number; surges?: number; tool: Tool; name: string; use: string }[] = [
   { at: 1, tool: 'stops', name: '停靠站與起訖站', use: '在運行系統點車站，決定每種車停哪裡、開到哪裡。' },
-  { at: 2, tool: 'express', name: '快車、待避線與建設額度', use: '快車少停幾站，讓遠程旅客早到。蓋設施會佔用建設額度。' },
+  { at: 1, tool: 'express', name: '快車、待避線與建設額度', use: '快車少停幾站，讓遠程旅客早到。蓋設施會佔用建設額度。' },
   { at: 3, tool: 'times', name: '逐班時刻與運行圖', use: '移動個別班次，並在運行圖上看出撞線的位置。' },
-  { at: 4, tool: 'surge', name: '疏運', use: '省下的預備車派得上用場了。點路線圖上的黃色圓鈕開始。' },
+  { at: 4, surges: 1, tool: 'surge', name: '疏運', use: '省下的預備車派得上用場了。點路線圖上的黃色圓鈕開始。' },
   { at: 5, tool: 'day', name: '各時段的班距', use: '傍晚可以另外設定多久一班，停靠站與軌道仍全天共用。' },
   { at: 7, tool: 'works', name: '增建軌道與加長列車', use: '新的要求出現了，靠班表做不到時就動工。' },
   { surges: 1, tool: 'gear', name: '袋狀軌', use: '讓列車能在中途掉頭，也能停放預備車。' },

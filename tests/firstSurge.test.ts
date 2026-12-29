@@ -39,7 +39,7 @@ for (const [name, p] of PLANS) describe(`照畫面說的做：${name}`, () => {
 
 /** 聚光提示照亮時間軸上的 urge，玩家就點那裡 */
 describe('第一件疏運照著聚光提示排', () => {
-  it.each([[6, 5, 16], [6, 6, 16], [5, 6, 16], [6, 5, 14], [6, 6, 18]])('全程 %i、區間 %i、待避線 %i：兩班就載完，拿到 2 顆星', (f, s, h) => {
+  it.each([[6, 4, 17], [6, 4, 19], [6, 4, 22], [6, 5, 16], [6, 6, 16], [5, 6, 16], [6, 5, 14], [6, 6, 18]])('全程 %i、區間 %i、待避線 %i：兩班就載完，拿到 2 顆星', (f, s, h) => {
     const b = surge(EVENTS[0], mix(f, s, 2, [h])), p = park(b);
     let xs: Dispatch[] = [], o = simulate(b, xs);
     for (let t = urge(b, o); t !== null && xs.length < 2; t = urge(b, o)) {
