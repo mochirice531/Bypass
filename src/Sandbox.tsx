@@ -2,12 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { BOX, boxEvent, firstEvent, fleetRange, gap, plainTune, show, tuned, tuneKey, unitText, type BoxEvent, type Pin, type Tune } from './core/box.ts';
 import { unitOf } from './core/cars.ts';
 import { crowdBy, crowdOf, eventLine, eventPeriod, eventPlan, slotOf } from './core/day.ts';
-import { toggleStop } from './core/edit.ts';
+import { setLane, toggleStop } from './core/edit.ts';
 import { judge, shortDwells, waitOf } from './core/goals.ts';
 import { turnSpots } from './core/hardware.ts';
 import { makeFlow, type Flow } from './core/live.ts';
 import { poolUse } from './core/pools.ts';
-import { forksOf, leavesOf } from './core/route.ts';
+import { forksOf, leavesOf, slowOnly } from './core/route.ts';
 import { prepare, simulate, people as crowdSize } from './core/surge.ts';
 import { withService } from './core/services.ts';
 import { FUND, money, spentOn } from './core/trust.ts';
@@ -112,6 +112,8 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
     const bad = shortDwells(part.plan, part.result).map((x) => `${part.plan.services[x.service].id}:${x.station}`);
     edit((p) => ({ ...p, services: p.services.map((s) => ({ ...s, dwell: Object.fromEntries(Object.entries(s.dwell ?? {}).filter(([i]) => !bad.includes(`${s.id}:${i}`))) })) }));
   }, [part, edit]);
+  /** 點路線圖上的「快」「慢」：這種車在那一段換軌道 */
+  const tapLane = useCallback((k: number, stations: number[], fast: boolean) => { const { id } = partPlan.services[k]; setSelected(id); play('tap'); edit((p) => ({ ...p, services: p.services.map((s) => (s.id === id ? setLane(s, stations, fast, line, p.hardware.platform) : s)) })); }, [partPlan, edit]); // eslint-disable-line react-hooks/exhaustive-deps
   const tapStop = useCallback((k: number, i: number) => { const { id } = partPlan.services[k]; setSelected(id); play('tap'); edit((p) => { const old = p.services.find((s) => s.id === id)!, next = toggleStop(old, i, line); return next === old ? p : { ...p, services: p.services.map((s) => (s === old ? next : s)) }; }); }, [partPlan, edit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 版面、鍵盤與字卡 ----
@@ -261,7 +263,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
           </> : diagram ? part && <>
             <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : part.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />{part.result.conflicts.length > hits && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {part.result.conflicts.length - hits} 處</button>}</div>
             <Diagram line={line} shown={part} dir={dir} width={width} />
-          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} />}
+          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} />}
           {!ev && !diagram && tab === 'system' && <div className="panel system">
             {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
             <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。</> : `點車站加入或取消停靠，最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</p>
@@ -321,7 +323,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
           ] },
         ]} />}
         {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <>
-          <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={left} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => build((h) => ({ ...h, passing: flick(h.passing, pop.i), platform: h.platform.filter((x) => x !== pop.i) }))} onPlatform={() => build((h) => (h.passing.includes(pop.i) ? { ...h, platform: flick(h.platform, pop.i) } : h))} />
+          <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={left} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => build((h) => ({ ...h, passing: flick(h.passing, pop.i), platform: h.platform.filter((x) => x !== pop.i) }))} onPlatform={() => build((h) => (h.passing.includes(pop.i) || slowOnly(line, pop.i) ? { ...h, platform: flick(h.platform, pop.i) } : h))} />
           {mode === 'route' && !t && <><hr /><label className="row box-row"><span>這一站的人數</span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
             <div className="row"><small>整天進出這一站的人一起變。</small><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div></>}
         </>)}

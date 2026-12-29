@@ -32,6 +32,9 @@ export const leavesOf = (line: Tree) => (line.parent ? line.stations.map((_, i) 
 export const forksOf = (line: Tree) => (line.parent ? line.stations.map((_, i) => i).filter((i) => table(line).kids[i].length > 1) : []);
 export const isFork = (line: Tree, i: number) => !!line.parent && table(line).kids[i]?.length > 1;
 
+/** 增建軌道原本沒有月台的站 */
+export const slowOnly = (line: Pick<Line, 'slowOnly'>, i: number) => !!line.slowOnly?.some((l) => l.includes(i));
+
 /** 位置 v 兩側的車站，先上游後下游；v 是車站時兩個相同 */
 export const sidesOf = (line: Pick<Line, 'parent'>, v: number): [number, number] => (whole(v) ? [v, v] : [parentOf(line, Math.ceil(v)), Math.ceil(v)]);
 /** 相鄰兩點之間是哪個區間 */

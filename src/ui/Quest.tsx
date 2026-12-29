@@ -81,22 +81,26 @@ export function MakeTask({ def, base, slots, at, tune, now, resultOf, onMake, on
     setBusy(true); setNote(''); const ready = taskLine(base, t);
     stop.current = tryLine(ready, start, 20000, (e) => { setBusy(false); if (!e) { setNote('開局的班表算不出來，換一份試試。'); return; } if (mark(ready, t, start, e).passed) { setNote('開局就已經做到要求了。把要求設得難一點。'); return; } onMake(t); }, period);
   };
+  /** 【建設額度的選項】蓋得越多，差一億越不重要 */
+  const funds = [...new Set([0, 1, 2, 3, 4, 6, 8, 10, 15, 20, 30, fund ?? 0])].sort((x, y) => x - y);
   const bad = breaks(def, { start, limits: { fund, passing, services } }, mine);
   return <Sheet title="做成題目" onClose={onClose}><div className="make">
-    <section><h3>1　開局</h3><div className="shop-acts">{picks.map(([k]) => <label key={k}><input type="radio" name="from" checked={from === k} onChange={() => setFrom(k)} />{k}</label>)}</div>
+    <section><h3>1　題目</h3>
       <label className="shop-field"><span>題目名稱</span><input value={title} maxLength={TASK.title} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className="shop-field"><span>一句話</span><input value={text} maxLength={TASK.text} placeholder="例如：不蓋待避線，快車要跑在哪裡？" onChange={(e) => setText(e.target.value)} /><small>最多 {TASK.text} 字，還能打 {TASK.text - text.length} 字</small></label>
-      <label className="shop-field"><span>作者</span><input value={author} maxLength={SHOP.name} placeholder="暱稱，可以空白" onChange={(e) => setAuthor(e.target.value)} /></label></section>
-    <section><h3>2　限制</h3>
-      <label className="shop-field"><span>看哪個時段</span><select value={period} onChange={(e) => { setPeriod(e.target.value as PeriodId); setNeeds({}); }}>{PERIODS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      <label className="shop-field"><span>車輛上限</span><span className="slide"><input type="range" {...fleetRange(base)} value={fleet} onChange={(e) => setFleet(+e.target.value)} /><b>{fleet} {unitOf(def.line)}</b></span></label>
-      <label className="shop-field"><span>建設額度</span><select value={fund ?? 'all'} onChange={(e) => setFund(e.target.value === 'all' ? null : +e.target.value)}><option value="all">不限</option>{Array.from({ length: 31 }, (_, k) => k).map((k) => <option key={k} value={k}>{k ? `最多 ${k} 億` : '不能蓋任何設施'}</option>)}</select></label>
-      <label><input type="checkbox" checked={passing} onChange={() => setPassing(!passing)} />不能新蓋待避線與增建軌道</label><label><input type="checkbox" checked={services} onChange={() => setServices(!services)} />不能加新的車種</label>
-      {bad && <p className="warn">你現在的班表不符合這些限制：{bad}</p>}</section>
-    <section><h3>3　要求</h3><p className="mute">起點是你現在的成績。最多 {TASK.needs} 項。</p>
+      <label className="shop-field"><span>一句話</span><input value={text} maxLength={TASK.text} placeholder="例如：不蓋待避線，快車要跑在哪裡？" onChange={(e) => setText(e.target.value)} /><small>最多 {TASK.text} 字，還能打 {TASK.text - text.length} 字</small></label></section>
+    <section><h3>2　要求</h3><p className="mute">起點是你現在的成績。最多 {TASK.needs} 項。</p>
       {!r ? <p>正在計算。</p> : kinds.map((k) => { const v = own(k), step = k === 'far' || k === 'wait' ? 0.1 : 1; return <div key={k} className="need"><label><input type="checkbox" checked={needs[k] !== undefined} onChange={(e) => setNeeds((o) => { const { [k]: _, ...x } = o; return e.target.checked ? { ...x, [k]: v } : x; })} />{k === 'far' ? def.levelOf(period).far.label : NEEDS[k]}<small>你做到 {show(k, v)}{unitText(k, def.line)}</small></label>
         {needs[k] !== undefined && <span className="slide"><input type="range" aria-label={`${NEEDS[k]}的要求`} min={+(v * .7).toFixed(1)} max={+(v * 1.4).toFixed(1)} step={step} value={needs[k]} onChange={(e) => setNeeds((o) => ({ ...o, [k]: +(+e.target.value).toFixed(1) }))} /><b>{show(k, needs[k]!)}{unitText(k, def.line)}以下</b></span>}</div>; })}</section>
-    <section><h3>4　自己過關</h3><p>接下來從開局重玩一次。自己過了，才能傳給別人。{periodOf(period).name}的要求：{on.length ? on.map((kind) => needText({ kind, max: needs[kind]! }, def, period)).join('、') : '還沒選'}。</p>
+    <details className="more"><summary>開局、限制與作者<small>可以不改：從{from}開始，限制照現在的班表</small></summary><div>
+      <section><h3>開局</h3><div className="shop-acts">{picks.map(([k]) => <label key={k}><input type="radio" name="from" checked={from === k} onChange={() => setFrom(k)} />{k}</label>)}</div>
+        <label className="shop-field"><span>作者</span><input value={author} maxLength={SHOP.name} placeholder="暱稱，可以空白" onChange={(e) => setAuthor(e.target.value)} /></label></section>
+      <section><h3>限制</h3>
+        <label className="shop-field"><span>看哪個時段</span><select value={period} onChange={(e) => { setPeriod(e.target.value as PeriodId); setNeeds({}); }}>{PERIODS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label className="shop-field"><span>車輛上限</span><span className="slide"><input type="range" {...fleetRange(base)} value={fleet} onChange={(e) => setFleet(+e.target.value)} /><b>{fleet} {unitOf(def.line)}</b></span></label>
+        <label className="shop-field"><span>建設額度</span><select value={fund ?? 'all'} onChange={(e) => setFund(e.target.value === 'all' ? null : +e.target.value)}><option value="all">不限</option>{funds.map((k) => <option key={k} value={k}>{k ? `最多 ${k} 億` : '不能蓋任何設施'}</option>)}</select></label>
+        <label><input type="checkbox" checked={passing} onChange={() => setPassing(!passing)} />不能新蓋待避線與增建軌道</label><label><input type="checkbox" checked={services} onChange={() => setServices(!services)} />不能加新的車種</label></section></div></details>
+    {bad && <p className="warn">你現在的班表不符合這些限制：{bad}</p>}
+    <section><h3>3　自己過關</h3><p>接下來從開局重玩一次。自己過了，才能傳給別人。{periodOf(period).name}的要求：{on.length ? on.map((kind) => needText({ kind, max: needs[kind]! }, def, period)).join('、') : '還沒選'}。</p>
       <button className="txt on fwd" disabled={busy} onClick={make}>{busy ? '正在檢查' : '開始'}<NextIcon /></button>{note && <p className="warn" role="alert" ref={(e) => e?.scrollIntoView({ block: 'nearest' })}>{note}</p>}</section>
   </div></Sheet>;
 }

@@ -69,7 +69,9 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     const x = tight[0];
     return no('dwell', `${plan.services[x.service].name}在${name(x.station)}停 ${x.set} 秒，來不及上下車，需要 ${x.need} 秒${tight.length > 1 ? `。共 ${tight.length} 站不足` : ''}。`);
   }
-  if (r.localMin > level.local.max) return no('local', `${level.local.label}平均要 ${r.localMin.toFixed(1)} 分，超過 ${level.local.max} 分的上限。`);
+  // 和畫面上一樣取到小數一位，才不會寫著 29.0 分卻說超過 29 分
+  const local = Math.round(r.localMin * 10) / 10;
+  if (local > level.local.max) return no('local', `${level.local.label}平均要 ${local.toFixed(1)} 分，比上限 ${level.local.max} 分多 ${(local - level.local.max).toFixed(1)} 分。`);
   const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
   let achieved = 0;
   for (const g of level.goals) {
@@ -106,7 +108,7 @@ export function judgeDay(am: Verdict, pm: Verdict | null, level: Level): DayVerd
 export function extrasMet(level: Level, v: Verdict, r: Result): string[] {
   const base = level.goals.at(-1)!, peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, local = Math.round(r.localMin * 10) / 10;
   if (v.blocked || peak > base.peak || far > (base.far ?? Infinity)) return [];
-  return level.extras.filter((x) => peak <= (x.peak ?? Infinity) && far <= (x.far ?? Infinity) && local <= (x.local ?? Infinity)).map((x) => x.id);
+  return level.extras.filter((x) => peak <= (x.peak ?? Infinity) && far <= (x.far ?? Infinity) && local <= (x.local ?? Infinity) && (!x.spot || Math.round((r.spotMin?.[x.spot.i] ?? Infinity) * 10) / 10 <= x.spot.max)).map((x) => x.id);
 }
 
 /** 主要方向上，每小時有多少人搭乘的車會擠到 pct% 以上 */

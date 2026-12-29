@@ -57,13 +57,13 @@ function expand(line: Line, plan: Plan, /** 不借用袋狀軌待避 */ spare = 
 }
 
 /** 哪裡能超車。i、j 是點的編號，real 換成實際位置 */
-export interface Tracks { line: Line; four: number[]; at: (i: number) => number; has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; quad: (i: number, j: number) => boolean; /** 由 i 開到 j 之後，增建的軌道是不是還繼續；分岔後每條支線都有才算 */ on: (i: number, j: number) => boolean; /** 是不是分岔站 */ fork: (i: number) => boolean; /** 兩點之間是實際的哪個區間 */ sec: (i: number, j: number) => number }
+export interface Tracks { line: Line; four: number[]; at: (i: number) => number; has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; /** 只有慢車軌有月台的站，快車軌也加蓋了月台 */ wide: (i: number) => boolean; quad: (i: number, j: number) => boolean; /** 由 i 開到 j 之後，增建的軌道是不是還繼續；分岔後每條支線都有才算 */ on: (i: number, j: number) => boolean; /** 是不是分岔站 */ fork: (i: number) => boolean; /** 兩點之間是實際的哪個區間 */ sec: (i: number, j: number) => number }
 export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning: Set<number>, /** 有些待避線只有一個方向能用 */ dir?: Dir): Tracks {
   const { platform, quad, points } = plan.hardware, at = (i: number) => (real ? real[i] : i), passing = line.oneway && dir ? plan.hardware.passing.filter((i) => (line.oneway![i] ?? dir) === dir) : plan.hardware.passing;
   const loop = new Set([...passing, ...Object.entries(points).flatMap(([k, v]) => (v === 'siding' && !turning.has(+k + 0.5) ? [+k + 0.5] : []))]), wide = new Set(platform), four = new Set(quad);
   const has = (i: number) => loop.has(at(i));
   // 待避線只有一座月台：通過的車可以超車，兩班都要停就得有多月台
-  return { line, four: quad, at, has, lets: (i, stops) => has(i) && (!stops || wide.has(at(i))), quad: !four.size ? () => false : (i, j) => four.has(sectionOf(at(i), at(j))),
+  return { line, four: quad, at, has, lets: (i, stops) => has(i) && (!stops || wide.has(at(i))), wide: (i) => wide.has(i), quad: !four.size ? () => false : (i, j) => four.has(sectionOf(at(i), at(j))),
     on: !four.size ? () => false : (i, j) => { const v = at(j); if (!Number.isInteger(v)) return four.has(Math.floor(v)); if (j < i) return four.has(v - 1); const next = kidsOf(line, v); return next.length > 0 && next.every((c) => four.has(c - 1)); },
     fork: (i) => isFork(line, at(i)), sec: (i, j) => sectionOf(at(i), at(j)) };
 }
@@ -72,11 +72,16 @@ const byDir = <T,>(line: Line, make: (dir: Dir) => T) => { const up = make(1), d
 /** 停站較少的車走增建的軌道 */
 export const isFast = (line: Tree, s: Service, sidings?: Set<number>) => s.skip.some((i) => i > s.from && i < s.to && within(s, i, line) && !sidings?.has(i));
 
-/** 有些站只有慢車軌有月台時，這班車走快車軌的區間：兩個大站之間，沒有月台的站全部不停才行。stops 是實際的站號 */
-export const outerOf = (line: Line, quad: number[], path: number[], stops: Set<number>, fast: boolean): number[] => path.slice(1).flatMap((b, r) => {
+/**
+ * 有些站只有慢車軌有月台時，這班車走快車軌的區間：兩個大站之間，快車軌沒有月台的站全部不停才行。每站停的車一律走慢車軌。
+ * stops 是實際的站號；wide 是快車軌也加蓋了月台的站
+ */
+export const outerOf = (line: Line, quad: number[], path: number[], stops: Set<number>, fast: boolean, wide: (i: number) => boolean): number[] => path.slice(1).flatMap((b, r) => {
   const k = sectionOf(path[r], b), ends = sidesOf(line, k + 0.5), g = line.slowOnly!.find((l) => ends.some((i) => l.includes(i)));
-  return quad.includes(k) && (g ? !g.some((i) => stops.has(i)) : fast) ? [k] : [];
+  return quad.includes(k) && (g ? outside(g.filter((i) => path.includes(i)), (i) => stops.has(i), wide) : fast) ? [k] : [];
 });
+/** 一段裡的站：停的都有快車軌月台，而且至少有一站不停，才走快車軌 */
+export const outside = (l: number[], stops: (i: number) => boolean, wide: (i: number) => boolean) => l.every((i) => !stops(i) || wide(i)) && l.some((i) => !stops(i));
 /** 離開各站後走哪一條軌道，排班時用：區間編號 × 2，快車軌再加 1 */
 const lanesOf = (path: number[], outer: number[], tracks: Tracks) => { const out: number[] = []; path.slice(1).forEach((j, r) => { const k = tracks.sec(path[r], j); out[path[r]] = k * 2 + (outer.includes(k) ? 1 : 0); }); return out; };
 
@@ -128,7 +133,7 @@ function clash(a: { arr: number; dep: number; next: number; /** 在 j 停不停 
 /** 一種車往一個方向的走法：各站停不停、停幾秒、到下一站幾秒。只換發車時刻時都不變 */
 const wayOf = (line: Line, s: Service, dir: Dir, tracks: Tracks, sidings: Set<number>, p: Params) => {
   const first = dir > 0 ? s.from : s.to, last = dir > 0 ? s.to : s.from, path = pathOf(line, first, last), halts = path.map((i) => stopsAt(s, i, line));
-  const outer = line.slowOnly && outerOf(tracks.line, tracks.four, path.map(tracks.at), new Set(path.filter((_, r) => halts[r]).map(tracks.at)), isFast(line, s, sidings));
+  const outer = line.slowOnly && outerOf(tracks.line, tracks.four, path.map(tracks.at), new Set(path.filter((_, r) => halts[r]).map(tracks.at)), isFast(line, s, sidings), tracks.wide);
   return { n: line.stations.length, first, last, path, halts, fast: outer ? outer.length > 0 : isFast(line, s, sidings), outer, lanes: outer && lanesOf(path, outer, tracks), stays: path.map((i, r) => (r && halts[r] ? dwellAt(s, i, p) : 0)), times: path.map((i, r) => (r + 1 < path.length ? runTime(line, s, i, path[r + 1], p) : 0)), quad: path.map((i, r) => r + 1 < path.length && tracks.quad(i, path[r + 1])) };
 };
 

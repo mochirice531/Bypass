@@ -46,7 +46,7 @@ export interface Line {
   flip?: { at: number; to: number; time: number };
   /** 待避線只有一個方向能用的站：站 → 方向 */
   oneway?: Record<number, Dir>;
-  /** 增建軌道上沒有月台的站，依大站分段；整段都不停的車走快車軌，停任何一站就走慢車軌。沒有寫就是有通過站的車都走快車軌 */
+  /** 增建軌道上沒有月台的站，依大站分段；整段都不停的車走快車軌，停任何一站就走慢車軌；快車軌加蓋月台（hardware.platform）的站可以停。沒有寫就是有通過站的車都走快車軌 */
   slowOnly?: number[][];
   /** 在地下的車站，施工較貴 */
   under?: number[];
@@ -90,7 +90,7 @@ export interface Hardware {
   /** 兩站之間的設備，索引 k 表示 k 站到 k+1 站；有支線時是 k+1 站的上游到 k+1 站 */
   points: Record<number, Points>;
   passing: number[]; // 有待避線的站：通過的快車可以超車，要停靠的快車不行
-  platform: number[]; // 其中改建成多月台的站：快慢車同時停靠，換車更快
+  platform: number[]; // 其中改建成多月台的站：快慢車同時停靠，換車更快。line.slowOnly 的站不必有待避線，表示快車軌也蓋了月台
   quad: number[]; // 增建軌道的區間：索引 k 表示 k 站到 k+1 站，快車走外側兩股
   long: boolean; // 月台與車輛加長
   signal?: true; // 號誌更新：兩班車可以隔得更近。只有 params.quick 的路線才有
@@ -171,4 +171,6 @@ export interface Result {
   need: (number | null)[][];
   farMin: number;
   localMin: number;
+  /** 只有慢車軌有月台的站：從各站上車的人平均幾分到 */
+  spotMin?: Record<number, number>;
 }

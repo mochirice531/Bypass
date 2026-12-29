@@ -12,7 +12,7 @@ const make = (id: string, line: Own, title: string, text: string, tune: Partial<
 const bare = { fund: 0, passing: true, services: false };
 /**
  * 官方挑戰：和玩家出的題目用同一套格式。數字由試算訂出，主線最後一級的解法都過不了（tests/task.test.ts），要重新想。
- * 完成那條線的基本目標後出現。
+ * 第一題學完新手教學就能玩，其他的完成那條線的基本目標後開放（src/ui/tasks.ts 的 opened）。
  */
 export const TASKS: Task[] = [
   make('o-r1', 'R', '人多三成', '早上多了三成的人，卻沒有錢蓋東西，也不能多用車。', { people: 1.3, fleet: 28 }, { limits: bare, needs: [{ kind: 'crowd', max: 130 }, { kind: 'fleet', max: 27 }], answer: plan('R', ['short', 5, { from: 0, to: 21 }], ['full', 10]) }),

@@ -9,7 +9,7 @@ import { openTask, packTask } from '../data/taskFile.ts';
 import { TASKS } from '../data/tasks.ts';
 import { SLOTS } from './box.ts';
 import { giveFile, register } from './own.ts';
-import { saveOf, saving } from './save.ts';
+import { learned, saveOf, saving } from './save.ts';
 
 /** 一題的進度。官方挑戰只存進度，題目用程式裡的 */
 export interface Quest {
@@ -46,7 +46,10 @@ export const keepQuest = (id: string, patch: Partial<Quest>) => save(quests().ma
 /** 收到的題目：已經有同一題就沿用進度 */
 export function addTask(task: Task, mine: boolean): boolean { lineFor(task); return quest(task.id) ? true : save([begin(task, mine), ...quests()]); }
 export const dropTask = (id: string) => save(quests().filter((q) => q.task.id !== id));
-/** 官方挑戰：完成那條線的基本目標後出現 */
+/** 【第一題】學完新手教學就能玩，其他的完成那條線的基本目標後開放 */
+export const FIRST = 'o-r1';
+export const opened = (t: Task) => !official(t.id) || cleared(t.line) || (t.id === FIRST && learned());
+/** 有沒有完成那條線的基本目標 */
 export const cleared = (id: LineId) => { if (isOwn(id)) return true; const p = saveOf(systemOf(id)).lines[id]; return !!p && (p.all || p.best >= LINES[id]!.course.goals.length); };
 export const exportTask = (t: Task) => giveFile(packTask(t), `題目-${t.title}`);
 

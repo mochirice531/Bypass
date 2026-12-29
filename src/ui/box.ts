@@ -51,8 +51,10 @@ export function keepBox(patch: Partial<BoxSave>): boolean {
 /** 刪掉一條線的沙盒 */
 export const dropBox = (id: LineId) => { const { [id]: _, ...lines } = boxNow().lines; return keepBox({ lines, ...(box!.last === id && { last: null }) }); };
 export const boxOf = (def: LineDef): BoxLine => boxNow().lines[def.id] ?? newLine(def);
-/** 完成任何一條路線的基本目標後開放；已經開放全部工具的人本來就能自由玩 */
-export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lines).some(([id, p]) => !!p && (p.all || p.best >= LINES[id as LineId]!.course.goals.length)));
+/** 【沙盒與路線工坊，任何一條線達成幾級後開放】 */
+export const BOX_AT = 3;
+/** 目標比較少的路線，全部做完也算；已經開放全部工具的人本來就能自由玩 */
+export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lines).some(([id, p]) => !!p && (p.all || p.best >= Math.min(BOX_AT, LINES[id as LineId]!.course.goals.length))));
 /** 主線目前的班表，只讀取。還沒玩過就沒有 */
 export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? p : null; };
 

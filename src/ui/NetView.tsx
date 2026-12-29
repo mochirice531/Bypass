@@ -8,7 +8,7 @@ import { jointAt, nameOver, NETWORK, parentOf, sectionPath, SHORT, SIZE, systemO
 import { calm, current, live as daily, subscribe } from './clock.ts';
 import { EventIcon, STAR } from './icons.tsx';
 import { useLine, useTheme } from './line.ts';
-import { bandOrder, crowdShade, handOver, linkInfo, LinkMark, midOf, passOn, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
+import { bandOrder, crowdShade, handOver, linkInfo, LinkMark, laneLabel, laneSpots, midOf, passOn, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
 import { LINES } from '../data/lines/index.ts';
 import { CROWD } from '../core/live.ts';
@@ -330,12 +330,12 @@ interface Props {
   tools: Set<Tool>; marks?: Marks;
   /** 其他可以玩的路線，點了就換過去 */ others: LineId[]; pale: LineId[]; locked: LineId[];
   /** 跨線橫渡線：可以蓋或已經蓋好才有 */ junction?: JunctionProp;
-  onLine: (id: LineId) => void; /** 用滾輪縮放時，貼著車站的面板要收起來 */ onMove?: () => void; onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void;
+  onLine: (id: LineId) => void; /** 用滾輪縮放時，貼著車站的面板要收起來 */ onMove?: () => void; onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; /** 換快車軌或慢車軌 */ onLane?: (service: number, stations: number[], fast: boolean) => void;
 }
 
 /** 路網圖：在整座城市的路網裡編輯目前的路線 */
 export const NetView = memo(function NetView(props: Props) {
-  const { mode, plan, dir, shown, width: W, room, tools, others, pale, locked, onLine, onMove, onPick, onToggleStop } = props;
+  const { mode, plan, dir, shown, width: W, room, tools, others, pale, locked, onLine, onMove, onPick, onToggleStop, onLane } = props;
   const def = useLine(), theme = useTheme(), id = def.id, sys = systemOf(id), size = SIZE[sys], keep = theme.keep === 'left' ? -1 : 1, boxed = theme.stops === 'frame', n = def.line.stations.length, stations = def.line.stations, H = Math.max(260, room), color = LINE_INFO[id].color;
   const geo = useMemo(() => geoOf(NETWORK[id], n), [id, n]), short = useMemo(() => Math.min(...geo.secs.map((c) => c.z - c.a)), [geo]);
   const leaves = useMemo(() => leavesOf(def.line), [def]);
@@ -601,12 +601,16 @@ export const NetView = memo(function NetView(props: Props) {
         );
       })}
     </>;
-    if (near && tools.has('stops')) hits = bands.map(({ s, k: service }, j) => stations.map((st, i) => {
+    if (near && tools.has('stops')) hits = <>{bands.map(({ s, k: service }, j) => stations.map((st, i) => {
       if (!linked(def.line, i, s.to)) return null; // 另一條支線的站：要換支線，用下面的起訖站
       if (s.link && i <= s.from) return null; // 直通車在跨線站固定停車，也不開往另一頭
       const on = stopsAt(s, i, def.line), least = on && stations.filter((_, v) => stopsAt(s, v, def.line)).length <= 2, label = least ? `${s.name}至少要停兩站` : on ? `${s.name}取消停靠${st.name}` : `${s.name}停靠${st.name}`;
       return <path key={`${s.id}-${i}`} className="nv-hit" d={cell(i, O(j))} strokeWidth={pitch} aria-label={label} aria-pressed={on} {...activate(() => onToggleStop(service, i))}><title>{label}</title></path>;
-    }));
+    }))}
+    {onLane && bands.flatMap(({ s, k: service }, j) => laneSpots(s, def.line, hw.platform).map((p) => {
+      const c = geo.secs[p.b - 1], at = pointOf(R[c.run], (c.a + c.z) / 2, O(j)), label = laneLabel(s.name, p, def.line, hw.platform);
+      return <g key={`${s.id}-lane${p.a}`} className={`lane ${p.fast ? 'fast' : ''}`} transform={`translate(${N(at.x)},${N(at.y)}) scale(${+(q / k).toFixed(5)})`} aria-label={label} aria-pressed={p.fast} {...activate(() => onLane(service, p.stations, !p.fast))}><title>{label}</title><rect className="hit" x={-9} y={-9} width={18} height={18} /><rect x={-7.5} y={-7.5} width={15} height={15} rx={2} /><text y={4.3} textAnchor="middle">{p.fast ? '快' : '慢'}</text></g>;
+    }))}</>;
   } else body = <>{under(0, (2 * TRACK.main + 7) * c)}{weld([-TRACK.main * c, TRACK.main * c], Math.max(3 * c, 2 / k))}<Rails {...{ geo, plan, color, c, near, all, keep }} leaves={leaves} /></>;
   if (mode === 'hard' && near) hits = <>
     {stations.map((s, i) => <path key={i} className="nv-hit" data-hint={hw.passing[0] === i ? 'loop' : undefined} d={about(i, Math.min(14 * c, 0.26 * short))} strokeWidth={60 * c} aria-label={`${s.name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title></path>)}

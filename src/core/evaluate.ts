@@ -4,7 +4,7 @@ import { assignBoth } from './assign.ts';
 import { stopsOf } from './edit.ts';
 import { buildOD } from './demand.ts';
 import { buildTrains, checkTrains, fleetSize } from './schedule.ts';
-import { flips, hops, isEnd, stopsAt, within } from './route.ts';
+import { flips, hops, isEnd, slowOnly, stopsAt, within } from './route.ts';
 import { ratioAt } from './cars.ts';
 import { missingTurns } from './hardware.ts';
 import { price } from './trust.ts';
@@ -87,7 +87,7 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
   const exact = (add: number[]) => { const k = key(add); if (!real.has(k)) { const v = settle(line, level, { services, hardware: built(add) }, q); real.set(k, { left: v.conflicts.length, peak: v.peak?.value ?? Infinity, far: v.farMin }); } return real.get(k)!; };
   // 待避線只讓通過的車超車，所以要找快車通過、慢車停靠的站
   const inside = (s: Service, i: number) => i > s.from && i < s.to && within(s, i, line);
-  const sites = line.stations.map((_, i) => i).filter((i) => !isEnd(line, i) && !hw.passing.includes(i) && services.some((s) => inside(s, i) && !stopsAt(s, i, line)) && services.some((s) => inside(s, i) && stopsAt(s, i, line)));
+  const sites = line.stations.map((_, i) => i).filter((i) => !isEnd(line, i) && !slowOnly(line, i) && !hw.passing.includes(i) && services.some((s) => inside(s, i) && !stopsAt(s, i, line)) && services.some((s) => inside(s, i) && stopsAt(s, i, line)));
   const search = (room: number): Omit<Advice, 'sites'> | null => {
     let beam: number[][] = [[]], best: (Omit<Advice, 'sites'> & { peak: number }) | null = null;
     /** 能解開的優先，再來是撞線少的，再來是不擠的 */
@@ -166,5 +166,6 @@ export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: 
       i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / (p.doorRate * (line.cars ? Math.min(ratioAt(line, s, i, 1), ratioAt(line, s, i, -1)) : 1)) + (s.couple?.at === i ? line.cars?.time ?? 0 : 0) + (line.flip?.at === i && flips(line, s) ? line.flip.time : 0)) : null)),
     farMin: meanMinutes(od, (level.far.back ? down : up).time, level.far.from, level.far.to),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
+    ...(line.slowOnly && { spotMin: Object.fromEntries(line.slowOnly.flat().map((i) => [i, meanMinutes(od, up.time, [i], null)])) }),
   };
 }

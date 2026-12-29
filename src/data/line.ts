@@ -12,7 +12,7 @@ export type { LineId } from './network.ts';
 /** far：遠程旅客平均幾分內到達；wait：從別線轉來的人平均等幾分內的車；reserve：要留下幾組預備車 */
 export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number }
 /** 達成全部目標後的進階要求；順序不限，各給 1 億。都要先符合最後一級的混雜率與遠程時間，不要求預備車 */
-export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number }
+export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number; /** 從某一站上車的人，平均幾分內到。只能用在 line.slowOnly 的站 */ spot?: { i: number; max: number } }
 export interface Level {
   start: Plan;
   fleet: number; // 車輛上限

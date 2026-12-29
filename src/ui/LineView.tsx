@@ -12,6 +12,7 @@ import { EXTRA_COLOR, places } from '../core/surge.ts';
 import { linePoses, TRACK, trackPoses, type Pose, halfOf } from '../core/pose.ts';
 import type { Tool } from '../core/unlock.ts';
 import { shortDwells } from '../core/goals.ts';
+import { laneParts } from '../core/edit.ts';
 import { hops, isEnd, leavesOf, linked, parentOf, stopsAt, within } from '../core/route.ts';
 import type { Theme } from '../theme.ts';
 import { LINE_INFO } from './NetMap.tsx';
@@ -38,7 +39,7 @@ interface Props {
   /** 平行排列：上下相鄰的路線 */
   up?: LineId; down?: LineId; onLine?: (id: LineId) => void;
   /** 跨線橫渡線：可以蓋或已經蓋好才有 */ junction?: JunctionProp;
-  onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; strip: Strip; onStrip: (s: Strip) => void; onFillDwell: () => void;
+  onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; /** 換快車軌或慢車軌 */ onLane?: (service: number, stations: number[], fast: boolean) => void; strip: Strip; onStrip: (s: Strip) => void; onFillDwell: () => void;
 }
 
 /**
@@ -224,9 +225,13 @@ function LiveLayer({ at: cross, keep, W, H, dir, x, y, top, step, track, surge, 
   return <canvas ref={ref} className="layer" style={{ width: W * z, height: H * z }} aria-hidden="true" />;
 }
 
+/** 路線圖上標「快」「慢」的地方：每一段中間的兩站之間 */
+export const laneSpots = (s: Plan['services'][number], line: Line, platform: number[]) => laneParts(s, line, platform).map((p) => ({ ...p, a: p.stations[p.stations.length / 2 - 1], b: p.stations[p.stations.length / 2] }));
+export const laneLabel = (name: string, p: { stations: number[]; fast: boolean }, line: Line, platform: number[]) => { const l = p.stations.filter((i) => p.fast || !platform.includes(i)).map((i) => line.stations[i].name).join('、'); return p.fast ? `${name}走快車軌，改回慢車軌就每站停${l}` : `${name}走慢車軌，改走快車軌就不停${l}`; };
+
 export const LineView = memo(function LineView(props: Props) {
   const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy, junction } = props;
-  const { links: all, id: lineId } = useLine(), tag = LINE_INFO[lineId], upright = theme.labels === 'upright', frame = theme.stops === 'frame', keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', marks = props.marks?.filter((m) => mode !== 'system' || m.site);
+  const { onLane } = props, { links: all, id: lineId } = useLine(), tag = LINE_INFO[lineId], upright = theme.labels === 'upright', frame = theme.stops === 'frame', keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', marks = props.marks?.filter((m) => mode !== 'system' || m.site);
   const n = line.stations.length, starts = useMemo(() => branchStarts(line), [line]), cols = n + starts.length, bands = bandOrder(plan), dots = dotOrder(plan, line), BH = 17, GAP = 2, RH = route ? 12 : 22;
   const links = (s: string) => (airy && route ? all[s] ?? [] : []);
   // 站名斜排 45 度，色點與轉乘標示越多越高；直排時由下往上是站名、色點、轉乘
@@ -416,6 +421,11 @@ export const LineView = memo(function LineView(props: Props) {
             <title>{label}</title>
           </rect>
         );
+      }))}
+      {/* 走哪一條軌道 */}
+      {onLane && !inner && tools.has('stops') && bands.flatMap(({ s, k }) => laneSpots(s, line, plan.hardware.platform).map((p) => {
+        const y = Y(row.get(k)!), x = (X(p.a) + X(p.b)) / 2, label = laneLabel(s.name, p, line, plan.hardware.platform);
+        return <g key={`${s.id}-lane${p.a}`} className={`lane ${p.fast ? 'fast' : ''}`} aria-label={label} aria-pressed={p.fast} {...activate(() => onLane(k, p.stations, !p.fast))}><title>{label}</title><rect className="hit" x={X(p.a) + 9} y={y - (BH + GAP) / 2} width={X(p.b) - X(p.a) - 18} height={BH + GAP} /><rect x={x - 11} y={y - 7} width={22} height={14} rx={2} /><text x={x} y={y + 4.3} textAnchor="middle">{p.fast ? '快' : '慢'}</text></g>;
       }))}
     </>;
   } else {

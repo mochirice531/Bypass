@@ -5,6 +5,8 @@ import { evaluate } from '../src/core/evaluate.ts';
 import { judge } from '../src/core/goals.ts';
 import { paramsOf } from '../src/core/params.ts';
 import { prepare, simulate, suggest } from '../src/core/surge.ts';
+import { turnAt } from '../src/core/hardware.ts';
+import { spentOn } from '../src/core/trust.ts';
 import type { Service } from '../src/core/types.ts';
 import { LINES } from '../src/data/lines/index.ts';
 import { make, WAYS, type Way } from './ways.ts';
@@ -34,14 +36,26 @@ describe('快車軌', () => {
     expect(am({ run: run(ALL) }).v).toMatchObject({ achieved: 0, blocked: 'stops' });
     expect(am({ run: [['full', 10, { skip: S }], ['express-w', 4, { skip: ALL }], ['express-w', 4, { skip: [] }], ['express-a', 4, { skip: ALL }], ['express-c', 2, { skip: ALL }]] }).v).toMatchObject({ achieved: 0, blocked: 'local' });
   }, 30000);
-  it('全部走慢車軌，遠方的人到不了第 2 級', () => { expect(am({ run: [['full', 12], ['express-w', 6], ['express-a', 4], ['express-c', 2]] }).v.achieved).toBe(1); }, 30000);
+  // 試算過 584 種班次，最快的就是第一組的 39.8 分
+  it('全部走慢車軌，遠方的人到不了第 2 級', () => { for (const n of [[10, 5, 5, 3], [10, 7, 5, 3], [8, 6, 5, 4], [12, 6, 4, 2]]) expect(am({ run: [['full', n[0]], ['express-w', n[1]], ['express-a', n[2]], ['express-c', n[3]]] }).v, String(n)).toMatchObject({ blocked: null, achieved: 1 }); }, 60000);
+  it('在 Pinner 替快車軌加蓋月台：快車停那一站仍走快車軌，那裡的人快得多', () => {
+    const w = (skip: number[], platform: number[]): Way => ({ run: [['full', 8], ['express-w', 6, { skip }], ['express-a', 6, { skip }], ['express-c', 4, { skip: S }]], hw: { platform } }), stop = ALL.filter((i) => i !== 15);
+    const a = am(w(ALL, [])), b = am(w(stop, [15])), c = am(w(stop, [])), of = (x: typeof a) => x.r.trains.find((t) => t.service === 2 && t.dir < 0)!;
+    expect([of(a), of(b), of(c)].map((t) => t.outer!.length)).toEqual([8, 8, 3]);
+    expect(b.v.blocked).toBeNull(); expect(b.r.spotMin![15]).toBeLessThan(26); expect(a.r.spotMin![15]).toBeGreaterThan(27);
+    expect(spentOn(D.line, D.level.start.hardware, b.p.hardware)).toBe(2);
+  }, 30000);
+  it('每站都停的車，月台蓋再多還是走慢車軌', () => { const { r } = am({ run: [['full', 10], ['express-w', 6], ['express-a', 4], ['express-c', 2]], hw: { platform: ALL } }); expect(r.trains.every((t) => !t.outer!.length)).toBe(true); }, 30000);
+  it('快車軌加蓋的月台不能掉頭', () => { const h = { ...D.level.start.hardware, platform: ALL }; for (const i of ALL) for (const side of ['from', 'to'] as const) expect(turnAt(D.line, h, i, side)).toEqual(turnAt(D.line, D.level.start.hardware, i, side)); });
   it('按鈕一次切換整段；端點在段裡的車沒有那一段可選', () => {
-    const w = { id: 'express-w', ...D.templates['express-w'] } as Service, parts = laneParts(w, D.line);
+    const w = { id: 'express-w', ...D.templates['express-w'] } as Service, parts = laneParts(w, D.line, []);
     expect(parts.map((x) => [x.from, x.to, x.fast])).toEqual([[10, 13, false], [13, 18, false]]);
-    const fast = setLane(w, N, true, D.line); expect(fast.skip).toEqual(N); expect(laneParts(fast, D.line).map((x) => x.fast)).toEqual([false, true]);
-    expect(setLane(fast, N, false, D.line).skip).toEqual([]);
-    expect(laneParts({ ...w, to: 15 }, D.line).map((x) => x.from)).toEqual([10]);
-    expect(laneParts({ id: 'full', ...D.templates.full } as Service, D.line)).toHaveLength(1);
+    const fast = setLane(w, N, true, D.line, []); expect(fast.skip).toEqual(N); expect(laneParts(fast, D.line, []).map((x) => x.fast)).toEqual([false, true]);
+    expect(setLane(fast, N, false, D.line, []).skip).toEqual([]);
+    expect(laneParts({ ...w, to: 15 }, D.line, []).map((x) => x.from)).toEqual([10]);
+    expect(laneParts({ id: 'full', ...D.templates.full } as Service, D.line, [])).toHaveLength(1);
+    // 快車軌有月台的站留著停；全部都有時就全部不停
+    expect(setLane(w, N, true, D.line, [15]).skip).toEqual([14, 16, 17]); expect(laneParts(setLane(w, N, true, D.line, [15]), D.line, [15])[1].fast).toBe(true); expect(setLane(w, N, true, D.line, N).skip).toEqual(N);
   });
   it('別的路線沒有這條規則', () => { for (const d of Object.values(LINES)) if (d.id !== 'ML') expect(d.line.slowOnly, d.id).toBeUndefined(); });
 });

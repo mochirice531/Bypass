@@ -1,6 +1,7 @@
 import type { Line, Service } from './types.ts';
 import { tidy } from './cars.ts';
 import { linked, routeOf, stopsAt, type Tree } from './route.ts';
+import { outside } from './schedule.ts';
 
 // 有支線的路線，下面幾個函式一定要給 line
 export const stopsOf = (s: Service, line?: Tree) => routeOf(s, line).filter((i) => stopsAt(s, i, line));
@@ -19,10 +20,10 @@ export function toggleStop(s: Service, i: number, line?: Tree): Service {
   return withStops(s, l.includes(i) ? l.filter((x) => x !== i) : [...along(l, i, line), i], line);
 }
 
-/** 只有慢車軌有月台的站，依大站分段：這種車會經過的每一段，和現在是不是整段不停（走快車軌）。起訖站在段裡的不算 */
-export const laneParts = (s: Service, line: Line) => (line.slowOnly ?? []).flatMap((l) => { const path = routeOf(s, line), a = path.indexOf(l[0]) - 1, b = path.indexOf(l.at(-1)!) + 1; return a >= 0 && b > 0 && b < path.length ? [{ stations: l, from: path[a], to: path[b], fast: l.every((i) => s.skip.includes(i)) }] : []; });
-/** 一整段改走快車軌（沒有月台的站都不停）或慢車軌（每站停） */
-export const setLane = (s: Service, stations: number[], fast: boolean, line: Line): Service => withStops(s, [...stopsOf(s, line).filter((i) => !stations.includes(i)), ...(fast ? [] : stations)], line);
+/** 只有慢車軌有月台的站，依大站分段：這種車會經過的每一段，和現在是不是走快車軌。起訖站在段裡的不算。platform 是快車軌也有月台的站 */
+export const laneParts = (s: Service, line: Line, platform: number[]) => (line.slowOnly ?? []).flatMap((l) => { const path = routeOf(s, line), a = path.indexOf(l[0]) - 1, b = path.indexOf(l.at(-1)!) + 1; return a >= 0 && b > 0 && b < path.length ? [{ stations: l, from: path[a], to: path[b], fast: outside(l, (i) => !s.skip.includes(i), (i) => platform.includes(i)) }] : []; });
+/** 一整段改走快車軌（只停快車軌也有月台的站；全部都有時就全部不停）或慢車軌（每站停） */
+export const setLane = (s: Service, stations: number[], fast: boolean, line: Line, platform: number[]): Service => { const keep = stations.filter((i) => platform.includes(i)); return withStops(s, [...stopsOf(s, line).filter((i) => !stations.includes(i)), ...(!fast ? stations : keep.length < stations.length ? keep : [])], line); };
 
 /** 用選單指定端點。每站都停的車種延長後仍然每站停；本來就有通過站的，延長的部分通過。縮短時取消範圍外的站 */
 export function setEnd(s: Service, side: 'from' | 'to', i: number, line?: Tree): Service {

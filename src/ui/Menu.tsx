@@ -8,7 +8,7 @@ import { Credits } from './Credits.tsx';
 import { ArrowIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { AIRY, readPref, savePref } from './prefs.ts';
-import { boxOpen } from './box.ts';
+import { BOX_AT, boxOpen } from './box.ts';
 import { adopt, download, lastPlayed, learned, mayAdopt, pickFile, saveOf } from './save.ts';
 import { isMuted, play, setMuted } from './sound.ts';
 
@@ -26,8 +26,8 @@ export function Menu({ onLine, onStart, onBox, onShop, onTasks, onFile, bad }: {
           <button className="go" onClick={onStart}><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></button>
           {last && def && <button onClick={() => onLine(last.id)}>繼續上次<small>{def.line.name}，目標 {last.best} / {def.course.goals.length}</small><Badge id={last.id} /></button>}
           <button onClick={onTasks}>挑戰<small>解別人出的題，也能自己出題</small></button>
-          <button disabled={!free} onClick={onBox}>沙盒<small>{free ? '不限額度，人數與車輛自己調' : '完成一條路線的目標後開放'}</small></button>
-          <button disabled={!free} onClick={() => onShop()}>路線工坊<small>{free ? '改一條自己的路線，傳給朋友玩' : '完成一條路線的目標後開放'}</small></button>
+          <button disabled={!free} onClick={onBox}>沙盒<small>{free ? '不限額度，人數與車輛自己調' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
+          <button disabled={!free} onClick={() => onShop()}>路線工坊<small>{free ? '改一條自己的路線，傳給朋友玩' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
           <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>
         </>}
         {lesson && <button onClick={onFile}>打開朋友的檔案<small>題目或路線，不必先玩教學</small></button>}

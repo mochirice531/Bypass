@@ -2,7 +2,7 @@ import type { Dir, Hardware, Line, Plan, Train } from './types.ts';
 import type { Params } from './params.ts';
 import { HOUR } from './params.ts';
 import { dwellAt } from './schedule.ts';
-import { ahead, isEnd, isFork, isLeaf, kidsOf, pathOf, sectionOf } from './route.ts';
+import { ahead, isEnd, isFork, isLeaf, kidsOf, pathOf, sectionOf, slowOnly } from './route.ts';
 
 /**
  * 正線規則：
@@ -39,7 +39,8 @@ function turnFrom(line: Line, hw: Hardware, station: number, side: 'from' | 'to'
   // 兩種都有時用多月台：掉頭較快，袋狀軌也空出來停車
   // 「/」在進站前切到對向的外側軌道；「\」停進自己的外側軌道，離站時才切過去；「x」兩種都行，先選不擋尖峰方向的，排班時再逐班換成空著的那股（Train.alt）
   const dir = side === 'to' ? 1 : -1;
-  if (hw.platform.includes(station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== (line.first ?? line.peakDir)) ? 'same' : 'opp' };
+  // 快車軌加蓋的月台不接橫渡線，不能掉頭
+  if (hw.platform.includes(station) && !slowOnly(line, station) && crossover) return { kind: 'loop', cross: approach === '\\' || (approach === 'x' && dir !== (line.first ?? line.peakDir)) ? 'same' : 'opp' };
   if (hw.points[beyondAt] === 'siding') return { kind: 'siding', section: beyondAt };
   return null;
 }

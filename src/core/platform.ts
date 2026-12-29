@@ -1,5 +1,5 @@
 import type { Dir, Service } from './types.ts';
-import { kidsOf } from './route.ts';
+import { kidsOf, slowOnly } from './route.ts';
 import { BOARD, type SurgeBase, type Trip } from './surge.ts';
 
 /**
@@ -20,7 +20,7 @@ const LEAVE = 40; // 【終點站下車後多久開走】
 const CLEAR = 20; // 【後車進站前幾秒要開走】
 
 /** 有沒有外側軌道：待避線，或前後兩段都增建了軌道 */
-export const hasOuter = (b: SurgeBase, i: number) => { const h = b.plan.hardware; return h.passing.includes(i) || (!b.line.slowOnly?.some((l) => l.includes(i)) && h.quad.includes(i - 1) && kidsOf(b.line, i).some((c) => h.quad.includes(c - 1))); };
+export const hasOuter = (b: SurgeBase, i: number) => { const h = b.plan.hardware; return h.passing.includes(i) || ((!slowOnly(b.line, i) || h.platform.includes(i)) && h.quad.includes(i - 1) && kidsOf(b.line, i).some((c) => h.quad.includes(c - 1))); };
 
 /** 依進站順序列出一個方向的每班車 */
 export function visits(b: SurgeBase, trips: { trip: Trip; tag?: number }[], i: number, dir: Dir): Visit[] {
