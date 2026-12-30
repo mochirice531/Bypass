@@ -102,7 +102,7 @@ export function gapText(line: Line, level: Level, plan: Plan, r: Result, g: Goal
   if (g.joined && !line.parent) return '這一段排好了，支線可以接進來了。';
   if (peak > g.peak && r.peak) {
     const s = r.peak.section, u = parentOf(line, s + 1), [a, b] = line.peakDir > 0 !== !!line.against?.includes(s) ? [u, s + 1] : [s + 1, u];
-    return `最擠的是${plan.services[r.peak.service].name}，${line.stations[a].name}到${line.stations[b].name} ${peak}%。目標是 ${g.peak}%。`;
+    return `最擠的是${plan.services[r.peak.service].name}，${line.stations[a].name}到${line.stations[b].name}。要降到 ${g.peak}% 以下。`;
   }
   if (g.far && far > g.far) return `不擠了，但${level.far.label}平均要 ${far.toFixed(1)} 分，目標是 ${g.far} 分。`;
   if (g.wait && wait > g.wait) return `從別線轉來的人平均等 ${wait.toFixed(1)} 分，目標是 ${g.wait} 分。`;

@@ -1,19 +1,19 @@
 /* 對準轉乘：環狀線等看轉乘時間的路線 */
 .meets{margin-bottom:14px;border-bottom:1px solid #DAD7D0;padding-bottom:6px}
-.meets h3{margin:0 0 8px;font-size:15px}
-.meets h3 small{margin-left:14px;font-weight:400;font-size:12px;color:#5F5B54}
+.meets h3{margin:0 0 8px;font-size:var(--t-lead)}
+.meets h3 small{margin-left:14px;font-weight:400;font-size:var(--t-note);color:#5F5B54}
 .meets h3 i{display:inline-block;vertical-align:middle;margin-right:4px}
 .meets h3 .dot{width:9px;height:9px;border-radius:50%;background:#6B655C}
 .meets h3 .bar{width:18px;height:6px;background:#C9C4BA}
 .meets h3 .go{width:3px;height:14px;background:#111}
 .meet-way{margin-bottom:12px}
-.meet-head{display:flex;align-items:center;gap:14px;min-height:36px;font-size:14px}
+.meet-head{display:flex;align-items:center;gap:14px;min-height:36px;font-size:var(--t-body)}
 .meet-head .step output{min-width:88px;text-align:center}
 .meet{display:grid;grid-template-columns:210px 1fr 62px;align-items:center;gap:12px;height:34px}
-.meet>span{font-size:14px;font-weight:700;white-space:nowrap}
-.meet>span small{margin-left:8px;font-weight:400;font-size:12px;color:#5F5B54}
-.meet>output{text-align:right;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
-.meet>output small{font-size:12px;font-weight:400}
+.meet>span{font-size:var(--t-lead);font-weight:700;white-space:nowrap}
+.meet>span small{margin-left:8px;font-weight:400;font-size:var(--t-note);color:#5F5B54}
+.meet>output{text-align:right;font-size:var(--t-title);font-weight:700;font-variant-numeric:tabular-nums}
+.meet>output small{font-size:var(--t-note);font-weight:400}
 .meet>output.late{color:#C40025}
 .meet-track{position:relative;height:16px;background:linear-gradient(#DAD7D0,#DAD7D0) center/100% 1px no-repeat}
 .meet-track span{position:absolute;top:calc(8px - var(--tall)/2);height:var(--tall);background:color-mix(in srgb,var(--from) 38%,#fff);border-right:3px solid #111;box-sizing:border-box;min-width:3px;transition:left .25s,width .25s}

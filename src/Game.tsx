@@ -510,7 +510,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   useFollow({ main, line: cur, plan, shown: pending ? null : part?.plan ?? null, side: !r ? null : dir === cur.peakDir ? r.up : r.down, on: docked === 'system' && !net && !meeting });
   const state = !cross || ev ? null : cross.link.built ? 'built' as const : cross.ready ? 'open' as const : null, twin1 = through && view1?.twin;
   const junction = useMemo((): JunctionProp | undefined => (cross && state ? { j: cross.j, side: cross.side, state, through, twin: twin1 || null, onOpen: (el) => open({ kind: 'junction' }, el) } : undefined), [cross?.j, state, through, twin1]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stuckText = !am || best ? '' : !jam ? verdict?.message ?? '' : `車廂擠到 ${Math.round(am.result.peak?.value ?? 0)}%，${name(jam.i)}每小時約有 ${fmt(jam.left)} 人上不了車。`;
+  const stuckText = !am || best ? '' : !jam ? verdict?.message ?? '' : `${name(jam.i)}每小時約有 ${fmt(jam.left)} 人上不了車。先加開區間車，只跑這一段。`;
   const crowds = useMemo(() => crowdsOf(day, lineAt), ready0); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => ({ inn: cur.stations.map((s) => s.inn), out: cur.stations.map((s) => s.out) }), [cur]);
   const offGoal = !ev && dir !== cur.peakDir && !cur.against;
@@ -733,7 +733,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
             : <>{batch[0] > 0 && <span className="done"><i><Check /></i>早尖峰{num(MORNING)}級</span>}{course.goals.map((_, k) => k).slice(...batch).map(chip)}</>}
         </button>}
         <dl>
-          {def.meets ? <div className="big" data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={`big ${offGoal ? 'off' : ''}`}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
+          {def.meets ? <div data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={offGoal ? 'off' : ''}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
           {/* 沉浸畫面收起其他數字，沒達標的這一項照樣留著 */}
           {far && (!still || far.over) && r && !(narrow && !still && (r.conflicts.length > 0 || jammed || (limit && !far.over))) && <div title={level.far.label}><dt>{farName}</dt><dd className={far.over ? 'over' : ''}>{far.v.toFixed(1)}<small> / {far.max} 分</small></dd></div>}
           {!still && <>{(!narrow || !(limit || far) || !!r?.conflicts.length) && !(narrow && jammed) && <div><dt>撞線</dt><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button> : <>{r ? r.conflicts.length : '—'}<small> 處</small></>}</dd></div>}

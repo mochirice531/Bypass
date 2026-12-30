@@ -3,7 +3,7 @@
 .joint .code.ring{width:32px;height:32px;min-width:0;padding:0;border-radius:50%;font-size:12.5px}
 .joint .logos .code.ring{width:44px;height:44px;border-width:4px;font-size:16px}.joint .sign button .code.ring{width:30px;height:30px;min-width:0;border-width:3px;font-size:11.5px}
 .joint .logos{display:flex;gap:4px}.joint .logos .code{min-width:36px;height:40px;font-size:17px}
-.joint header .names small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.joint header .names small{display:block;font-size:var(--t-note);font-weight:500;color:var(--mute)}
 .joint .sign .tag{display:none}
 .joint .sign button .code{min-width:26px;height:26px}
 .joint .wait{padding:0 28px;text-align:center;font-size:var(--t-lead);color:var(--mute)}
@@ -19,7 +19,7 @@
 .other .word{min-width:5em}
 .other .left{color:var(--mute)}
 .other .swap{display:flex;align-items:center;gap:8px;margin-left:auto;font-weight:600;white-space:nowrap}
-.other kbd{display:grid;place-items:center;width:22px;height:22px;background:#fff;font:inherit;font-size:12px;font-weight:700}
+.other kbd{display:grid;place-items:center;width:22px;height:22px;background:#fff;font:inherit;font-size:var(--t-note);font-weight:700}
 .other.alert{background:var(--ink);color:#fff}
 .other.alert .gauge{background:#fff3}.other.alert .gauge i{background:#FF4D5E}.other.alert .gauge::after{background:#fff}
 .other.alert kbd{color:#111}
@@ -31,7 +31,7 @@
 .heading>b{font-size:var(--t-lead)}
 .heading button,.heading span{display:flex;align-items:baseline;gap:8px;min-height:40px;padding:0 14px;line-height:40px;background:var(--soft);font-weight:700;white-space:nowrap}
 .heading button[aria-pressed=true]{background:var(--pick);color:var(--on-pick)}
-.heading small{font-size:12px;font-weight:500;color:var(--mute)}
+.heading small{font-size:var(--t-note);font-weight:500;color:var(--mute)}
 .heading button[aria-pressed=true] small{color:inherit}
 
 /* 分車頁 */
@@ -40,9 +40,9 @@
 .share-of{display:flex;align-items:center;gap:12px}
 .share-of>b:not(.code){font-size:var(--t-title);white-space:nowrap}
 .share-of:nth-child(2){grid-column:3;grid-row:1}
-.share-of .step button{width:44px;height:44px;font-size:20px}
-.share-of .step output{min-width:3.6em;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
-.share-of .step output small{margin-left:6px;font-size:14px;font-weight:600}
+.share-of .step button{width:44px;height:44px;font-size:var(--t-title)}
+.share-of .step output{min-width:3.6em;font-size:var(--t-title);font-weight:800;font-variant-numeric:tabular-nums}
+.share-of .step output small{margin-left:6px;font-size:var(--t-body);font-weight:600}
 .cars{grid-column:2;grid-row:1;display:flex;justify-content:center;gap:5px}
 .cars i{width:min(56px,9%);height:20px;border-radius:3px;transition:background .2s}
 .why{margin:14px 0 18px;color:var(--mute);line-height:1.6}.why b{color:var(--ink)}
@@ -51,7 +51,7 @@
 .forecast{display:grid;grid-template-columns:248px 1fr;gap:20px;align-items:stretch}
 .forecast+.forecast{margin-top:14px}
 .forecast .who{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-content:center;padding:8px 10px;background:var(--soft);text-align:left}
-.forecast .who small{display:block;font-size:12px;color:var(--mute)}
+.forecast .who small{display:block;font-size:var(--t-note);color:var(--mute)}
 .forecast .who span b{font-size:var(--t-lead)}
 .forecast .who strong{grid-column:2;font-size:var(--t-title);font-weight:800}
 .forecast .who .did{grid-column:2}

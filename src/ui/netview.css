@@ -31,15 +31,15 @@
 .nv-name{font-weight:500;fill:#5C5C5C;stroke:#fff;stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke}
 .nv-name.own{font-weight:600;fill:#111}
 .nv-peak rect{fill:#111}
-.nv-peak text{font-size:13px;font-weight:700;fill:#fff}
+.nv-peak text{font-size:var(--t-body);font-weight:700;fill:#fff}
 .nv-depot polygon{fill:#111;stroke:none}
 .nv-depot path{stroke:#fff;stroke-width:1.8}
 .nv-top .mark,.nv-top .jlink{pointer-events:auto;cursor:pointer}
 .nv-top .event-icon .solid{fill:#111}.nv-top .star{fill:#fff}.nv-top .star.on{fill:#111}
 
-.nv-bar{position:absolute;right:12px;bottom:12px;left:12px;display:flex;align-items:center;gap:12px;pointer-events:none;font-size:12px}
+.nv-bar{position:absolute;right:12px;bottom:12px;left:12px;display:flex;align-items:center;gap:12px;pointer-events:none;font-size:var(--t-note)}
 .nv-bar .mute{padding:3px 8px;background:#fffd}
 .nv-bar .zoom{pointer-events:auto;cursor:auto;padding:3px;background:#fff;border-radius:var(--r)}
-.nv-bar .txt{height:28px;padding:0 10px;font-size:12px}
+.nv-bar .txt{height:28px;padding:0 10px;font-size:var(--t-note)}
 @media(pointer:coarse),(max-width:900px){.nv-bar .txt{height:36px}.nv-bar .txt[aria-label]{min-width:40px}}
 @media(max-width:560px){.nv-bar{top:8px;right:8px;bottom:8px;left:8px;align-items:flex-end;justify-content:flex-end}.nv-bar .mute{position:absolute;left:0;top:0;margin:0}}
