@@ -11,6 +11,7 @@ import { CROWD } from '../core/live.ts';
 import { Feed } from './Surge.tsx';
 import type { Surge } from './useSurge.ts';
 import { current, jumps, subscribe } from './clock.ts';
+import { CANVAS_FONT } from './text.ts';
 import { useLine, useTheme } from './line.ts';
 
 /**
@@ -23,7 +24,6 @@ const WALK = 3.2; // 【步行速度】每遊戲秒幾像素
 const RUN = 0.03; // 【離目標越遠走越快】每遊戲秒補上多少比例
 const NEAR = 0.7; // 【接近上限】月台人數達上限的幾成時提醒
 const FOLLOW = { from: 0.15, lead: 1.3 }; // 【自動切到最擠的月台】達上限的幾成才切、要比現在看的月台多幾倍
-const FONT = '"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif';
 /** 上下兩側軌道各往哪個方向；靠左行駛的系統相反 */
 const RIGHT: Dir[] = [-1, 1], LEFT: Dir[] = [1, -1];
 const useDirs = () => (useTheme().keep === 'left' ? LEFT : RIGHT);
@@ -202,8 +202,8 @@ function Floor({ ev, at, lists, W, H, onPer }: { onPer: (v: number) => void; ev:
         }
         // 車尾寫系統與擁擠程度，車頭標第幾組
         const back = fore ? left + first * car - 8 : left + (last + 1) * car + 8;
-        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${FONT}`; g.textBaseline = 'middle'; g.textAlign = fore ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / (seats(plan.hardware, base.line.cars && paramsOf(base.line)) * ratio)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
-        if (x.tag) { const u = fore ? left + long + 14 : left - 14; g.beginPath(); g.arc(u, y, 10, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.font = `700 13px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(x.tag), u, y + 1); }
+        if (x.service.id !== 'empty' && W > 900) { g.font = `700 13px ${CANVAS_FONT}`; g.textBaseline = 'middle'; g.textAlign = fore ? 'right' : 'left'; g.lineWidth = 4; g.strokeStyle = '#EFEDE9'; g.lineJoin = 'round'; const text = `${x.service.name} ${Math.round((on / (seats(plan.hardware, base.line.cars && paramsOf(base.line)) * ratio)) * 100)}%`; g.strokeText(text, back, y + 1); g.fillStyle = '#111'; g.fillText(text, back, y + 1); }
+        if (x.tag) { const u = fore ? left + long + 14 : left - 14; g.beginPath(); g.arc(u, y, 10, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.font = `700 13px ${CANVAS_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(String(x.tag), u, y + 1); }
       }
 
       // ---- 月台門與人 ----

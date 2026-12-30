@@ -7,7 +7,7 @@ import { NETWORK, SIZE } from '../data/network.ts';
 import { FUND, money, STAR_PAY } from '../core/trust.ts';
 import { built as builtLines, cityDone, goalsOf, jointOpen, joints, jointsDone, junctionReady, junctions, lacks, lineDone, opening, playable, recommend, stateOf, syncOpen, syncs } from './city.ts';
 import { ArrowIcon, Coin, EventIcon, Hard, Money, NextIcon, Stars } from './icons.tsx';
-import { Badge } from './LineList.tsx';
+import { Badge, LineGoals, SeeLines } from './LineList.tsx';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
 import { NetTrains } from './NetTrains.tsx';
 import type { SyncTask } from '../data/sync.ts';
@@ -69,7 +69,7 @@ function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: s
       <div><dt>車站</dt><dd>{def.line.stations.length - (def.line.ring ? 1 : 0)} 站</dd></div>
       <div><dt>{state.name || '現況'}</dt><dd className={state.bad ? 'warn' : ''}>{state.value}</dd></div>
       <div><dt>目標</dt><dd>{goals.best} / {goals.all}</dd></div>
-      {!def.line.ring && <div><dt>{FUND.name}</dt><dd><Coin /> {money(fundOf(def))}</dd></div>}
+      {!def.line.ring && !def.level.fixed && <div><dt>{FUND.name}</dt><dd><Coin /> {money(fundOf(def))}</dd></div>}
       {def.events.length > 0 && <div><dt>疏運</dt><dd className="city-stars">{stars.map((n, k) => <Stars key={k} n={n} />)}</dd></div>}
       {j && (link?.built || junctionReady(j)) && <div><dt>跨線橫渡線<br /><small>{j.name}　{link?.through ? '直通車行駛中' : link?.built ? '已蓋好' : '可以蓋了'}</small></dt><dd><button className="txt" onClick={() => onLine(pick, j.name)}>{link?.built ? '看直通車' : '去看看'}</button></dd></div>}
     </dl>
@@ -87,15 +87,14 @@ function JointCard({ e, onStart, onLine }: { e: JointEvent; onStart: () => void;
     <div className="city-name event">{e.lines.map((id) => <Badge key={id} id={id} />)}<h2>{e.name}<small>城市事件，兩條線同時疏運</small></h2></div>
     <p>{e.story}</p>
     <dl>
-      {e.lines.map((id) => { const g = goalsOf(id); return <div key={id}><dt>{LINES[id]!.line.name}的目標</dt><dd className={g.best < g.all ? 'warn' : ''}>{g.best} / {g.all}</dd></div>; })}
+      <LineGoals lines={e.lines} />
       {shut && <div><dt>關閉的車站</dt><dd>{shut.name}</dd></div>}
       <div><dt>成績</dt><dd><Stars n={old?.grade ?? 0} /></dd></div>
       <div><dt>完成時，兩條線各得</dt><dd><Money v={STAR_PAY[1]} plus /></dd></div>
       <div><dt>3 顆星，再各得</dt><dd><Money v={STAR_PAY[3] - STAR_PAY[1]} plus /></dd></div>
     </dl>
     {ok ? <button className="city-go" onClick={onStart}>{old ? '再挑戰一次' : '準備疏運'}<ArrowIcon /></button>
-      : <><p className="city-lock">兩條線都達成全部目標就開放。平常省下越多車，這一晚能派的越多。</p><div className="city-ask">{e.lines.filter((id) => !lineDone(id)).map((id) => <button key={id} className="txt" onClick={() => onLine(id)}>看{LINES[id]!.line.name}</button>)}</div></>}
-    <p className="mute">{e.source}</p>
+      : <><p className="city-lock">兩條線都達成全部目標就開放。平常省下越多車，這一晚能派的越多。</p><SeeLines lines={e.lines.filter((id) => !lineDone(id))} onLine={onLine} /></>}
   </aside>;
 }
 

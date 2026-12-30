@@ -6,10 +6,12 @@ import { judge } from '../src/core/goals.ts';
 import { paramsOf } from '../src/core/params.ts';
 import { prepare, simulate, suggest } from '../src/core/surge.ts';
 import { turnAt } from '../src/core/hardware.ts';
-import { spentOn } from '../src/core/trust.ts';
+import { looseFor } from '../src/core/task.ts';
+import { earned, mostTrust, spentOn } from '../src/core/trust.ts';
 import type { Service } from '../src/core/types.ts';
 import { LINES } from '../src/data/lines/index.ts';
 import { refit } from '../src/core/join.ts';
+import { readLine } from '../src/ui/save.ts';
 import { turnSpots } from '../src/core/hardware.ts';
 import { make, WAYS, type Way } from './ways.ts';
 
@@ -69,10 +71,18 @@ describe('照真實軌道圖的道岔', () => {
   });
   it('只開到 Rayners Lane 的區間車，不蓋東西就能開', () => { const { v } = am({ run: [['full', 6], ['short', 4], ['express-w', 4], ['express-a', 4], ['express-c', 2]] }); expect(v.blocked).not.toBe('turn'); }, 30000);
   it('全部目標都不必蓋東西', () => { for (const l of WAYS.ML!) for (const w of l) expect(w.hw).toBeUndefined(); });
-  it('舊進度換成新的軌道，玩家自己蓋的留著，額度不多不少；換過的不再動', () => {
-    const old = { ...hw, points: { ...D.was!, 5: 'siding' as const }, passing: [4], platform: [15] }, p = refit(D, { ...D.level.start, hardware: old });
-    expect(p.hardware.points).toEqual({ ...hw.points, 5: 'siding' }); expect(p.hardware.passing).toEqual([2, 4, 8]); expect(p.hardware.platform).toEqual([2, 8, 15]); expect(refit(D, p)).toBe(p);
-    expect(spentOn(D.line, hw, p.hardware)).toBe(spentOn(D.line, { ...old, points: D.was!, passing: [], platform: [] }, old));
+  it('不能改建：舊進度蓋過的設施換回現成的軌道，班表不動；已經相同就不變，也沒有額度', () => {
+    const old = { ...D.level.start, hardware: { ...hw, points: { ...hw.points, 5: 'siding' as const }, passing: [4], platform: [15] } }, p = refit(D, old);
+    expect(p.hardware).toEqual(hw); expect(p.services).toBe(old.services); expect(refit(D, p)).toBe(p);
+    expect(earned(D.course, D.course.goals.length, [3], 2)).toBe(0); expect(mostTrust(D.course, 1)).toBe(0);
+    for (const d of Object.values(LINES)) if (d.id !== 'ML') { expect(d.level.fixed, d.id).toBeUndefined(); const q = { ...d.level.start, hardware: { ...d.level.start.hardware, passing: [1] } }; expect(refit(d, q)).toBe(q); }
+  });
+  it('讀舊進度：星星與目標保留，說明一次軌道換過；原本的「Pinner 26 分」不再列出', () => {
+    const x = { plan: { ...D.level.start, hardware: { ...hw, platform: [2, 8, 15] } }, best: 4, extra: ['comfy', 'pinner'], told: [], records: { wembley: { grade: 3, used: 2 } }, temps: {}, duo: false };
+    expect(readLine(D, x)).toMatchObject({ best: 4, extra: ['comfy'], news: 'fixed', records: { wembley: { grade: 3 } }, plan: { hardware: hw } }); expect(readLine(D, { ...x, plan: D.level.start })!.news).toBeUndefined();
+  });
+  it('以前出的題目可以蓋設施的，照題目；新的題目不行', () => {
+    const of = (fund: number | null) => looseFor(D, { limits: { fund, passing: false, services: false } }).level.fixed; expect([of(null), of(3)]).toEqual([undefined, undefined]); expect(of(0)).toBe(D.level.fixed);
   });
 });
 describe('球場散場', () => {

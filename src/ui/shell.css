@@ -23,6 +23,7 @@
 .home .go .arrow,.city-go .arrow{width:20px;height:30px;transform:rotate(90deg)}
 .home-set{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4A4A4A;color:#fff;border-top:1px solid #4A4A4A}
 .home-set button{display:flex;justify-content:space-between;min-height:42px;padding:9px 20px;background:#333;text-align:left}
+.home-set button:nth-of-type(3){grid-column:1/-1}
 .home-set p{grid-column:1/-1;padding:10px 20px;background:#333}
 .home-foot{max-width:34em;margin-top:18px;font-size:var(--t-note);color:var(--mute)}
 
@@ -95,7 +96,7 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
 }
 @media(max-height:700px) and (min-width:901px){.home h1{margin-bottom:16px;font-size:36px}.home nav .go{min-height:74px;font-size:23px}.home nav button{min-height:46px}}
 
-/* 資料來源與授權：從主選單打開 */
+/* 聲明與資料來源：從首頁打開 */
 .home-foot{display:flex;flex-wrap:wrap;gap:10px 8px}.home-foot span{flex:1 0 100%}.home-foot b{display:block;font-weight:500;font-variant-numeric:tabular-nums}.home-foot .txt{height:40px;font-size:var(--t-body)}
 .credits{margin:auto;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;background:#fff;color:var(--ink);overflow:hidden}
 .credits[open]{display:flex;flex-direction:column}.credits::backdrop{background:#000A}
@@ -103,6 +104,7 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
 .credits>div{overflow:auto;padding:20px 24px 28px;font-size:15px;line-height:1.65}.credits>div:focus-visible{outline-offset:-3px}
 .credits h3{margin-top:26px;padding-bottom:6px;border-bottom:2px solid var(--ink);font-size:var(--t-lead);font-weight:800}
 .credits h4{margin-top:14px;font-size:15px;font-weight:700}.credits .notice{margin-top:6px;padding:8px 12px;background:var(--soft);font-size:var(--t-body)}
+.credits summary{width:auto;margin-top:8px;padding:6px 12px;border-radius:0;font-weight:700}.credits details>div:last-child{padding-bottom:14px}
 .credits .to{display:flex;flex-wrap:wrap;gap:0 18px}.credits a{display:inline-flex;align-items:center;min-height:40px;color:inherit;text-underline-offset:3px}
 @media(max-width:900px){.credits{width:100vw;max-width:none;height:100dvh;max-height:none}.credits header{padding-left:18px}.credits>div{padding:16px 18px 28px}}
 .home-foot span{flex:1 0 100%}.home nav button>.code{margin-left:0}

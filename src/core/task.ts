@@ -51,4 +51,6 @@ export function mark(def: LineDef, t: Task, plan: Plan, e: { plan: Plan; result:
 }
 /** 出題者用了多少，給解不開的人看 */
 export const clueOf = (def: LineDef, t: Task, r: Result) => ({ fleet: r.fleet, works: works(def.line, t.start.hardware, t.answer!.hardware), services: planAt(t.answer!, t.period).services.length });
+/** 不能改建的路線，以前出的題目如果可以蓋設施，照題目的 */
+export const looseFor = (base: LineDef, t: Pick<Task, 'limits'>): LineDef => (base.level.fixed && t.limits.fund !== 0 ? { ...base, level: { ...base.level, fixed: undefined } } : base);
 export const taskLine = (base: LineDef, t: Pick<Task, 'tune'>) => tuned(base, t.tune);

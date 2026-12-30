@@ -36,7 +36,6 @@ export function Systems({ onPick, onBack }: { onPick: (id: SystemId) => void; on
           <p className="sys-about"><small>{s.en}</small>{s.about}</p>
           <p className="sys-facts"><span>{built.length < s.order.length ? `${built.length} 條路線可以玩，其他還在準備` : `${built.length} 條路線`}</span><span className="sys-hard">難度 <Hard n={low} />{top > low && <>到 <Hard n={top} /></>}</span><span>完成 {done} / {need.length}</span></p>
           <button className="sys-go" onClick={() => onPick(id)}>{played ? '繼續' : '開始'}<ArrowIcon /></button>
-          <p className="sys-foot">{s.own} <Info label="資料從哪裡來">{s.foot}</Info></p>
         </div>}
       </li>;
     })}</ul>

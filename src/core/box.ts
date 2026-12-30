@@ -1,6 +1,5 @@
 import type { LineDef } from '../data/line.ts';
 import type { SurgeEvent } from '../data/events.ts';
-import type { PeriodId } from '../data/periods.ts';
 import { leavesOf } from './route.ts';
 import type { Dir, Line } from './types.ts';
 import { unitOf } from './cars.ts';
@@ -77,8 +76,6 @@ export const firstEvent = (def: LineDef): BoxEvent => { const { busy } = def.lin
 
 /** 可以釘選的數字，都是越小越好 */
 export type Pin = 'crowd' | 'far' | 'wait' | 'fleet' | 'fund';
-/** 各時段的數字可以互相比較嗎：額度全天相同，其餘看時段 */
-export interface Score { pin: Pin; value: number; period: PeriodId }
 const DIGITS: Record<Pin, number> = { crowd: 0, far: 1, wait: 1, fleet: 0, fund: 0 };
 export const unitText = (pin: Pin, line: Line) => ({ crowd: '%', far: ' 分', wait: ' 分', fleet: ` ${unitOf(line)}`, fund: ' 億' })[pin];
 export const show = (pin: Pin, v: number) => v.toFixed(DIGITS[pin]);

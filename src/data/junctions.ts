@@ -26,5 +26,4 @@ export const JUNCTIONS: Junction[] = [
     source: '淡水－新店的直達車是真的，2014 年 11 月 14 日開最後一天。這裡的費用、班次和蓋橫渡線的條件是遊戲的設計。換車人數用 2026 年 11 月的進出站資料推估。',
   },
 ];
-export const junctionOf = (id: LineId) => JUNCTIONS.find((j) => j.lines.includes(id));
 export const sideOfLine = (j: Junction, id: LineId): 0 | 1 => (j.lines[0] === id ? 0 : 1);

@@ -2,7 +2,7 @@ import { perHour } from '../../core/timetable.ts';
 import { FLOWS } from '../flow/Y.ts';
 import { wavesOf, type Closing } from '../closing.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { Y_FACTS, Y_LINKS, Y_STATIONS, Y_UNDER } from '../stations/Y.ts';
 
 const LAST = 13;
@@ -55,7 +55,7 @@ const level: Level = {
 };
 export const Y = defineLine({
   id: 'Y', base: { id: 'trtc-y', code: 'Y', name: '環狀線', name2: 'Circular Line', peakDir: -1, stations: Y_STATIONS, under: Y_UNDER },
-  color: '#FFDB00', ink: '#111', flows: FLOWS, source: SOURCE, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
+  color: '#FFDB00', ink: '#111', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
   params: { capacity: 650, headway: 150, speedKmh: 65, stopLoss: 26, dwell: 25, platformClear: 30, doorRate: 20, turnback: 240 },
   question: '人不多，大多從別線轉來。多久一班才接得上？', opening: 4.8, ways: ['往產業園區', '往大坪林'],
   meets, level, evening: { goals: [{ peak: 100, wait: 1.7, reserve: 5, trust: 2, teach: '時刻全天共用，傍晚就改區間車的班距，要和全程車合拍' }], far: { label: '新北產業園區到大坪林', from: [LAST], to: [0] }, local: level.local },

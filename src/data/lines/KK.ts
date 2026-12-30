@@ -58,14 +58,13 @@ const outage: SurgeEvent & { after: number } = {
 const main: LineSpec = {
   id: 'KK', base: { id: 'keikyu-kk', code: 'KK', name: '京急本線', name2: 'Keikyu Main Line', peakDir: -1, stations: KK_STATIONS, under: [], oneway: { 16: -1, 18: 1, 34: -1 }, cars: { base: 8, sizes: [4, 6, 8, 12], spare: 6, couple: [KAWASAKI, SHIMMACHI], add: 4, time: 60, platforms: PLATFORMS } },
   color: '#1C7FB6', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
-  source: '客流是推估的：依 2024 年度各站一天平均上下車人數，以及早上最擠的一小時戸部到横浜 31,317 人。',
   // 定員依最擠的一小時 24 班、共 27,000 人推算，每節約 122 人
   params: { capacity: 976, speedKmh: 100, stopLoss: 24, dwell: 15, doorRate: 60, headway: 55, platformClear: 15 },
   train: { cars: 8, doors: 3 },
-  question: '車太擠時，要多開一班，還是把車接長？', note: '客流是推估的。', opening: 231, ways: ['往金沢文庫', '往品川'],
+  question: '車太擠時，要多開一班，還是把車接長？', opening: 231, ways: ['往金沢文庫', '往品川'],
   level, evening: { goals: [{ peak: 165, far: 35, reserve: 86, joined: true, trust: 2, teach: '傍晚的人比早上少，長的車也很佔車廂。哪一種可以少開？' }], far: { label: '品川到金沢文庫', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#7F1083', '#00A0A0', '#C74A10'], surges: [fireworks], emergency: outage, links: KK_LINKS, facts: KK_FACTS, kana: KK_KANA,
-  fiction: '軌道設備的位置與各站月台長度是示意，只有單方向能讓路的鶴見、生麦、富岡沒有畫出來。',
+  fiction: '各站月台長度是示意，只有單方向能讓路的鶴見、生麦、富岡沒有畫出來。',
   terms: {
     快特: '停站最少，比特急還快', 特急: '快特再加停青物横丁、平和島、神奈川新町', 急行: '停主要的站，比特急多停八站', 普通: '每一站都停', 短程普通: '每站都停，只開到神奈川新町', エアポート快特: '去羽田空港的車，從品川開出後不停。空港線接進來以前，先開到京急蒲田',
   },
@@ -98,7 +97,6 @@ const joined: LineSpec = {
     start: { services: [{ ...level.start.services[0], departs: perHour(8), couple: { at: SHIMMACHI, cars: 4, side: 'to' } }, level.start.services[1], { id: 'express-h', ...airport['express-h'] }], hardware: { ...level.start.hardware, points: { ...level.start.hardware.points, [KK_BRANCH - 1]: 'x', [AIRPORT - 1]: 'x' } } } },
   /** 接上以後煙火的人多一成：人數照舊時，有一種班表不派車也過得了 */
   surges: [{ ...fireworks, waves: fireworks.waves.map((w) => ({ ...w, people: 8400 })) }, late], emergency: { ...outage, cut: { ...outage.cut!, services: [...outage.cut!.services, { id: 'express-s', ...airport['express-s'] }] } },
-  source: `${main.source}空港線依京急公布的 2025 年度各站一天平均上下車人數，早上最擠的一小時有多少人沒有找到公開數字。`,
   fiction: `${main.fiction}從機場往横浜的直達車要在京急蒲田換方向，還沒有做，這些人要在京急蒲田換車。京急各線的標誌都是淺藍色，空港線的顏色是遊戲用來分辨的。`,
   terms: { ...main.terms, 'エアポート快特': '從品川直達羽田空港的兩座航廈，中間都不停', '特急（羽田）': '停法和特急一樣，過了京急蒲田每一站都停', '快特（羽田）': '只停京急蒲田和兩座航廈', 空港線普通: '每一站都停，只在京急蒲田和羽田空港之間來回' },
   routes: [{ end: LAST, code: '本', name: '京急本線', color: '#1C7FB6', ink: '#fff' }, { end: AIRPORT, code: '空', name: '京急空港線', color: '#0E8F8A', ink: '#fff' }],

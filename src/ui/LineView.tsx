@@ -8,6 +8,8 @@ import type { Stage } from '../core/scene.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { EventIcon, STAR } from './icons.tsx';
 import { useLine } from './line.ts';
+import { trackDrag } from './drag.ts';
+import { CANVAS_FONT } from './text.ts';
 import { Beside } from './Beside.tsx';
 import type { LineId } from '../data/line.ts';
 import { EXTRA_COLOR, places } from '../core/surge.ts';
@@ -75,9 +77,10 @@ const dotOrder = (plan: Plan, line: Line) => plan.services.map((s, k) => ({ s, k
 /** 色帶順序就是 plan.services 的順序，由玩家決定 */
 export const bandOrder = (plan: Plan) => plan.services.map((s, k) => ({ s, k }));
 
-const activate = (fn: (el: Element) => void) => ({
+/** 用滑鼠點或用鍵盤按都有反應的圖形。alone：按鍵不再往外傳 */
+export const activate = (fn: (el: Element) => void, alone = false) => ({
   onClick: (e: { currentTarget: Element }) => fn(e.currentTarget),
-  onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e.currentTarget); } },
+  onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (alone) e.stopPropagation(); fn(e.currentTarget); } },
   role: 'button', tabIndex: 0,
 });
 
@@ -142,32 +145,44 @@ export function passOn(p: Pose, at: number | undefined, slide: number, left: num
 /** 月台人潮的高度 */
 const PLATFORM = { low: 32, normal: 58 };
 
+/** 車廂的外框，中心在原點 */
+export function carBody(g: CanvasRenderingContext2D, p: Pose, half: number, edge = 2.5) {
+  g.beginPath(); g.roundRect(-half, -5.5, half * 2, 11, 3.5); g.fillStyle = '#fff'; g.fill();
+  g.lineWidth = edge; g.strokeStyle = p.color; g.stroke();
+}
+/** 車上的人數：越滿越長 */
+export const carLoad = (g: CanvasRenderingContext2D, p: Pose, half: number) => { g.fillStyle = '#111'; g.fillRect(-half + 2.5, -3, (half * 2 - 5) * p.full, 6); };
+/** 行車方向的箭頭。掉頭時繞半圈到車尾；停在下方軌道時從下面繞，避免壓在月台上 */
+export function carArrow(g: CanvasRenderingContext2D, p: Pose, half: number) {
+  const turn = p.spin * Math.PI * (p.lane > 0.3 ? -1 : 1), a = p.dir > 0 ? -turn : Math.PI + turn;
+  g.translate(Math.cos(a) * (half + 7.5), Math.sin(a) * 13.5); g.rotate(a);
+  g.beginPath(); g.moveTo(4.5, 0); g.lineTo(-3, -4.8); g.lineTo(-3, 4.8); g.closePath();
+  g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#111'; g.fill();
+}
+/** 沒有載客的車寫「回送」 */
+export function carEmpty(g: CanvasRenderingContext2D, x: number, y: number) {
+  g.font = `600 12px ${CANVAS_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = '#5C5C5C';
+  g.strokeText('回送', x, y); g.fillText('回送', x, y);
+}
+
 /** 一班車：車廂、車上人數，以及浮在車頭外的行車方向箭頭 */
 function drawCar(g: CanvasRenderingContext2D, p: Pose, x0: number, y0: number, long: boolean, arrow = true, k = 1, /** 往哪裡開；直排時往下 */ angle = 0) {
-  const cx = 0, cy = 0;
   g.save(); g.translate(x0, y0); g.rotate(angle); g.translate(p.dx, 0); g.scale(k, k);
   /** 文字不跟著車身轉 */
   const upright = (x: number, y: number, f: () => void) => { g.save(); g.translate(x, y); g.rotate(-angle); f(); g.restore(); };
   const half = halfOf(p, long);
   g.globalAlpha = p.alpha;
-  g.beginPath(); g.roundRect(cx - half, cy - 5.5, half * 2, 11, 3.5); g.fillStyle = '#fff'; g.fill();
-  g.lineWidth = 2.5; g.strokeStyle = p.color; g.stroke();
-  g.fillStyle = '#111'; g.fillRect(cx - half + 2.5, cy - 3, (half * 2 - 5) * p.full, 6);
-  if (p.id === 'empty') { g.font = '600 12px "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = '#5C5C5C'; const ty = cy + (p.lane <= 0.3 ? -13 : 13); upright(cx, ty, () => { g.strokeText('回送', 0, 0); g.fillText('回送', 0, 0); }); }
+  carBody(g, p, half); carLoad(g, p, half);
+  if (p.id === 'empty') upright(0, p.lane <= 0.3 ? -13 : 13, () => carEmpty(g, 0, 0));
   // 預備車的編號，和時間軸上的標記相同
   if (p.tag) {
-    const up = p.lane <= 0.3 ? -1 : 1, ty = cy + up * 14;
-    g.beginPath(); g.arc(cx, ty, 7.5, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
-    g.font = '700 11px "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; upright(cx, ty, () => g.fillText(String(p.tag), 0, 0.5));
+    const up = p.lane <= 0.3 ? -1 : 1, ty = up * 14;
+    g.beginPath(); g.arc(0, ty, 7.5, 0, 7); g.fillStyle = EXTRA_COLOR; g.fill(); g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.stroke();
+    g.font = `700 11px ${CANVAS_FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; upright(0, ty, () => g.fillText(String(p.tag), 0, 0.5));
   }
   if (!arrow) { g.restore(); g.globalAlpha = 1; return; }
-  // 掉頭時箭頭繞半圈到車尾；停在下方軌道時從下面繞，避免壓在月台上
-  const turn = p.spin * Math.PI * (p.lane > 0.3 ? -1 : 1), a = p.dir > 0 ? -turn : Math.PI + turn;
-  g.save();
-  g.translate(cx + Math.cos(a) * (half + 7.5), cy + Math.sin(a) * 13.5); g.rotate(a);
-  g.beginPath(); g.moveTo(4.5, 0); g.lineTo(-3, -4.8); g.lineTo(-3, 4.8); g.closePath();
-  g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#111'; g.fill();
-  g.restore(); g.restore();
+  carArrow(g, p, half);
+  g.restore();
   g.globalAlpha = 1;
 }
 
@@ -193,7 +208,7 @@ function LiveLayer({ geo }: { geo: Geo }) {
     const c = ref.current!, g = c.getContext('2d')!, r = devicePixelRatio || 1, view = vert ? c.closest<HTMLElement>('main') : null, tall = view ? Math.min(H * z, view.clientHeight + 2 * SPARE) : H * z;
     c.width = Math.round(W * z * r); c.height = Math.round(tall * r); c.style.height = `${tall}px`; c.style.transform = '';
     let last = 0, jump = jumps(), off = 0;
-    const font = (v: string) => { g.font = `${v} "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif`; g.textBaseline = 'middle'; };
+    const font = (v: string) => { g.font = `${v} ${CANVAS_FONT}`; g.textBaseline = 'middle'; };
     const draw = () => {
       const { n, step, big, long, keep, cross, surge, track, pale, dots, count, place, spot } = now.current, live = current(), perDot = surge?.perDot ?? CROWD.perDot * (big ? AIRY : 1), t = performance.now(), k0 = 1 - Math.exp(-(t - last) / 110), pitch = PITCH[+big], dot = DOT[+big];
       last = t;
@@ -271,7 +286,7 @@ const ViewBar = ({ below, children }: { below?: Props['below']; children?: React
 
 export const LineView = memo(function LineView(props: Props) {
   const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy, junction, below } = props;
-  const { onLane, focus = null } = props, { links: all, id: lineId, routes, hubs } = useLine(), tag = LINE_INFO[lineId], keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', system = mode === 'system', hard = mode === 'hard', marks = props.marks?.filter((m) => !system || m.site);
+  const { onLane, focus = null } = props, { links: all, id: lineId, routes, hubs, level: { fixed } } = useLine(), tag = LINE_INFO[lineId], keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', system = mode === 'system', hard = mode === 'hard', marks = props.marks?.filter((m) => !system || m.site);
   const vert = width < NARROW, upright = !vert && theme.labels === 'upright', frame = theme.stops === 'frame';
   const n = line.stations.length, pieces = useMemo(() => piecesOf(line), [line]), tree = pieces.length > 1, bands = bandOrder(plan), /** 顏色並排時，站名旁的色點照同樣的順序 */ dots = routes ? bands : dotOrder(plan, line), BH = vert ? 20 : 17, GAP = 2, RH = route ? 12 : 22;
   const pieceAt = (i: number) => pieces.find((p) => i >= p.a && i <= p.z)!, inPiece = (p: Piece) => Array.from({ length: p.z - p.a + 1 }, (_, k) => p.a + k);
@@ -432,14 +447,12 @@ export const LineView = memo(function LineView(props: Props) {
     dragged.current = false;
     if (e.pointerType === 'touch' || e.button !== 0) return;
     const m = box.current!.closest('main')!, x0 = e.clientX, y0 = e.clientY, left = m.scrollLeft, top = m.scrollTop;
-    const move = (v: PointerEvent) => {
-      if (!v.buttons) return stop();
+    trackDrag((v, stop) => {
+      if (!v.buttons) return stop(v);
       if (!dragged.current && Math.hypot(v.clientX - x0, v.clientY - y0) < 6) return;
       dragged.current = true; box.current?.classList.add('dragging');
       m.scrollLeft = left - (v.clientX - x0); m.scrollTop = top - (v.clientY - y0);
-    };
-    const stop = () => { box.current?.classList.remove('dragging'); removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
-    addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    }, () => box.current?.classList.remove('dragging'));
   };
   // 直排的疏運：路線圖自己捲動，下面的操作才不會被推走。進來時先看散場的車站
 
@@ -589,7 +602,7 @@ export const LineView = memo(function LineView(props: Props) {
     const before = (k: number) => (parentOf(line, k + 1) > p.a ? parentOf(line, k + 1) - 1 : -1), after = (k: number) => (k + 1 < p.z ? k + 1 : -1);
     return <>
       {/* 點得到的車站墊一塊底，看得出是按鈕 */}
-      {!surge && l.map((i) => <rect key={`plate${i}`} className="plate" x={X(i) - 14} y={mid - d - 12} width={28} height={2 * d + 24} rx={7} />)}
+      {!surge && !fixed && l.map((i) => <rect key={`plate${i}`} className="plate" x={X(i) - 14} y={mid - d - 12} width={28} height={2 * d + 24} rx={7} />)}
       {rail(a0, mid - d, z0, mid - d, rails, 7)}{rail(a0, mid + d, z0, mid + d, rails, 7)}
       {/* 端點站後方的尾軌：掉頭，也停預備車 */}
       {[...(p.fork < 0 ? [[a0, -1]] : []), ...(isLeaf(line, p.z) ? [[z0, 1]] : [])].map(([a, m]) => <path key={a} d={`M${a} ${mid - d}L${a + m * 12} ${mid}H${a + m * (vert ? 30 : 37)}M${a} ${mid + d}L${a + m * 12} ${mid}`} fill="none" stroke="#000" strokeWidth={3} />)}

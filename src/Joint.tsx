@@ -5,9 +5,11 @@ import type { JointEvent } from './data/joint.ts';
 import { LINES } from './data/lines/index.ts';
 import { systemFor } from './data/systems.ts';
 import { Clock, RateButton } from './ui/Chrome.tsx';
-import { setPlaying, useClock, usePlaying, useTime } from './ui/clock.ts';
+import { useClock, useTime } from './ui/clock.ts';
 import { ArrowIcon, ClockIcon, NextIcon, Say, Stars } from './ui/icons.tsx';
+import { Leave } from './ui/desk.tsx';
 import { LineContext } from './ui/line.ts';
+import { failText, RunButtons, useSpace } from './ui/SurgeStatus.tsx';
 import { LINE_INFO } from './ui/NetMap.tsx';
 import { PlatformView } from './ui/Platform.tsx';
 import { eventClock, near, RunText, SurgePanel } from './ui/Surge.tsx';
@@ -25,7 +27,7 @@ const allOf = (e: JointEvent, p: Pair<Part>) => unitsOf(e, [p[0].xs.length, p[1]
 
 /** 城市事件：兩條線同時疏運，預備車合起來分。成績由 onDone 交給外面存 */
 export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { event: JointEvent; /** 以前拿到幾顆星 */ got?: number; /** 完成時顯示的獎勵 */ reward?: ReactNode; onLeave: () => void; onDone: (grade: number, used: number) => void }) {
-  const { j, halt, acts, refs } = useJoint(e, onDone), main = useRef<HTMLElement>(null), [size, setSize] = useState({ width: 1200, tall: 400 }), playing = usePlaying();
+  const { j, halt, acts, refs } = useJoint(e, onDone), main = useRef<HTMLElement>(null), [size, setSize] = useState({ width: 1200, tall: 400 });
   const { theme } = systemFor(e.lines[0]), plan = j?.phase === 'plan', desk = !!j?.desk, view = useMemo(() => j && viewOf(j, j.at), [j]);
   useEffect(() => {
     const el = main.current!, fit = () => setSize({ width: el.clientWidth, tall: el.clientHeight }), ro = new ResizeObserver(fit);
@@ -40,11 +42,11 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
       const at = document.activeElement, free = !at || at === document.body || !at.matches(':focus-visible');
       // 用鍵盤在控制項之間移動時，Tab 照平常的用途；其他時候用來換邊
       if ((k.key === 'Tab' && !k.shiftKey && free) || ((k.key === 's' || k.key === 'S') && !(k.target as Element).closest?.('select,input'))) { k.preventDefault(); if (!k.repeat) acts.look(j.desk ? j.at : otherOf(j.at)); }
-      if (k.key === ' ' && !k.repeat && !(k.target as Element).closest?.('button,select,input,[role=button]')) { k.preventDefault(); if (j.phase === 'run') setPlaying(!playing); else if (j.phase === 'plan') acts.begin(); }
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, [j, acts, playing]);
+  }, [j, acts]);
+  useSpace(j?.phase, acts.begin);
   const sum = j && jointOutcome(e, j.parts), used = j ? allOf(e, j.parts) : 0, grade = j?.phase === 'done' && sum ? (j.helped ? Math.min(1, sum.grade) : sum.grade) : 0;
   return <div className="app joint" data-sign={theme.sign} data-ink={j && !desk && LINES[j.sides[j.at].id]!.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': '#333333', '--on-line': '#FFFFFF', ...(j && !desk && tone(j.sides[j.at].id)) } as React.CSSProperties}>
     <header>
@@ -68,7 +70,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     </main>
     {j && <Status {...{ e, j, acts, refs, grade, got, reward, onLeave }} />}
     <footer>
-      <button className="bound" title="離開，回路網圖" aria-label="離開，回路網圖" onClick={onLeave}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span></button>
+      <Leave to="路網圖" onLeave={onLeave} />
       {j && <><div className="goals tier">{([['都載完', 1, Infinity], [`${amount(e, e.good)} ${wordOf(e)}內`, 2, e.good], [`${amount(e, e.best)} ${wordOf(e)}內`, 3, e.best]] as const).map(([t, n, max]) => <span key={n} title={used > max ? `已經排了 ${amount(e, used)} ${wordOf(e)}` : undefined} className={j.phase === 'done' && grade >= n ? 'got fresh' : used > max ? 'lost' : ''}><Stars n={n} />{t}</span>)}</div>
         <Totals e={e} j={j} /></>}
     </footer>
@@ -168,14 +170,14 @@ function advise(j: Joint, k: 0 | 1) {
 }
 
 function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEvent; j: Joint; acts: JointActs; refs: Refs | Lack | null; grade: number; got: number; reward?: ReactNode; onLeave: () => void }) {
-  const playing = usePlaying(), clock = useClock(), { parts, sides } = j, sum = jointOutcome(e, parts), queued = allOf(e, parts), all = parts.every((p) => p.xs.length === p.base.reserve);
+  const clock = useClock(), { parts, sides } = j, sum = jointOutcome(e, parts), queued = allOf(e, parts), all = parts.every((p) => p.xs.length === p.base.reserve);
   if (j.phase === 'plan') return <div className="status" role="status">
     {j.desk ? <span><Say text={j.note[0]?.text ?? j.note[1]?.text ?? (j.helped ? '已照建議分好、排好。按「開始」看看，也可以再調整。' : queued ? `排了 ${amount(e, queued)} ${wordOf(e)}。分好的車都留著，調整後再開始。` : `先救哪一邊？${e.tip}`)} /></span>
       : <span><Say text={j.note[j.at]?.text ?? (parts[j.at].base.reserve ? (parts[j.at].xs.length ? `這一邊排了 ${parts[j.at].xs.length} 組。開始後還是可以暫停、加派或調整。` : parts[j.at].base.event.tip) : '這一邊沒有分到預備車。回「分車」可以改。')} /></span>}
     {j.desk && <button className="txt" onClick={() => acts.look(j.at)}>先排車</button>}
     <button className="txt pulse fwd" onClick={acts.begin}>開始<NextIcon /></button></div>;
   if (j.phase === 'run') return <div className="status" role="status" data-clock={clock}><RunText key={j.at} ev={viewOf(j, j.at)} />
-    <button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button>{all && <button className="txt" onClick={acts.skip}>直接看結果</button>}</div>;
+    <RunButtons acts={acts} skip={all} /></div>;
   const f = sum.fail, use = SIDES.map((k) => `${nameOf(sides[k])} ${parts[k].out.used} 組`).join('、'), lack = refs !== null && !Array.isArray(refs) ? (refs as Lack) : null;
   if (f === null) return <div className="status win" role="status"><strong>兩邊都載完了<Stars n={grade} /></strong>
     <span><span>{eventClock(parts[0].base.event, Math.max(...parts.map((p) => p.out.clear!)))} 載完 {fmt(parts.reduce((a, p) => a + people(p.base.event), 0))} 人，一共用了 {amount(e, sum.used)} {wordOf(e)}（{use}）。</span>
@@ -183,7 +185,7 @@ function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEve
     {reward}<button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回路網圖<NextIcon /></button></div>;
   const { base: b, out } = parts[f], x = out.fail!;
   return <div className="status win fail" role="status"><strong>{nameOf(sides[f])}沒能載完</strong>
-    <span><span>{x.kind === 'platform' ? `${eventClock(b.event, x.t)}，${spotOf(b, x.i)}月台擠了 ${near(x.people)} 人，超過上限太久。` : `到了 ${eventClock(b.event, b.event.end)}，${spotOf(b, x.i)}還有 ${near(x.people)} 人。`}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽一些車。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
+    <span><span>{failText(b.event, x, (i) => spotOf(b, i))}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽一些車。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
     {j.tries >= 2 && !j.helped && lack === null && <button className="txt" disabled={!refs} onClick={() => refs && acts.advised(refs as Refs)}>{refs ? '照建議排一次' : '正在找建議'}</button>}
     <button className="txt fwd" onClick={onLeave}>回路網圖<NextIcon /></button><button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></div>;
 }

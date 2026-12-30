@@ -1,7 +1,7 @@
 import { perHour } from '../../core/timetable.ts';
 import { FLOWS } from '../flow/G.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { G_FACTS, G_LINKS, G_STATIONS, G_UNDER } from '../stations/G.ts';
 
 const M = 60;
@@ -38,7 +38,7 @@ const level: Level = {
 };
 export const G = defineLine({
   id: 'G', base: { id: 'trtc-g', code: 'G', name: '松山新店線', name2: 'Songshan-Xindian Line', peakDir: -1, stations: G_STATIONS.slice(0, LAST + 1), under: G_UNDER.filter((i) => i <= LAST) },
-  color: '#008659', ink: '#fff', flows: FLOWS, source: SOURCE, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
+  color: '#008659', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
   question: '人都集中在北半段。車要在哪裡折返？', opening: 193, ways: ['往新店', '往松山'],
   level, evening: { goals: [{ peak: 100, far: 22, reserve: 8, trust: 2, teach: '回新店的人不能多等，該少開哪一種車？' }], far: { label: '西門到新店', from: [7], to: [LAST] }, local: level.local },
   templates, extraColors: ['#9B59B6', '#F47CB4', '#00A0A0'], surges: [event], links: G_LINKS, facts: G_FACTS,

@@ -1,5 +1,6 @@
 import { Info } from './Info.tsx';
 import { useEffect, useRef, useState } from 'react';
+import { trackDrag } from './drag.ts';
 import type { Departs, Dir, Line, Plan, Result, Service } from '../core/types.ts';
 import { HOUR, PER_HOUR } from '../core/params.ts';
 import { add, dirIndex, evenGap, MAX_DEPARTS, norm, perHour, remove, shift, widest } from '../core/timetable.ts';
@@ -54,13 +55,10 @@ export function Timeline({ line, service: s, shown, onSet }: Props) {
     if (e.button) return;
     const x0 = e.clientX; let to = t;
     moved.current = false;
-    const go = (ev: PointerEvent) => { if (!moved.current && Math.abs(ev.clientX - x0) < 4) return; moved.current = true; to = timeAt(d, ev.clientX); setDrag({ d, t, to }); };
-    const end = (ev: PointerEvent) => {
-      removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end);
+    trackDrag((ev) => { if (!moved.current && Math.abs(ev.clientX - x0) < 4) return; moved.current = true; to = timeAt(d, ev.clientX); setDrag({ d, t, to }); }, (ev) => {
       setDrag(null);
       if (ev.type === 'pointerup' && moved.current && to !== t && !now[d].includes(to)) { put(d, add(remove(now[d], t), [to])); setSel({ d, t: to }); }
-    };
-    addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    });
   };
   const others = (d: 0 | 1) => {
     const dir: Dir = d ? -1 : 1, from = d ? s.to : s.from;

@@ -1,6 +1,6 @@
 import type { LineDef, Template } from '../data/line.ts';
 import { MAX_SERVICES } from './edit.ts';
-import type { Plan, Service } from './types.ts';
+import type { Hardware, Plan, Service } from './types.ts';
 
 /** 第幾級做完以後，支線可以接進來；沒有分成兩份的路線是 null */
 export const joinAt = (def: LineDef): number | null => { const k = def.course.goals.findIndex((g) => g.joined); return k < 0 ? null : k; };
@@ -20,10 +20,8 @@ export function joinPlan(def: LineDef, p: Plan): Plan {
   return { ...p, services: [...longer, ...(longer.some((s) => endsOf(def).includes(s.to)) ? [] : fresh.slice(0, Math.max(0, MAX_SERVICES - longer.length)))], hardware: { ...p.hardware, points: { ...own.hardware.points, ...p.hardware.points } } };
 }
 
-/** 開局的軌道改過以後，舊進度也換成新的：玩家自己蓋的留著，原本就有的照新的開局。已經換過的不變 */
+/** 不能改建的路線：舊進度的軌道換成開局的樣子。已經相同就不變 */
 export function refit(def: LineDef, p: Plan): Plan {
-  const now = def.level.start.hardware, hw = p.hardware, both = (a: number[], b: number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
-  if (!def.was || now.platform.every((i) => hw.platform.includes(i))) return p;
-  const own = Object.fromEntries(Object.entries(hw.points).filter(([k, v]) => def.was![+k] !== v));
-  return { ...p, hardware: { ...hw, points: { ...now.points, ...own }, passing: both(hw.passing, now.passing), platform: both(hw.platform, now.platform) } };
+  const now = def.level.start.hardware, key = (h: Hardware) => JSON.stringify([h.points, h.passing, h.platform, h.quad, h.long, !!h.signal, h.depot]);
+  return !def.level.fixed || key(p.hardware) === key(now) ? p : { ...p, hardware: now };
 }

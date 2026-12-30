@@ -6,8 +6,8 @@ import type { LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
 import { periodOf } from '../data/periods.ts';
 import type { SyncTask } from '../data/sync.ts';
-import { goalsOf, lineDone, syncOpen } from './city.ts';
-import { Badge } from './LineList.tsx';
+import { lineDone, syncOpen } from './city.ts';
+import { Badge, LineGoals, SeeLines } from './LineList.tsx';
 import { Check, Money } from './icons.tsx';
 import { cityNow, keepSync } from './save.ts';
 import { play } from './sound.ts';
@@ -37,8 +37,8 @@ export function SyncCard({ t, onLine }: { t: SyncTask; onLine: (id: LineId) => v
   return <aside className="city-card sync" style={{ '--line': '#333', '--on-line': '#fff' } as React.CSSProperties}>
     <div className="city-name event">{t.lines.map((id) => <Badge key={id} id={id} />)}<h2>{t.station}的{t.name}<small>城市任務，三條線一起對時</small></h2></div>
     <p>{t.story}</p>
-    {!open ? <><dl>{t.lines.map((id) => { const g = goalsOf(id); return <div key={id}><dt>{LINES[id]!.line.name}的目標</dt><dd className={g.best < g.all ? 'warn' : ''}>{g.best} / {g.all}</dd></div>; })}</dl>
-      <p className="city-lock">三條線都達成全部目標就開放。</p><div className="city-ask">{t.lines.filter((id) => !lineDone(id)).map((id) => <button key={id} className="txt" onClick={() => onLine(id)}>看{LINES[id]!.line.name}</button>)}</div></>
+    {!open ? <><dl><LineGoals lines={t.lines} /></dl>
+      <p className="city-lock">三條線都達成全部目標就開放。</p><SeeLines lines={t.lines.filter((id) => !lineDone(id))} onLine={onLine} /></>
       : !table ? <p role="status">{slow ? '還在計算。若一直沒有結果，請先看三條線的班表有沒有紅色的問題。' : `正在計算三條線${hour.name}的班表。`}</p>
         : <>
           <dl aria-live="polite">
@@ -51,9 +51,9 @@ export function SyncCard({ t, onLine }: { t: SyncTask; onLine: (id: LineId) => v
             <button aria-label={`${names[k]}少移 1 分`} onClick={() => move(k, shift[k] - 1)}>−</button><input id={`sync-${id}`} type="range" min={0} max={59} value={shift[k]} onChange={(e) => move(k, +e.target.value)} /><button aria-label={`${names[k]}多移 1 分`} onClick={() => move(k, shift[k] + 1)}>＋</button></div>)}
           <p className="sync-tip">{table.fleet > t.fleet ? `車用太多了。到路線裡，把${hour.name}的班次開少一點。` : stuck ? `這三份班表怎麼移，最少都要多等 ${range!.best.toFixed(1)} 分。${flat ? '班距合不起來。' : ''}到路線裡，把${hour.name}的班次改成一樣，或剛好是兩倍。` : met ? '移動時刻不會讓任何一條線變擠，可以繼續找更短的。' : t.tip}</p>
           <details><summary>誰換到哪條線，多等幾分</summary><dl>{t.lines.flatMap((a, x) => t.lines.map((b, y) => x !== y && <div key={a + b}><dt>{names[x]} → {names[y]}</dt><dd>{table.min[x][y][mod(shift[y] - shift[x])].toFixed(1)} 分</dd></div>))}</dl></details>
-          <div className="city-ask">{t.lines.map((id) => <button key={id} className="txt" onClick={() => onLine(id)}>看{LINES[id]!.line.name}</button>)}</div>
+          <SeeLines lines={t.lines} onLine={onLine} />
         </>}
-    <p className="mute">怎麼算「多等」 <Info>和「走到月台時，最快的車剛好要開」相比，晚幾分鐘到目的地。{t.source}</Info></p>
+    <p className="mute">怎麼算「多等」 <Info>和「走到月台時，最快的車剛好要開」相比，晚幾分鐘到目的地。</Info></p>
   </aside>;
 }
 

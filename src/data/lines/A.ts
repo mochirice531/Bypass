@@ -44,13 +44,12 @@ const breakdown: SurgeEvent & { after: number } = {
 export const A = defineLine({
   id: 'A', base: { id: 'taoyuan-a', code: 'A', name: '機場捷運', name2: 'Airport MRT', peakDir: -1, stations: A_STATIONS, under: [0, 6, 11, 12, 20], pools: [{ name: '直達車', of: 'express', fleet: 11 }, { name: '普通車', fleet: 20 }] },
   color: '#7B3F98', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
-  source: '客流是推估的：依桃園捷運公司公布的 115 年 11 月各站平均日運量，機場旅客的比例與來處是假設值。',
   // 直達車約 39 分、普通車約 52 分到機場。普通車 4 節、直達車 5 節，其中 1 節放行李。帶行李的人佔空間，定員用較小的推估值
   params: { capacity: 650, speedKmh: 66, stopLoss: 75, dwell: 35, doorRate: 26, headway: 90, platformClear: 30 },
   train: { cars: 4, doors: 3 },
-  question: '直達車多停幾站，上班的人就不擠；趕飛機的人卻會變慢。怎麼排？', note: '直達車與普通車是不同的車，不能互相代替。客流是推估的。', opening: 121, ways: ['往機場、老街溪', '往台北車站'],
+  question: '直達車多停幾站，上班的人就不擠；趕飛機的人卻會變慢。怎麼排？', note: '直達車與普通車是不同的車，不能互相代替。', opening: 121, ways: ['往機場、老街溪', '往台北車站'],
   level, evening: { goals: [{ peak: 88, far: 50.5, reserve: 9, trust: 2, teach: '下班的人和趕飛機的人走同一個方向。早上的班次，傍晚不必全部照開' }], far: { label: '台北車站到機場', from: [0], to: [11, 12] }, local: level.local },
   templates, extraColors: ['#C74A10', '#008659', '#E0A800'], surges: [], emergency: breakdown, links: A_LINKS, facts: A_FACTS,
-  fiction: '軌道設備的位置是示意。「加停直達車」是遊戲的設計，現實中沒有。直達車的 11 組、普通車的 20 組是目前已經交車的數量。',
+  fiction: '「加停直達車」是遊戲的設計，現實中沒有。直達車的 11 組、普通車的 20 組是目前已經交車的數量。',
   terms: { 普通車: '每一站都停，4 節車廂', 區間車: '每站都停，只開到山鼻', 直達車: '停站少，有放行李的車廂，到機場第二航廈', 環北直達車: '直達車再開到環北', 加停直達車: '遊戲的設計：再加停三重、泰山貴和、林口' },
 });

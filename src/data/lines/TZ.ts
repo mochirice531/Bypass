@@ -38,14 +38,13 @@ const level: Level = {
 export const TZ = defineLine({
   id: 'TZ', base: { id: 'hankyu-tz', code: 'HK', name: '宝塚線', name2: 'Takarazuka Line', peakDir: -1, stations: TZ_STATIONS, under: [] },
   color: '#C74A10', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
-  source: '客流是推估的：依阪急電鐵公布的 2025 年各站平日人數，以及早上最擠的一小時三国到十三 29,800 人。',
   // 8 節車廂，定員沿用神戸線；彎道多，跑得比神戸線慢
   params: { capacity: 1032, speedKmh: 80, stopLoss: 40, dwell: 25, doorRate: 40, headway: 85, platformClear: 30 },
   train: { cars: 8, doors: 3 },
-  question: '站很密，快車一下就追上普通車。讓普通車在哪裡等？', note: '客流是推估的。', opening: 213, ways: ['往宝塚', '往大阪梅田'],
+  question: '站很密，快車一下就追上普通車。讓普通車在哪裡等？', opening: 213, ways: ['往宝塚', '往大阪梅田'],
   level, evening: { goals: [{ peak: 160, far: 37, reserve: 18, trust: 2, teach: '傍晚的人比早上少，兩種快車還需要都開嗎？' }], far: { label: '大阪梅田到宝塚', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#008CD6', '#7F1083', '#00A0A0'], surges: [], links: TZ_LINKS, facts: TZ_FACTS, kana: TZ_KANA,
-  fiction: '軌道設備的位置是示意。現實中，特急由能勢電鐵的日生中央開來；特急、通勤特急與準急只在早上往大阪梅田，通勤急行只在傍晚往宝塚。「短程普通」是遊戲裡的稱呼。',
+  fiction: '現實中，特急由能勢電鐵的日生中央開來；特急、通勤特急與準急只在早上往大阪梅田，通勤急行只在傍晚往宝塚。「短程普通」是遊戲裡的稱呼。',
   terms: {
     特急: '停站最少，只開到川西能勢口', 通勤特急: '特急再加停豊中，開到川西能勢口', 急行: '豊中以南開得快，以北每站都停', 通勤急行: '急行再加停曽根、岡町', 準急: '通勤急行再加停中津', 普通: '每一站都停', 短程普通: '每站都停，只開到雲雀丘花屋敷',
   },

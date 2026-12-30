@@ -13,9 +13,12 @@ import { linked } from '../core/route.ts';
 import { JUNCTIONS, type Junction } from '../data/junctions.ts';
 import { awake } from '../core/day.ts';
 import type { Through } from '../core/through.ts';
+import { askFile, giveJson } from './files.ts';
 import type { Record1 } from './Surge.tsx';
 import { readPref, SKIP } from './prefs.ts';
 
+/** 打開路線時要說明一次的改變 */
+const NEWS = ['joined', 'merged', 'fixed'] as const;
 /** 一條路線的進度 */
 export interface Progress {
   plan: Plan;
@@ -24,7 +27,7 @@ export interface Progress {
   told: string[]; guide: boolean; all: boolean;
   /** 給選擇路線的頁面看的現況 */ sum?: Summary;
   /** 支線接進來了沒。只有分成兩份的路線才有 */ open?: true;
-  /** 下次打開這條線時說明一次：支線剛接進來，或兩條線併成一條（舊版的進度，星星與目標保留，班表換成新的） */ news?: 'joined' | 'merged';
+  /** 下次打開這條線時說明一次：支線剛接進來，兩條線併成一條（舊版的進度，星星與目標保留，班表換成新的），或軌道改成不能改建 */ news?: (typeof NEWS)[number];
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
 export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number; /** 要換車的人，只有環狀線才有 */ change?: number }
@@ -61,7 +64,8 @@ export function readLine(def: LineDef, x: unknown, old = false): Progress | null
   const count = (v: unknown) => (whole(v, 0, 999) ? v : null);
   if (!list(x.extra, text1) || !list(x.told, text1) || !object(x.records) || !object(x.temps)) return null;
   if (!Object.values(x.records).every(record) || !Object.values(x.temps).every(services)) return null;
-  const rest = { plan: refit(def, awake(x.plan as Plan)), temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true, ...(open && { open: true as const }), ...((x.news === 'joined' || x.news === 'merged') && { news: x.news as Progress['news'] }) };
+  const old1 = awake(x.plan as Plan), kept = refit(def, old1), told = kept !== old1 ? 'fixed' : NEWS.find((n) => n === x.news);
+  const rest = { plan: kept, temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true, ...(open && { open: true as const }), ...(told && { news: told }) };
   if (old) return { best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, ...rest, moved: true };
   const s = x.sum, sum = object(s) && typeof s.peak === 'number' && typeof s.reserve === 'number' && typeof s.ok === 'boolean' ? { peak: s.peak, reserve: s.reserve, ok: s.ok, ...(typeof s.wait === 'number' && { wait: s.wait }), ...(typeof s.change === 'number' && { change: s.change }) } : undefined;
   return {
@@ -225,17 +229,10 @@ export function keepJoint(id: string, grade: number, used: number) {
 /** 這條路線以外，其他路線的額度總和。解鎖新路線看這個數字 */
 export const othersTrust = (id: LineId, save = city) => ORDER[systemOf(id)].reduce((a, x) => a + (x === id ? 0 : fundOf(LINES[x]!, save)), 0);
 
-export function download(s: CitySave) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-  a.download = `bypass-${SYSTEMS[s.city].short}-進度.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-/** 開啟檔案選擇；格式不對時回傳 null */
-export const pickFile = (done: (s: CitySave | null) => void) => {
-  const i = document.createElement('input');
-  i.type = 'file'; i.accept = '.json,application/json';
-  i.onchange = async () => { const f = i.files?.[0]; if (f) done(f.size < 4e6 ? parse(await f.text()) : null); };
-  i.click();
-};
+export const download = (s: CitySave) => giveJson(JSON.stringify(s), `bypass-${SYSTEMS[s.city].short}-進度.json`);
+/** 匯入進度檔。讀不懂時用 bad 說原因；確定要換才執行 before，再重新載入頁面 */
+export const importSave = (bad: (why: string) => void, before = () => {}) => askFile(4e6, (text) => {
+  const s = text === null ? null : parse(text);
+  if (!s) { bad('這個檔案不是這個遊戲的進度，或內容已經損壞。目前的進度沒有改變。'); return; }
+  if (mayAdopt(s)) { before(); adopt(s); location.reload(); }
+});

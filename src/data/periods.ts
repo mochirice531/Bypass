@@ -16,4 +16,3 @@ export const HOURS = Array.from({ length: DAY.to - DAY.from }, (_, k) => DAY.fro
 /** 半夜（收班後的加班車）算夜間 */
 export const periodAt = (hour: number) => PERIODS.find((p) => hour >= p.from && hour < p.to) ?? PERIODS.at(-1)!;
 export const periodOf = (id: PeriodId) => PERIODS.find((p) => p.id === id)!;
-export const isPeriod = (x: unknown): x is PeriodId => PERIODS.some((p) => p.id === x);

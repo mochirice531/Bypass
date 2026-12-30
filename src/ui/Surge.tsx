@@ -11,13 +11,16 @@ import { norm } from '../core/timetable.ts';
 import { seek, useTime } from './clock.ts';
 import { FUND, STAR_PAY } from '../core/trust.ts';
 import { Money, NextIcon, Say, Stars } from './icons.tsx';
+import { useLine } from './line.ts';
+import { trackDrag } from './drag.ts';
 import { eventClock, graceText, label, refuge, runText, spot, two } from './runText.ts';
 import { AHEAD, describe, type Surge, type SurgeActs } from './useSurge.ts';
 
 export interface Record1 { /** 幾顆星 */ grade: number; used: number }
 /** 幾顆星要做到什麼、累計增加多少額度 */
 function Tiers({ event: e, got }: { event: SurgeEvent; got: number }) {
-  return <div className="tiers"><h3>成績與增加的{FUND.name}</h3>{[e.block ? '撐到恢復通車' : '載完所有人', `用 ${e.good} 組以內`, `用 ${e.best} 組以內`].map((t, k) => { const more = STAR_PAY[k + 1] - STAR_PAY[k]; return <div key={k}><Stars n={k + 1} /><span>{t}</span>{got > k ? <span className="mute">{more ? '已領取' : '已達成'}</span> : more ? <Money v={more} plus /> : <span className="mute">—</span>}</div>; })}</div>;
+  const { fixed } = useLine().level;
+  return <div className="tiers"><h3>成績{!fixed && `與增加的${FUND.name}`}</h3>{[e.block ? '撐到恢復通車' : '載完所有人', `用 ${e.good} 組以內`, `用 ${e.best} 組以內`].map((t, k) => { const more = fixed ? 0 : STAR_PAY[k + 1] - STAR_PAY[k]; return <div key={k}><Stars n={k + 1} /><span>{t}</span>{got > k ? <span className="mute">{more ? '已領取' : '已達成'}</span> : more ? <Money v={more} plus /> : <span className="mute">—</span>}</div>; })}</div>;
 }
 const fmt = (v: number) => Math.round(v).toLocaleString('en-US');
 export const near = (v: number) => fmt(Math.round(v / 100) * 100);
@@ -137,13 +140,10 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
     let to = calls[k];
     moved.current = false;
     if (locked) return;
-    const go = (m: PointerEvent) => { if (!moved.current && Math.abs(m.clientX - x0) < 4) return; moved.current = true; to = Math.max(0, timeAt(m.clientX) + off); setDrag({ k, to }); };
-    const stop = (m: PointerEvent) => {
-      removeEventListener('pointermove', go); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
+    trackDrag((m) => { if (!moved.current && Math.abs(m.clientX - x0) < 4) return; moved.current = true; to = Math.max(0, timeAt(m.clientX) + off); setDrag({ k, to }); }, (m) => {
       setDrag(null);
       if (m.type === 'pointerup' && moved.current) acts.move(k, to);
-    };
-    addEventListener('pointermove', go); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    });
   };
   const nowRef = useRef(0);
   return (

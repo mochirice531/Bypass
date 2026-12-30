@@ -4,6 +4,7 @@ import { openDraft, openLine, packDraft, packLine, type Read } from '../data/fil
 import { LINES } from '../data/lines/index.ts';
 import { isOwn, type OwnId } from '../data/network.ts';
 import { freshId, ownDef, ownLine, revOf, type Draft } from '../data/own.ts';
+import { giveJson } from './files.ts';
 import { LINE_INFO } from './NetMap.tsx';
 import { saving } from './save.ts';
 
@@ -50,22 +51,9 @@ export function adoptOwn(r: Exclude<Read, { error: string }>): { id: OwnId; save
   return { id, saved: keepOwn(r.draft ? { id, draft: { ...r.draft, id } } : { id, line: r.spec }) };
 }
 
-export function giveFile(text: string, name: string) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  a.download = `${name.replace(/[\\/:*?"<>|]/g, '')}.bypass.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+export const giveFile = (text: string, name: string) => giveJson(text, `${name.replace(/[\\/:*?"<>|]/g, '')}.bypass.json`);
 /** 標成真實路線的，匯出前提醒一次 */
 export function exportOwn(x: OwnItem) {
   if (x.draft?.real && !confirm('這條路線標成「照真實的路線做的」。請確認沒有寫進官方標誌或受保護的內容，資料來源也自己核對過。要匯出嗎？')) return;
   giveFile(x.draft ? packDraft(x.draft) : packLine(x.line), LINE_INFO[x.id].name);
-}
-/** 選一個檔案，讀成文字。太大的不讀 */
-export function askFile(most: number, done: (text: string | null) => void) {
-  const i = document.createElement('input');
-  i.type = 'file'; i.accept = '.json,application/json';
-  i.onchange = async () => { const f = i.files?.[0]; if (f) done(f.size <= most ? await f.text() : null); };
-  i.click();
 }

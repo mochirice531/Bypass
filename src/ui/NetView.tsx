@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import type { Dir, Plan, Result } from '../core/types.ts';
 import { carPos, type Car } from '../core/live.ts';
 import { carPose, linePoses, TRACK, turnPose, type Pose, halfOf } from '../core/pose.ts';
@@ -8,7 +8,8 @@ import { jointAt, nameOver, NETWORK, parentOf, sectionPath, SHORT, SIZE, systemO
 import { calm, current, live as daily, subscribe } from './clock.ts';
 import { EventIcon, STAR } from './icons.tsx';
 import { useLine, useTheme } from './line.ts';
-import { bandOrder, crowdShade, handOver, linkInfo, LinkMark, laneLabel, laneSpots, midOf, PALE, passOn, SHARED, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
+import { trackDrag } from './drag.ts';
+import { activate as press, bandOrder, carArrow, carBody, carEmpty, carLoad, crowdShade, handOver, linkInfo, LinkMark, laneLabel, laneSpots, midOf, PALE, passOn, SHARED, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
 import { N, pointOf, posAt, geoOf, rangeOf, spotAt, trace, type Geo, type Spot } from './geo.ts';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
 export { geoOf, pointOf, posAt, rangeOf, spotAt, traceOf, type Geo, type Spot, type Vertex } from './geo.ts';
@@ -146,21 +147,12 @@ function drawCar(g: CanvasRenderingContext2D, p: Pose, at: { x: number; y: numbe
   const half = halfOf(p, long);
   g.save(); g.translate(at.x, at.y); g.globalAlpha = p.alpha;
   g.save(); g.rotate(at.angle); g.scale(k, k);
-  g.beginPath(); g.roundRect(-half, -5.5, half * 2, 11, 3.5); g.fillStyle = '#fff'; g.fill();
-  g.lineWidth = full ? 2.5 : 3; g.strokeStyle = p.color; g.stroke();
-  if (full) {
-    g.fillStyle = '#111'; g.fillRect(-half + 2.5, -3, (half * 2 - 5) * p.full, 6);
-    const turn = p.spin * Math.PI * (p.lane > 0.3 ? -1 : 1), a = p.dir > 0 ? -turn : Math.PI + turn;
-    g.translate(Math.cos(a) * (half + 7.5), Math.sin(a) * 13.5); g.rotate(a);
-    g.beginPath(); g.moveTo(4.5, 0); g.lineTo(-3, -4.8); g.lineTo(-3, 4.8); g.closePath();
-    g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#111'; g.fill();
-  }
+  carBody(g, p, half, full ? 2.5 : 3);
+  if (full) { carLoad(g, p, half); carArrow(g, p, half); }
   g.restore();
   if (full && p.id === 'empty') {
     const side = p.lane <= 0.3 ? -1 : 1, d = 9 * k + 10;
-    g.font = '600 12px "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#fff'; g.fillStyle = '#5C5C5C';
-    const x = -Math.sin(at.angle) * side * (d + 5 * Math.abs(Math.sin(at.angle))), y = Math.cos(at.angle) * side * d;
-    g.strokeText('回送', x, y); g.fillText('回送', x, y);
+    carEmpty(g, -Math.sin(at.angle) * side * (d + 5 * Math.abs(Math.sin(at.angle))), Math.cos(at.angle) * side * d);
   }
   g.restore();
 }
@@ -183,11 +175,7 @@ export function clampView(v: View, W: number, H: number, sys: SystemId = 'taipei
   return { ...v, k, x: axis(v.x, area.x, area.r, W), y: axis(v.y, area.y, area.b, H) };
 }
 
-const activate = (fn: (el: Element) => void) => ({
-  onClick: (e: { currentTarget: Element }) => fn(e.currentTarget),
-  onKeyDown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); fn(e.currentTarget); } },
-  role: 'button', tabIndex: 0,
-});
+const activate = (fn: (el: Element) => void) => press(fn, true);
 
 /** 軌道檢視：兩股正線與各種設備。形狀與平行路線相同，沿著路線彎曲。c 是軌道圖的 1 px 等於路網圖的幾個單位 */
 const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep }: { /** 靠左行駛是 -1：橫渡線與方向箭頭上下相反 */ keep: 1 | -1; geo: Geo; plan: Plan; color: string; c: number; near: boolean; all: { run: number; a: number; z: number }[]; /** 各支線的終點 */ leaves: number[] }) {
@@ -328,8 +316,7 @@ export const NetView = memo(function NetView(props: Props) {
       cancelAnimationFrame(slide.current);
       at.set(e.pointerId, local(e)); press.current = local(e);
       let start = at.get(e.pointerId)!;
-      const move = (v: PointerEvent) => {
-        if (v.pointerId !== e.pointerId) return;
+      trackDrag((v, stop) => {
         if (v.pointerType === 'mouse' && !v.buttons) return stop(v);
         const p = local(v), old = at.get(e.pointerId)!, c = view.current;
         if (!dragged.current) { if (Math.hypot(p.x - start.x, p.y - start.y) < (v.pointerType === 'mouse' ? 5 : 9)) return; dragged.current = true; el.classList.add('dragging'); }
@@ -341,14 +328,10 @@ export const NetView = memo(function NetView(props: Props) {
         const was = { x: (old.x + other.x) / 2, y: (old.y + other.y) / 2 }, now = { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 };
         const z = zoomNow.current(Math.hypot(p.x - other.x, p.y - other.y) / Math.max(1, Math.hypot(old.x - other.x, old.y - other.y)), was.x, was.y);
         go.current({ ...z, x: z.x - (now.x - was.x) / z.k, y: z.y - (now.y - was.y) / z.k });
-      };
-      const stop = (v: PointerEvent) => {
-        if (v.pointerId !== e.pointerId) return;
+      }, () => {
         at.delete(e.pointerId);
         if (!at.size) { el.classList.remove('dragging'); setTimeout(() => { if (!at.size) dragged.current = false; }); }
-        removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop);
-      };
-      addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+      }, e.pointerId);
     };
     // 用 Tab 移到畫面外的車站時，瀏覽器會捲動外框；改成移動地圖
     const scroll = () => { const { scrollLeft: x, scrollTop: y } = el; if (!x && !y) return; el.scrollLeft = el.scrollTop = 0; const c = view.current; go.current({ ...c, x: c.x + x / c.k, y: c.y + y / c.k, fit: false }); };

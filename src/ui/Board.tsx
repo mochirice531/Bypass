@@ -23,7 +23,7 @@ export const PICT = {
 };
 
 /** 仿車站出口資訊告示牌的選單 */
-export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note: string; onClose: () => void }) {
+export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note?: string; onClose: () => void }) {
   return <>
     <div className="board-top">
       <button aria-label="關閉選單" title="關閉選單" onClick={onClose}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M36 20H6M19 6L5 20l14 14" /></svg><span className="board-back">回到遊戲<small>Back to Game</small></span></button>
@@ -37,6 +37,6 @@ export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note: s
         </section>
       ))}
     </div>
-    <p className="board-foot">{note}</p>
+    {note && <p className="board-foot">{note}</p>}
   </>;
 }

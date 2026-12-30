@@ -1,8 +1,8 @@
 import { PARAMS, type Params } from '../core/params.ts';
-import type { Dir, Hardware, Line, Meet, Plan, Service } from '../core/types.ts';
+import type { Dir, Line, Meet, Plan, Service } from '../core/types.ts';
 import type { SurgeEvent } from './events.ts';
 import { DAY, periodAt, periodOf, PERIODS, type PeriodId } from './periods.ts';
-import { MONTH, type RealFlow } from './realFlow.ts';
+import { type RealFlow } from './realFlow.ts';
 import type { Link } from './links.ts';
 import type { LineId } from './network.ts';
 import type { Tune } from '../core/box.ts';
@@ -17,6 +17,7 @@ export interface Level {
   start: Plan;
   fleet: number; // 車輛上限
   home?: true; // 環狀線：要換車的人改看從環裡回郊外的方向
+  fixed?: string; // 軌道不能改建的理由，寫在軌道檢視。有寫的路線設備只能看，也沒有建設額度
   spot?: boolean; // 預備車不夠時，直接指出哪一種車比較空
   goals: Goal[]; // 由易到難
   extras: Extra[];
@@ -35,7 +36,7 @@ export interface LineSpec {
   /** 站名與距離，人數由客流填入 */ base: Line;
   color: string; ink: string;
   flows: RealFlow[];
-  /** 客流從哪裡來，寫在選單下方 */ source: string;
+  /** 自製的路線：客流從哪裡來，寫在選單下方。內建的路線寫在 credits.ts */ source?: string;
   /** 各時段人比較多的方向 */ dirs: Record<PeriodId, Dir>;
   /** 【時段倍率】真實人數乘上幾倍，只能在 0.85 到 1.15 之間 */ scale?: Partial<Record<PeriodId, number>>;
   /** 和共用參數不同的地方，例如車型與行車間隔 */ params?: Partial<Params>;
@@ -75,13 +76,11 @@ export interface LineDef extends LineSpec {
   /** 不是內建的路線：背景程序沒有它的資料，計算時要一起送過去。內容不同，rev 就不同 */ own?: { rev: string; spec: LineSpec };
   /** 支線還沒接進來時的路線：前幾級目標只排它。站號、班表與設施都和接進來以後相通 */ early?: LineDef;
   /** 這是支線還沒接進來的那一份 */ part?: true;
-  /** 以前的開局道岔：開局的軌道改過以後，讀舊進度時照它換新 */ was?: Hardware['points'];
   /** 要接進來的支線叫什麼 */ branch?: string;
   /** 支線和主線的人潮反方向時：曲線旁兩個方向的說法（順序同 ways），以及早尖峰的目標看哪裡 */ heads?: [string, string]; aim?: string;
   /** 沙盒：玩家調整的條件。主線沒有 */ box?: Tune;
   /** 這條線的疏運用什麼規模的月台；沙盒自己放的人潮照它 */ like?: Pick<SurgeEvent, 'limit' | 'dwell' | 'perDot' | 'rest'>;
 }
-export const SOURCE = `客流取自臺北捷運 ${MONTH}平日平均（依政府資料開放授權條款使用，完整出處見主選單的「資料來源與授權」），依真實客流微調，在哪一站轉乘是推估的。`;
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 const off = (od: number[][], i: number) => sum(od.map((r) => r[i]));

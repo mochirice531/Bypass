@@ -2,6 +2,7 @@ import { memo, useRef } from 'react';
 import type { Dir } from '../core/types.ts';
 import { DAY, HOURS, periodAt, PERIODS, type PeriodId } from '../data/periods.ts';
 import { useLine } from './line.ts';
+import { trackDrag } from './drag.ts';
 import { useDayTime } from './clock.ts';
 
 /** 兩個方向在這個小時最擠的混雜率 */
@@ -40,8 +41,7 @@ export const DayStrip = memo(function DayStrip({ crowds, hour, dir, whole, bad, 
   const grab = (e: React.PointerEvent) => {
     if (e.button) return;
     pick(e.clientX);
-    const go = (v: PointerEvent) => pick(v.clientX), end = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
-    addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    trackDrag((v) => pick(v.clientX));
   };
   // 依這一天實際的高低縮放，才看得出兩個方向的差別
   const all = crowds.flatMap((c) => (c ? [c.in, c.out] : [])), low = Math.min(100, ...all) * 0.9, high = Math.max(110, ...all), y = (v: number) => 98 - ((v - low) / (high - low)) * 94;

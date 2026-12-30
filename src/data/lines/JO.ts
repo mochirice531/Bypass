@@ -128,8 +128,7 @@ const templates: LineSpec['templates'] = {
 };
 export const JO = defineLine({
   id: 'JO', base, color: '#D93A25', ink: '#fff', flows: FLOWS, dirs: { am: 1, noon: 1, pm: -1, night: -1 }, params: own,
-  source: '客流是推估的：依 JR 西日本公開的各站一天平均上車人數（2025 年度）、日文維基百科所列的其餘各站（2024 年度），以及早上最擠的一段 22,323 人。',
-  question: '環上每 15 分鐘只有五格。每一班都一直繞，郊外來的人就全部要在天王寺換車。', note: '客流是推估的。', opening: 96, change: 10600, ways: ['內圈', '外圈'],
+  question: '環上每 15 分鐘只有五格。每一班都一直繞，郊外來的人就全部要在天王寺換車。', opening: 96, change: 10600, ways: ['內圈', '外圈'],
   level, evening: { home: true, goals: [{ peak: 130, change: 4500, small: 13.5, thrown: 1000, reserve: 10, trust: 2, teach: '晚上人比較少，可以空出格子。空兩格之後，飛出去的車也要跟著變少' }], far: { label: '大阪到関西空港', from: [OSAKA], to: [AIRPORT] }, local: level.local },
   templates, extraColors: ['#8E6BB0', '#7A756C'], surges: [], links: {}, facts: JO_FACTS, train: { cars: 8, doors: 3 },
   fiction: '每小時 20 班、奈良與桜島每小時 8 班是遊戲的設定。大和路線的車都只開到天王寺，不到 JR 難波；特急與貨車沒有畫，也沒有占用班次。現實中直達車在天王寺到新今宮之間走另外的軌道，遊戲算成一直在環上，會比較擠。紀州路快速都算到和歌山。支線只算有畫出來的車站，沒有畫的站沒有人上車。',

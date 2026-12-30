@@ -10,7 +10,7 @@ import { openTask, readTaskFile } from '../data/taskFile.ts';
 import { BOX_AT, boxOpen } from './box.ts';
 import { NextIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
-import { askFile } from './own.ts';
+import { askFile } from './files.ts';
 import { Stamp } from './Quest.tsx';
 import { addTask, dropTask, exportTask, keepQuest, official, opened, quest, quests, type Quest, lineFor } from './tasks.ts';
 import { tryLine } from './useEvaluation.ts';

@@ -9,6 +9,7 @@ import type { Tool } from '../core/unlock.ts';
 import { tripTime } from '../core/schedule.ts';
 import type { Template } from '../data/line.ts';
 import { useLine } from './line.ts';
+import { trackDrag } from './drag.ts';
 import { withService } from '../core/services.ts';
 import { ownRate, setRate, withoutService } from '../core/day.ts';
 import { periodOf, type PeriodId } from '../data/periods.ts';
@@ -54,16 +55,14 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
     (e.currentTarget as HTMLElement).focus();
     onSelect(id);
     let moved = false;
-    const go = (ev: PointerEvent) => {
+    trackDrag((ev) => {
       const els = [...rows.current!.querySelectorAll<HTMLElement>('.svc[data-id]')], from = els.findIndex((x) => x.dataset.id === id);
       let to = from;
       els.forEach((x, k) => { const b = x.getBoundingClientRect(), mid = b.top + b.height / 2; if (k < from && ev.clientY < mid) to = Math.min(to, k); if (k > from && ev.clientY > mid) to = Math.max(to, k); });
       if (from < 0 || to === from) return;
       edit((p) => ({ ...p, services: move(p.services, p.services.findIndex((s) => s.id === id), to) }), moved);
       moved = true;
-    };
-    const end = () => { removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
-    addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    });
   };
   const off = daily?.services.filter((s) => !plan.services.some((v) => v.id === s.id)) ?? [];
   return (

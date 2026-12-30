@@ -10,17 +10,19 @@ import { Board, PICT } from './ui/Board.tsx';
 import { Popover, useClash } from './ui/Chrome.tsx';
 import { opens, sumOf } from './ui/city.ts';
 import { calm } from './ui/clock.ts';
-import { conflictSummary, Diagram, LineKey } from './ui/Diagram.tsx';
-import { ArrowIcon, Check, DiagramIcon, MenuIcon, NextIcon, PauseIcon, PlayIcon, Say } from './ui/icons.tsx';
+import { conflictSummary, Diagram } from './ui/Diagram.tsx';
+import { ArrowIcon, Check, NextIcon, PauseIcon, PlayIcon, Say } from './ui/icons.tsx';
 import { useLine, useTheme } from './ui/line.ts';
+import { trackDrag } from './ui/drag.ts';
 import { LineList } from './ui/LineList.tsx';
+import { Clashes, DiagramButton, Logo, MenuButton, paintOf, saveItems, useKeys, useSoundItem } from './ui/desk.tsx';
 import { Poster } from './ui/Poster.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
 import type { Hint } from './data/hints.ts';
 import { RingView } from './ui/RingView.tsx';
-import { adopt, cityNow, download, keepLine, mayAdopt, pickFile, saw, systemNow, type Progress } from './ui/save.ts';
+import { cityNow, keepLine, saw, type Progress } from './ui/save.ts';
 import { ServicePanel } from './ui/Services.tsx';
-import { isMuted, play, setMuted } from './ui/sound.ts';
+import { play } from './ui/sound.ts';
 import { fmt, num } from './ui/text.ts';
 import { useEvaluation } from './ui/useEvaluation.ts';
 import type { Tool } from './core/unlock.ts';
@@ -53,7 +55,7 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
   const [saved] = useState(() => cityNow().lines[def.id]), [past, setPast] = useState<Set5[]>(() => [reading(saved)]), now = past.at(-1)!;
   const [best, setBest] = useState(saved?.best ?? 0), [extra, setExtra] = useState<string[]>(saved?.extra ?? []), [duo, setDuo] = useState(saved?.duo ?? false), [win, setWin] = useState<Win | null>(null);
   const [when, setWhen] = useState<When>('am'), [pop, setPop] = useState<Pop | null>(null), [note, setNote] = useState(''), [tuning, setTuning] = useState(false), [diagram, setDiagram] = useState(false), [dir, setDir] = useState<Dir>(1), [poster, setPoster] = useState(false);
-  const [running, setRunning] = useState(!calm), [quiet, setQuiet] = useState(isMuted), [timing, setTiming] = useState<string | null>(null), [selected, setSelected] = useState(''), [look, setLook] = useState({ i: 0, n: 0 }), [chase, setChase] = useState<{ id: string; n: number }>();
+  const [running, setRunning] = useState(!calm), soundItem = useSoundItem(), [timing, setTiming] = useState<string | null>(null), [selected, setSelected] = useState(''), [look, setLook] = useState({ i: 0, n: 0 }), [chase, setChase] = useState<{ id: string; n: number }>();
   /** 開場說明看到第幾則，看完是 -1。只在第一次進來時出現，選單可以重看 */
   const [tour, setTour] = useState(() => (!saved?.best && !cityNow().seen.includes(TOUR_ID) ? 0 : -1)), endTour = () => { setTour(-1); saw(TOUR_ID); }, /** 路線圖排好位置了，才照得到天王寺 */ [ready, setReady] = useState(false);
   const main = useRef<HTMLElement>(null), [width, setWidth] = useState(1000), swapped = useRef(false), wanted = useRef<Kind | null>(null);
@@ -98,12 +100,8 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
   const progress = useMemo((): Progress => ({ plan: planFrom({ am: now.am, pm: now.pm, ...(now.stop && { stop: true as const }) }), best, lean: null, fewest: null, extra, duo, records: {}, temps: now.tuned as Record<string, Service[]>, told: [], guide: true, all: false, ...(amV && am.current ? { sum: sumOf(def, am.current, amV.v.blocked) } : saved?.sum && { sum: saved.sum }) }), [now, best, extra, duo, amV]); // eslint-disable-line react-hooks/exhaustive-deps
   const [full, setFull] = useState(false);
   useEffect(() => { if (swapped.current || (past.length === 1 && best === (saved?.best ?? 0) && !saved)) return; if (!keepLine(def.id, progress) && !full) { setFull(true); setNote('瀏覽器存不了進度。離開前請用選單匯出進度。'); } }, [progress]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setPop(null); if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !(e.target as Element).matches('input')) { e.preventDefault(); undo(); } };
-    const away = (e: PointerEvent) => { if (!(e.target as Element).closest('.pop,[data-pop]')) setPop(null); };
-    addEventListener('keydown', key); addEventListener('pointerdown', away);
-    return () => { removeEventListener('keydown', key); removeEventListener('pointerdown', away); };
-  }, [undo]);
+  const hide = useCallback(() => setPop(null), []);
+  useKeys(undo, hide, hide);
   const show = (p: { kind: 'menu' | 'goals' | 'lines' } | { kind: 'cell' | 'station'; i: number }, el: Element) => setPop((o) => (o?.kind === p.kind && (!('i' in p) || ('i' in o && o.i === p.i)) ? null : { ...p, rect: el.getBoundingClientRect() } as Pop));
 
   /** 拖動格子換順序。沒有移動就當成點選 */
@@ -113,9 +111,7 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     dragged.current = false;
     const x0 = e.clientX, id = e.pointerId, spots = [...list.current!.children].map((c) => { const b = c.getBoundingClientRect(); return b.left + b.width / 2; });
     let to = i;
-    const go = (v: PointerEvent) => { if (v.pointerId !== id) return; const dx = v.clientX - x0; if (!dragged.current && Math.abs(dx) < HOLD) return; dragged.current = true; setPop(null); const at = spots[i] + dx; to = spots.reduce((m, x, k) => (Math.abs(x - at) < Math.abs(spots[m] - at) ? k : m), i); setHeld({ i, dx, to }); };
-    const end = (v: PointerEvent) => { if (v.pointerId !== id) return; removeEventListener('pointermove', go); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); setHeld(null); if (v.type === 'pointerup' && dragged.current && to !== i) shift(i, to); };
-    addEventListener('pointermove', go); addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    trackDrag((v) => { const dx = v.clientX - x0; if (!dragged.current && Math.abs(dx) < HOLD) return; dragged.current = true; setPop(null); const at = spots[i] + dx; to = spots.reduce((m, x, k) => (Math.abs(x - at) < Math.abs(spots[m] - at) ? k : m), i); setHeld({ i, dx, to }); }, (v) => { setHeld(null); if (v.type === 'pointerup' && dragged.current && to !== i) shift(i, to); }, id);
   };
   /** 別的格子讓出位置 */
   const slide = (i: number) => { if (!held) return undefined; if (i === held.i) return `translateX(${held.dx}px)`; const s = held.to > held.i && i > held.i && i <= held.to ? -1 : held.to < held.i && i < held.i && i >= held.to ? 1 : 0; return s ? `translateX(calc(${s * 100}% + ${s * 6}px))` : undefined; };
@@ -161,20 +157,20 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     return <div key={k} className={n ? 'on' : ''} style={{ '--c': KINDS[k].color } as React.CSSProperties}><i /><b>{KINDS[k].name}</b><strong>{n ? '直達' : '要換車'}</strong><span>{n ? every(n) : `在${hub}換，${every(all)}`}</span></div>;
   })}</div>;
 
-  return <div className={`app ringed ${win ? 'won' : ''} ${best ? 'going' : ''}`} data-period={when} data-sign={theme.sign} style={{ ...theme.vars, '--line': def.color, '--on-line': def.ink } as React.CSSProperties}>
+  return <div className={`app ringed ${win ? 'won' : ''} ${best ? 'going' : ''}`} data-period={when} {...paintOf(def, theme)}>
     <header>
-      <button className="badge" data-pop aria-label={`${line.name}，換一條路線`} title="換一條路線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => show({ kind: 'lines' }, e.currentTarget)}><span className="logo" aria-hidden="true">{line.code}</span><span className="names"><h1>{line.name}</h1><small lang="ja">{line.name2}</small></span></button>
+      <button className="badge" data-pop aria-label={`${line.name}，換一條路線`} title="換一條路線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => show({ kind: 'lines' }, e.currentTarget)}><Logo /><span className="names"><h1>{line.name}</h1><small lang="ja">{line.name2}</small></span></button>
       <div className="sign" role="group" aria-label="時段">{([['am', '早上', 'Morning'], ['pm', '晚上', 'Evening']] as const).map(([id, text, en]) => <button key={id} aria-label={text} aria-pressed={when === id} disabled={id === 'pm' && best < MORNING} title={id === 'pm' && best < MORNING ? `達成早上${num(MORNING)}級後開放` : undefined} onClick={() => turn(id)}><span>{text}<small>{en}</small></span><ArrowIcon /></button>)}</div>
       <div className="tools">
-        <button className="ico wide named" aria-label="運行圖" title="運行圖" aria-pressed={diagram} onClick={() => { setDiagram(!diagram); setPop(null); }}><DiagramIcon /><span>運行圖</span></button>
+        <DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); }} />
         <button className="ico" aria-label={running ? '暫停列車' : '繼續行駛'} title={running ? '暫停列車' : '繼續行駛'} onClick={() => setRunning(!running)}>{running ? <PauseIcon /> : <PlayIcon />}</button>
-        <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={pop?.kind === 'menu'} onClick={(e) => show({ kind: 'menu' }, e.currentTarget)}><MenuIcon /></button>
+        <MenuButton on={pop?.kind === 'menu'} onOpen={(el) => show({ kind: 'menu' }, el)} />
       </div>
     </header>
     <div className="deck">
       <main ref={main} style={diagram ? undefined : { display: 'flex', overflow: 'hidden', scrollbarGutter: 'auto' }}>
         {shown && (diagram ? <div className="stage top" style={{ '--w': `${width}px` } as React.CSSProperties}>
-          <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : shown.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={shown.plan} />{problems.slice(0, 3).map((p) => <span key={p.text}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}<button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></div>
+          <Clashes shown={shown} here={hits} problems={problems}><button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></Clashes>
           <Diagram line={shape} shown={shown} dir={dir} width={width} />
         </div> : <RingView line={shape} plan={shown.plan} result={shown.result} look={look} chase={chase} playing={running} hold={tour >= 0} pick={pick} tip={(s) => (s.from !== 0 ? '' : s.to === lap ? '，一直繞' : `，到${s.to === SAKURAJIMA ? '西九条' : '天王寺'}就離開環`)} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) show({ kind: 'station', i }, el); }} />)}
       </main>
@@ -226,17 +222,16 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
         {f && best < ALL && (when === 'pm' || best < MORNING) && <><h3>這一級要同時做到</h3>{items.map(([k, t, u]) => <div key={k} className="row tick5"><i>{!lacks.includes(k) && <Check />}</i><span className={lacks.includes(k) ? 'short5' : ''}>{t}<small>目標 {fmt1(goal[k]!)}{u}{k === 'reserve' ? '以上' : '以下'}</small></span><b className={lacks.includes(k) ? 'short5' : ''}>{fmt1(f[k])}{u}</b></div>)}<hr /></>}
         {course.goals.map((g, k) => <div key={k} className="row"><span>{k < MORNING ? `早上第${nth(k + 1)}級` : '晚上'}<small>{goalText(g)}</small></span><b>{k < best ? '達成' : k === best ? '目前' : ''}</b></div>)}
         {best >= ALL && <><hr /><h3>進階要求<small>早上，順序不限</small></h3>{level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}。最擠 {x.peak}%{x.local && `、換車 ${fmt(x.change!)} 人`}以下</small></span><b>{extra.includes(x.id) ? '達成' : ''}</b></div>)}<div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : ''}</b></div></>}</>}
-      {pop.kind === 'menu' && <Board onClose={() => setPop(null)} note={`${def.source}${def.fiction}${systemNow().own}`} groups={[
+      {pop.kind === 'menu' && <Board onClose={() => setPop(null)} groups={[
         { name: '進度', en: 'Progress', items: [
           { icon: PICT.home, name: '回到主選單', en: 'Main Menu', act: onHome }, { icon: PICT.city, name: '選擇路線', en: 'Choose Line', act: onCity },
           { icon: PICT.undo, name: '復原上一步', en: 'Undo', act: undo, disabled: past.length < 2 },
-          { icon: PICT.save, name: '匯出進度', en: 'Export', act: () => { keepLine(def.id, progress); download(cityNow()); setPop(null); } },
-          { icon: PICT.open, name: '匯入進度', en: 'Import', act: () => pickFile((s) => { if (!s) { setNote('這個檔案不是這個遊戲的進度，或內容已經損壞。目前的進度沒有改變。'); setPop(null); return; } if (mayAdopt(s)) { swapped.current = true; adopt(s); location.reload(); } }) },
+          ...saveItems({ keep: () => keepLine(def.id, progress), say: setNote, hide, before: () => { swapped.current = true; } }),
           { icon: PICT.restart, name: '這條線重來', en: 'Restart Line', act: () => { if (!best || confirm(`要把${line.name}從頭開始嗎？這條線的進度會清空，其他路線不變。`)) { swapped.current = true; onRestart(); } } },
         ] },
         { name: '服務', en: 'Information', items: [
           { icon: PICT.goal, name: '目標', en: 'Goals', act: () => setPop({ kind: 'goals', rect: pop.rect }) }, { icon: PICT.hint, name: '開場說明', en: 'Guide', disabled: !untouched, act: () => { setPop(null); setDiagram(false); setTuning(false); setLook((l) => ({ i: 0, n: l.n + 1 })); setTour(0); } }, { icon: PICT.poster, name: '停車案內圖', en: 'Stopping Guide', act: () => { setPop(null); setPoster(true); } },
-          { icon: quiet ? PICT.mute : PICT.sound, name: `音效：${quiet ? '關' : '開'}`, en: quiet ? 'Sound Off' : 'Sound On', pressed: !quiet, act: () => { setMuted(!quiet); setQuiet(!quiet); } },
+          soundItem,
         ] },
       ]} />}
     </Popover>}

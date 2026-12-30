@@ -1,7 +1,7 @@
 import { perHour } from '../../core/timetable.ts';
 import { FLOWS } from '../flow/BL.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { BL_FACTS, BL_LINKS, BL_STATIONS, BL_UNDER } from '../stations/BL.ts';
 
 const M = 60;
@@ -39,7 +39,7 @@ const level: Level = {
 };
 export const BL = defineLine({
   id: 'BL', base: { id: 'trtc-bl', code: 'BL', name: '板南線', name2: 'Bannan Line', peakDir: 1, stations: BL_STATIONS, under: BL_UNDER },
-  color: '#0070BD', ink: '#fff', flows: FLOWS, source: SOURCE, dirs: { am: 1, noon: 1, pm: -1, night: -1 },
+  color: '#0070BD', ink: '#fff', flows: FLOWS, dirs: { am: 1, noon: 1, pm: -1, night: -1 },
   params: { headway: 110 }, // 【最小行車間隔】這條線最密約 2 分一班
   question: '全系統人最多。車全部開出去也不夠，還能怎麼辦？', opening: 181, ways: ['往南港', '往板橋'],
   level, evening: { goals: [{ peak: 105, far: 27.5, reserve: 10, trust: 2, teach: '傍晚人比較少，別讓車空著跑' }], far: { label: '台北車站到頂埔', from: [11], to: [0] }, local: level.local },

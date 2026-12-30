@@ -7,7 +7,7 @@ import { judge } from './goals.ts';
 import { paramsOf } from './params.ts';
 import { above, ahead, hops, isFork, leavesOf, stopsAt } from './route.ts';
 import {
-  arriveAt, BOARD, callOf, crowdest, fit, fullOf, gone, jam, most, nudge, openAt, orderOf, park, places, prepare, reapply, remaining, simulate, soonest, usual,
+  arriveAt, BOARD, callOf, crowdest, fit, gone, jam, most, nudge, openAt, orderOf, park, places, prepare, reapply, remaining, simulate, soonest, usual,
   type Dispatch, type Order, type Outcome, type Parking, type SurgeBase, type Yard,
 } from './surge.ts';
 import type { Plan, Result } from './types.ts';
@@ -164,8 +164,6 @@ export const branches = (b: SurgeBase, o: Pick<Outcome, 'split'>, t: number) => 
 export const regular = (b: SurgeBase) => b.trains.filter((t) => b.event.dirs.includes(t.dir) && t.run.some((c) => c.i === b.event.place && c.stops)).length;
 /** 不派車時，最擠的月台會超過上限幾分鐘。用來比較哪一邊比較急 */
 export function overtime({ base: b, alone }: Pick<Side, 'base' | 'alone'>) { let n = 0; for (let t = 0; t <= b.event.end; t += 30) if (crowdest(b, alone, t).v > b.event.limit) n++; return Math.round(n / 2); }
-/** 每班平常的車最多載幾人、一小時共幾人 */
-export const carries = (b: SurgeBase) => regular(b) * fullOf(b);
 
 /** 【先到幾分鐘】找參考解時，試著在月台快滿之前這幾分鐘到站 */
 const LEAD = [1, 2.5, 4, 6, 9];

@@ -53,14 +53,13 @@ const typhoon: SurgeEvent = {
 export const KB = defineLine({
   id: 'KB', base: { id: 'hankyu-kb', code: 'HK', name: '神戸線', name2: 'Kobe Line', peakDir: -1, stations: KB_STATIONS, under: [] },
   color: '#0068B7', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
-  source: '客流是推估的：依阪急電鐵公布的 2025 年各站平日人數，以及早上最擠的一小時神崎川到十三 35,800 人。',
   // 8 節車廂；定員依官方公布的最擠一小時 24 班、共 24,768 人
   params: { capacity: 1032, speedKmh: 105, stopLoss: 40, dwell: 25, doorRate: 40, headway: 85, platformClear: 30 },
   train: { cars: 8, doors: 3 },
-  question: '所有人都想搭特急。怎麼讓他們願意搭別班？', note: '客流是推估的。', opening: 212, ways: ['往神戸三宮', '往大阪梅田'],
+  question: '所有人都想搭特急。怎麼讓他們願意搭別班？', opening: 212, ways: ['往神戸三宮', '往大阪梅田'],
   level, evening: { goals: [{ peak: 155, far: 30, reserve: 15, trust: 2, teach: '傍晚的人比早上少，哪一種車可以少開？' }], far: { label: '大阪梅田到神戸三宮', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#009D6B', '#7F1083', '#008CD6'], surges: [typhoon], links: KB_LINKS, facts: KB_FACTS, kana: KB_KANA,
-  fiction: '軌道設備的位置是示意。現實中，通勤特急、準特急、快速等車種各有行駛的時段；「短程普通」是遊戲裡的稱呼。',
+  fiction: '現實中，通勤特急、準特急、快速等車種各有行駛的時段；「短程普通」是遊戲裡的稱呼。',
   terms: {
     特急: '停站最少的快車，全天都有', 通勤特急: '特急再加停塚口', 準特急: '通勤特急再加停六甲', 急行: '大阪這一段開得快，西宮北口以西每站都停', 快速: '比急行多停武庫之荘，少停塚口', 普通: '每一站都停', 短程普通: '每站都停，只開到西宮北口',
   },

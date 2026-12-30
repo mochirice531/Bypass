@@ -29,7 +29,7 @@ function readLine(def: LineDef, x: unknown): BoxLine | null {
   const first = slots.findIndex((p) => p), at = whole(x.at, 0, SLOTS.length - 1) && slots[x.at] ? x.at : first, t = x.tune, e = x.event;
   const tune: Tune = object(t) && within(t.people, BOX.people) && whole(t.fleet, fleetRange(def).min, fleetRange(def).max) && object(t.stations) && Object.entries(t.stations).every(([i, v]) => whole(+i, 0, n - 1) && within(v, BOX.station)) ? { people: t.people, fleet: t.fleet, stations: t.stations as Tune['stations'] } : plainOne.tune;
   const event = object(e) && whole(e.i, 0, n - 1) && within(e.people, BOX.crowd) && whole(e.hour, DAY.from, DAY.to - 1) && within(e.minutes, BOX.minutes) ? { i: e.i, people: e.people, hour: e.hour, minutes: e.minutes } : null;
-  const pin = PINS.includes(x.pin as Pin) && (x.pin !== 'wait' || def.meets) ? (x.pin as Pin) : plainOne.pin;
+  const pin = PINS.includes(x.pin as Pin) && (x.pin !== 'wait' || def.meets) && (x.pin !== 'fund' || !def.level.fixed) ? (x.pin as Pin) : plainOne.pin;
   return { slots: first < 0 ? plainOne.slots : slots, at: Math.max(0, at), tune, pin, event };
 }
 export function parseBox(text: string | null): BoxSave {
@@ -60,15 +60,15 @@ export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lin
 export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? joinPlan(LINES[id]!, p) : null; };
 
 /** 【提議】一次一句，沒有獎懲。pin 是順便釘選的數字 */
-export const IDEAS: { text: string; pin: Pin }[] = [
-  { text: '不蓋任何待避線，最擠能壓到幾 %？', pin: 'crowd' },
+export const IDEAS: { text: string; pin: Pin; /** 不能改建的路線不提 */ build?: true }[] = [
+  { text: '不蓋任何待避線，最擠能壓到幾 %？', pin: 'crowd', build: true },
   { text: '只用一半的車，還開得成嗎？', pin: 'fleet' },
   { text: '把全線人數調成 2 倍，撐得住嗎？', pin: 'crowd' },
   { text: '挑一站把人數調成 4 倍，看看哪裡先擠。', pin: 'crowd' },
-  { text: '額度隨便花，遠程旅客最快幾分到？', pin: 'far' },
+  { text: '額度隨便花，遠程旅客最快幾分到？', pin: 'far', build: true },
   { text: '只留一種車，每站都停，會差多少？', pin: 'far' },
   { text: '最擠維持不變，能少用幾組車？', pin: 'fleet' },
   { text: '甲多開快車，乙多開區間車。哪一份好？', pin: 'far' },
   { text: '在最小的車站放一場大人潮試試。', pin: 'crowd' },
-  { text: '拆掉一處設施，看它到底有沒有用。', pin: 'fund' },
+  { text: '拆掉一處設施，看它到底有沒有用。', pin: 'fund', build: true },
 ];

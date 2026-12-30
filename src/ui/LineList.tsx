@@ -1,9 +1,9 @@
 import type { LineDef, LineId } from '../data/line.ts';
 import type { Plan, Result } from '../core/types.ts';
 import { onRoute } from '../core/route.ts';
-import { UNLOCK } from '../data/lines/index.ts';
+import { LINES, UNLOCK } from '../data/lines/index.ts';
 import { FUND, money } from '../core/trust.ts';
-import { built, lacks, stateOf } from './city.ts';
+import { built, goalsOf, lacks, stateOf } from './city.ts';
 import { cityNow, defOf, fundOf, type Summary } from './save.ts';
 import { unitOf } from '../core/cars.ts';
 import { LINE_INFO } from './NetMap.tsx';
@@ -27,7 +27,7 @@ export function Routes({ def, look, own }: { def: LineDef; look: Looking; /** �
     <h2>看哪一條線</h2>
     <p className="mute">這幾條線走同一段軌道，排在同一份班表裡。選一條只是照亮它的車，其他車照樣在跑。</p>
     <button aria-pressed={focus === null} onClick={() => onFocus(null)}>
-      <Badge id={def.id} /><b>全部一起看</b>{own && <><small>目標 {own.best} / {def.course.goals.length}　額度 {money(fundOf(def))}</small><strong className={own.sum && !own.sum.ok ? 'warn' : ''}>{stateOf(def, own.sum).value}</strong></>}
+      <Badge id={def.id} /><b>全部一起看</b>{own && <><small>目標 {own.best} / {def.course.goals.length}{!def.level.fixed && `　額度 ${money(fundOf(def))}`}</small><strong className={own.sum && !own.sum.ok ? 'warn' : ''}>{stateOf(def, own.sum).value}</strong></>}
     </button>
     {def.routes!.map((r) => { const { n, peak } = loadOf(def, r.end, plan, result); return <button key={r.end} aria-pressed={focus === r.end} onClick={() => onFocus(focus === r.end ? null : r.end)}>
       <i className="code" style={{ background: r.color, color: r.ink }}>{r.code}</i><b>{r.name}</b><small>往 {def.line.stations[r.end].name}　每小時 {n} 班</small><strong>{peak === null ? '' : `${peak}%`}</strong>
@@ -46,10 +46,15 @@ export function LineList({ now, onPick, onCity, look }: { now: LineId; onPick: (
       return <button key={id} disabled={lack > 0} aria-current={id === now} onClick={() => onPick(id)}>
         <Badge id={id} /><b>{def.line.name}{id === now && <em>目前</em>}</b>
         {lack > 0 ? <small>其他路線的{FUND.name}再多 {money(lack)}就開放（共 {money(UNLOCK[id]!)}）</small>
-          : <small>{p ? <>目標 {p.best} / {all}{!def.line.ring && `　額度 ${money(fundOf(def))}`}{p.sum && <>　預備車 {p.sum.reserve} {unitOf(def.line)}</>}</> : `還沒開始，${def.line.stations.length - (def.line.ring ? 1 : 0)} 站`}</small>}
+          : <small>{p ? <>目標 {p.best} / {all}{!def.line.ring && !def.level.fixed && `　額度 ${money(fundOf(def))}`}{p.sum && <>　預備車 {p.sum.reserve} {unitOf(def.line)}</>}</> : `還沒開始，${def.line.stations.length - (def.line.ring ? 1 : 0)} 站`}</small>}
         <strong className={p?.sum && !p.sum.ok ? 'warn' : ''}>{stateOf(def, p?.sum).value}</strong>
       </button>;
     })}
     <button className="txt" onClick={onCity}>看整張路網</button>
   </div>;
 }
+
+/** 城市事件與同時發車：每條線的目標做到幾級 */
+export const LineGoals = ({ lines }: { lines: readonly LineId[] }) => <>{lines.map((id) => { const g = goalsOf(id); return <div key={id}><dt>{LINES[id]!.line.name}的目標</dt><dd className={g.best < g.all ? 'warn' : ''}>{g.best} / {g.all}</dd></div>; })}</>;
+/** 換到那幾條線的按鈕 */
+export const SeeLines = ({ lines, onLine }: { lines: readonly LineId[]; onLine: (id: LineId) => void }) => <div className="city-ask">{lines.map((id) => <button key={id} className="txt" onClick={() => onLine(id)}>看{LINES[id]!.line.name}</button>)}</div>;

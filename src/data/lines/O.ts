@@ -1,7 +1,7 @@
 import { perHour } from '../../core/timetable.ts';
 import { FLOWS } from '../flow/O.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { O_FACTS, O_LINKS, O_STATIONS, O_UNDER } from '../stations/O.ts';
 
 const M = 60;
@@ -46,7 +46,7 @@ const level: Level = {
 };
 export const O = defineLine({
   id: 'O', base: { id: 'trtc-o', code: 'O', name: '中和新蘆線', name2: 'Zhonghe-Xinlu Line', peakDir: -1, stations: O_STATIONS, under: O_UNDER, parent: O_STATIONS.map((_, i) => (i === HUILONG + 1 ? FORK : i - 1)) },
-  color: '#F8B61C', ink: '#111', flows: FLOWS, source: SOURCE, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
+  color: '#F8B61C', ink: '#111', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
   question: '兩條支線共用一段主線。車要怎麼分給迴龍和蘆洲？', opening: 171, ways: ['往迴龍、蘆洲', '往南勢角'],
   level, evening: { goals: [{ peak: 115, reserve: 10, trust: 2, teach: '傍晚沒有早上擠，三種車各能少開多少' }], far: { label: '民權西路到迴龍', from: [10], to: [HUILONG] }, local: level.local },
   templates, extraColors: ['#00A0A0', '#F47CB4', '#0070BD'], surges: [event], links: O_LINKS, facts: O_FACTS,

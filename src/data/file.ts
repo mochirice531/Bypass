@@ -16,7 +16,7 @@ export const LIMITS = { bytes: 1e6, stations: 45, text: 600, number: 1e7, depth:
 
 /** 檔案裡有哪些欄位；true 是一定要有。LineSpec 加了欄位，這裡沒加就編譯不過 */
 const FIELDS: { [K in keyof Required<LineSpec>]: boolean } = {
-  id: true, base: true, color: true, ink: true, flows: true, source: true, dirs: true, question: true, opening: true, ways: true, level: true, evening: true, templates: true, extraColors: true, surges: true, links: true, facts: true,
+  id: true, base: true, color: true, ink: true, flows: true, source: false, dirs: true, question: true, opening: true, ways: true, level: true, evening: true, templates: true, extraColors: true, surges: true, links: true, facts: true,
   scale: false, params: false, note: false, emergency: false, tutorial: false, kana: false, terms: false, fiction: false, meets: false, longer: false, signal: false, gate: false, routes: false, hubs: false, change: false, train: false,
 };
 const KEYS = Object.keys(FIELDS) as (keyof LineSpec)[];

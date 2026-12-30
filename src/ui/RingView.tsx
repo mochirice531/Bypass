@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEven
 import { rotate } from '../core/rotation.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { calm } from './clock.ts';
+import { trackDrag } from './drag.ts';
 import { drawn, NARROW, type Spot } from './shape.ts';
 import { after, armPath, ARMS, dialAt, dialTo, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
 import { KINDS } from '../data/lines/JO.ts';
@@ -116,19 +117,15 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
     // 按住就先停下來；跟著車走的時候，真的拖了才放開
     if (move.current.is !== 'follow') go({ is: 'rest' });
     let origin = start;
-    const drag = (v: PointerEvent) => {
-      if (v.pointerId !== id) return;
+    trackDrag((v) => {
       if (!dragged.current) { if (Math.abs(at(v) - from) < TAP) return; dragged.current = true; origin = view.current + (at(v) - from) / step; box.current?.setPointerCapture(id); box.current?.classList.add('dragging'); go({ is: 'rest' }); }
       view.current = origin - (at(v) - from) / step;
       trail.push([v.timeStamp, at(v)]); while (trail.length > 2 && v.timeStamp - trail[0][0] > 90) trail.shift();
-    };
-    const stop = (v: PointerEvent) => {
-      if (v.pointerId !== id) return;
-      removeEventListener('pointermove', drag); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); box.current?.classList.remove('dragging');
+    }, (v) => {
+      box.current?.classList.remove('dragging');
       const [t0, p0] = trail[0], [t1, p1] = trail.at(-1)!;
       if (dragged.current && !calm && t1 > t0 && v.timeStamp - t1 < 60) go({ is: 'glide', v: Math.max(-14, Math.min(14, -(p1 - p0) / step / ((t1 - t0) / 1000))) });
-    };
-    addEventListener('pointermove', drag); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+    }, id);
   };
   const tap = (e: React.MouseEvent) => {
     if (dragged.current) { dragged.current = false; return; }

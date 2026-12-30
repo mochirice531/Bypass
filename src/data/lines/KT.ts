@@ -54,14 +54,13 @@ const fireworks: SurgeEvent = {
 export const KT = defineLine({
   id: 'KT', base: { id: 'hankyu-kt', code: 'HK', name: '京都線', name2: 'Kyoto Line', peakDir: -1, stations: KT_STATIONS, under: [], parent: KT_STATIONS.map((_, i) => (i === KT_BRANCH ? KT_FORK : i - 1)) },
   color: '#00794F', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: 1, pm: 1, night: 1 },
-  source: '客流是推估的：依阪急電鐵公布的 2025 年各站平日人數，以及早上最擠的一小時上新庄到淡路 25,600 人。',
   // 8 節車廂，定員沿用神戸線
   params: { capacity: 1032, speedKmh: 95, stopLoss: 40, dwell: 25, doorRate: 40, headway: 85, platformClear: 30 },
   train: { cars: 8, doors: 3 },
-  question: '千里線的車也要擠進淡路這個路口。每種車各留幾個空檔？', note: '客流是推估的，含千里線。', opening: 199, ways: ['往京都、北千里', '往大阪梅田'],
+  question: '千里線的車也要擠進淡路這個路口。每種車各留幾個空檔？', opening: 199, ways: ['往京都、北千里', '往大阪梅田'],
   level, evening: { goals: [{ peak: 160, far: 47, reserve: 16, trust: 2, teach: '傍晚的人比早上少，千里線和京都線可以一起少開' }], far: { label: '大阪梅田到京都河原町', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#008CD6', '#7F1083', '#00A0A0'], surges: [fireworks], links: KT_LINKS, facts: KT_FACTS, kana: KT_KANA,
-  fiction: '軌道設備的位置是示意。現實中，許多車由淡路開進地下鐵堺筋線，遊戲裡算成在淡路換車；千里線的車多數也往堺筋線。「短程普通」「千里線」是遊戲裡的車種稱呼。',
+  fiction: '現實中，許多車由淡路開進地下鐵堺筋線，遊戲裡算成在淡路換車；千里線的車多數也往堺筋線。「短程普通」「千里線」是遊戲裡的車種稱呼。',
   terms: {
     特急: '停站最少的快車，全天都有', 通勤特急: '不停淡路，加停西院、大宮', 準特急: '特急再加停西院、大宮', 急行: '準特急再加停上新庄、西京極', 準急: '淡路到高槻市停得少，其他大多每站停', 普通: '每一站都停', 短程普通: '每站都停，只開到高槻市', 千里線: '每站都停，由淡路轉往北千里',
   },

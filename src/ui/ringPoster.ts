@@ -2,10 +2,10 @@ import type { Plan, Service } from '../core/types.ts';
 import { parentOf, stopsAt } from '../core/route.ts';
 import type { LineDef } from '../data/line.ts';
 import type { Theme } from '../theme.ts';
+import { safe } from './text.ts';
 import { dialAt, rootOf } from './ringShape.ts';
 
 const FONT = '"Noto Sans JP Variable","Noto Sans TC Variable","Noto Sans JP","Yu Gothic","Noto Sans TC","Microsoft JhengHei",sans-serif';
-const safe = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const W = 1240, H = 1190, CX = 640, CY = 500, R = 268, BAND = 18, GAP = 4, PALE = '#D5D8DB'; // 【環狀線停車案內圖的尺寸】圓心、最內圈的半徑、色帶寬與間隔、還沒接通的顏色
 const ARM = 74, DOWN = 118; // 【支線的站距】【郊外的線在環下面多遠】
 

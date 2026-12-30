@@ -3,10 +3,9 @@ import type { Plan, Service } from '../core/types.ts';
 import { parentOf, stopsAt, within } from '../core/route.ts';
 import type { LineDef } from '../data/line.ts';
 import type { Theme } from '../theme.ts';
+import { safe } from './text.ts';
 
 const FONT = '"Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC","Noto Sans JP","Microsoft JhengHei","PingFang TC",sans-serif';
-/** 車種名稱是玩家打的字，放進圖檔前要轉換 */
-const safe = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const dark = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5; };
 const textW = (t: string, size: number) => [...t].reduce((a, c) => a + (c > '\u2e80' ? size : size * 0.58), 0);
 /** 日文站名用日文字型，字形才對 */

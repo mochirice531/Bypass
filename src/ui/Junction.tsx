@@ -92,7 +92,7 @@ export function JunctionPanel({ cross, plan, room, stat, before, states, need, o
       </> : <><p><small>{j.tip}</small></p>{goal}<button className="txt on wide" onClick={() => { play('tap'); run(); }}>加開直通車</button></>}
       <div className="row acts">{t && <button className="txt quiet cut" onClick={() => { play('tap'); stop(); }}>停開直通車</button>}<button className="txt quiet cut" onClick={() => { play('tap'); remove(); }}>拆掉，兩條線各空出 {money(take)}</button></div>
     </>}
-    <small>{j.source}疏運時直通車停開。</small>
+    <small>疏運時直通車停開。</small>
   </div>;
 }
 

@@ -1,6 +1,6 @@
 import { perHour } from '../../core/timetable.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { L, type Link } from '../links.ts';
 import { FLOWS } from '../realFlow.ts';
 import { tamsuiXinyi } from '../tamsuiXinyi.ts';
@@ -127,7 +127,7 @@ const facts: Record<string, string> = {
 };
 
 export const R = defineLine({
-  id: 'R', base: tamsuiXinyi, color: '#E3002C', ink: '#fff', flows: FLOWS, source: SOURCE,
+  id: 'R', base: tamsuiXinyi, color: '#E3002C', ink: '#fff', flows: FLOWS,
   dirs: { am: -1, noon: 1, pm: 1, night: 1 }, scale: { pm: 1.05 },
   question: '早上往市區的車擠不上去。', opening: 248, ways: ['往淡水', '往市區'],
   level, evening, templates, extraColors: ['#F39800', '#0070BD', '#8A5FA8'],

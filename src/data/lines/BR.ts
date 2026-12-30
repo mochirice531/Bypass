@@ -1,7 +1,7 @@
 import { perHour } from '../../core/timetable.ts';
 import { FLOWS } from '../flow/BR.ts';
 import type { SurgeEvent } from '../events.ts';
-import { defineLine, SOURCE, type Level, type LineSpec } from '../line.ts';
+import { defineLine, type Level, type LineSpec } from '../line.ts';
 import { BR_FACTS, BR_LINKS, BR_STATIONS, BR_UNDER } from '../stations/BR.ts';
 
 const M = 60;
@@ -38,7 +38,7 @@ const level: Level = {
 };
 export const BR = defineLine({
   id: 'BR', base: { id: 'trtc-br', code: 'BR', name: '文湖線', name2: 'Wenhu Line', peakDir: 1, stations: BR_STATIONS, under: BR_UNDER },
-  color: '#C48C31', ink: '#fff', flows: FLOWS, source: SOURCE, dirs: { am: 1, noon: 1, pm: -1, night: -1 },
+  color: '#C48C31', ink: '#fff', flows: FLOWS, dirs: { am: 1, noon: 1, pm: -1, night: -1 },
   // 中運量：車小、班距密、開得慢，在月台後方折返所以掉頭快
   params: { capacity: 440, headway: 80, speedKmh: 60, stopLoss: 22, dwell: 20, platformClear: 25, doorRate: 16, turnback: 180 },
   question: '車很小，只能靠班距。班距到底之後，還能怎麼做？', opening: 199, ways: ['往南港', '往動物園'],

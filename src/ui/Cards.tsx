@@ -21,7 +21,7 @@ export function StationInfo({ i, dir, plan, counts, transfer, far, site, hard, t
   if (!hard && !site) return <StationCard {...{ line, i, dir }}>
     <div className="row"><span>進站</span><b style={{ color: 'var(--in)' }}>+{fmt(counts.inn[i])}</b></div>
     <div className="row"><span>出站</span><b>-{fmt(counts.out[i])}</b></div>
-    {transfer !== null && <div className="row"><span>轉乘<small>推估</small></span><b className="xfer">{fmt(transfer)}</b></div>}
+    {transfer !== null && <div className="row"><span>轉乘</span><b className="xfer">{fmt(transfer)}</b></div>}
     {medals.map((m) => <div key={m} className="row"><span>紀念章</span><b className="medal">{m}</b></div>)}
   </StationCard>;
   return <>

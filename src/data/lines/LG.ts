@@ -43,10 +43,10 @@ const level: Level = {
 };
 export const LG = defineLine({
   id: 'LG', base: { id: 'trtc-lg', code: 'LG', name: '萬大線', name2: 'Wanda Line', peakDir: -1, stations: LG_STATIONS, under: LG_UNDER },
-  color: '#A1D884', ink: '#111', flows: FLOWS, source: '萬大線還沒通車，客流是推估的：依官方預估每日 24.7 萬人次與規劃報告的各站比例。', dirs: { am: -1, noon: -1, pm: 1, night: 1 },
+  color: '#A1D884', ink: '#111', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
   // 無人駕駛的中運量：車小、班距可以很密
   params: { capacity: 700, headway: 90, speedKmh: 70, dwell: 25, platformClear: 25, doorRate: 24, turnback: 180 },
-  question: '新線要通車了，車不多。怎麼用最少的車載完？', note: '還沒通車，客流是推估的。', opening: 0, ways: ['往莒光', '往中正'],
+  question: '新線要通車了，車不多。怎麼用最少的車載完？', note: '還沒通車。', opening: 0, ways: ['往莒光', '往中正'],
   level, evening: { goals: [{ peak: 115, reserve: 6, trust: 2, teach: '傍晚坐到遠處的人變多，幾種車的比例要重新想' }], far: { label: '中正紀念堂到莒光', from: [0], to: [LAST] }, local: level.local },
   templates, extraColors: ['#9B59B6', '#F47CB4', '#00A0A0'], surges: [event], links: LG_LINKS, facts: LG_FACTS,
 });

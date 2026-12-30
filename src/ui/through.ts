@@ -1,4 +1,4 @@
-import { rename, setEnd, stopsOf, toggleStop } from '../core/edit.ts';
+import { rename, setEnd, toggleStop } from '../core/edit.ts';
 import { turnAt } from '../core/hardware.ts';
 import { linked } from '../core/route.ts';
 import { halfOf, type Through } from '../core/through.ts';
@@ -39,5 +39,3 @@ export function nameThru(j: Junction, side: Side, t: Through, own: Service[], te
   const s = halfOf(j, side, t), name = rename([...own, s], s.id, text).at(-1)!.name;
   return name === t.name ? t : { ...t, name };
 }
-/** 直通車從頭到尾停幾站，跨線站只算一次 */
-export const callsOf = (j: Junction, t: Through, defs: [LineDef, LineDef]) => stopsOf(halfOf(j, 0, t), defs[0].line).length + stopsOf(halfOf(j, 1, t), defs[1].line).length - 1;

@@ -98,8 +98,8 @@ export function MakeTask({ def, base, slots, at, tune, now, resultOf, onMake, on
       <section><h3>限制</h3>
         <label className="shop-field"><span>看哪個時段</span><select value={period} onChange={(e) => { setPeriod(e.target.value as PeriodId); setNeeds({}); }}>{PERIODS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
         <label className="shop-field"><span>車輛上限</span><span className="slide"><input type="range" {...fleetRange(base)} value={fleet} onChange={(e) => setFleet(+e.target.value)} /><b>{fleet} {unitOf(def.line)}</b></span></label>
-        <label className="shop-field"><span>建設額度</span><select value={fund ?? 'all'} onChange={(e) => setFund(e.target.value === 'all' ? null : +e.target.value)}><option value="all">不限</option>{funds.map((k) => <option key={k} value={k}>{k ? `最多 ${k} 億` : '不能蓋任何設施'}</option>)}</select></label>
-        <label><input type="checkbox" checked={passing} onChange={() => setPassing(!passing)} />不能新蓋待避線與增建軌道</label><label><input type="checkbox" checked={services} onChange={() => setServices(!services)} />不能加新的車種</label></section></div></details>
+        {!base.level.fixed && <><label className="shop-field"><span>建設額度</span><select value={fund ?? 'all'} onChange={(e) => setFund(e.target.value === 'all' ? null : +e.target.value)}><option value="all">不限</option>{funds.map((k) => <option key={k} value={k}>{k ? `最多 ${k} 億` : '不能蓋任何設施'}</option>)}</select></label>
+        <label><input type="checkbox" checked={passing} onChange={() => setPassing(!passing)} />不能新蓋待避線與增建軌道</label></>}<label><input type="checkbox" checked={services} onChange={() => setServices(!services)} />不能加新的車種</label></section></div></details>
     {bad && <p className="warn">你現在的班表不符合這些限制：{bad}</p>}
     <section><h3>3　自己過關</h3><p>接下來從開局重玩一次。自己過了，才能傳給別人。{periodOf(period).name}的要求：{on.length ? on.map((kind) => needText({ kind, max: needs[kind]! }, def, period)).join('、') : '還沒選'}。</p>
       <button className="txt on fwd" disabled={busy} onClick={make}>{busy ? '正在檢查' : '開始'}<NextIcon /></button>{note && <p className="warn" role="alert" ref={(e) => e?.scrollIntoView({ block: 'nearest' })}>{note}</p>}</section>
