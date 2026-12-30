@@ -44,7 +44,7 @@ export function Spotlight({ hint, step, onClose, onSkip }: { hint: Hint; /** 連
   const target = () => document.querySelector(hint.target.startsWith('[') ? hint.target : `[data-hint="${hint.target}"]`);
   useLayoutEffect(() => {
     const first = target();
-    (first?.closest('[data-reach]') ?? first)?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    (first?.closest('[data-reach]') ?? first)?.scrollIntoView({ block: 'center', inline: 'center' });
     const fit = () => {
       const b = target()?.getBoundingClientRect();
       if (!b) { acts.current.onClose(); return; }

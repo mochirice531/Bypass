@@ -1,6 +1,6 @@
 import { sudden } from '../data/events.ts';
-import { useEffect, useRef } from 'react';
-import { most, people, places } from '../core/surge.ts';
+import { useEffect, useMemo, useRef } from 'react';
+import { most, people, places, tooFar } from '../core/surge.ts';
 import { FUND, money, STAR_PAY } from '../core/trust.ts';
 import type { UNLOCKS } from '../core/unlock.ts';
 import { fmt, num } from './text.ts';
@@ -33,18 +33,19 @@ export function Graduate({ grade, onHome }: { grade: number; onHome: () => void 
 /** halt：臨時班表不能成立的原因；busy：正在計算 */
 export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless, halt, busy, onBegin, onTable, onLeave, onHelp }: { ev: Surge; acts: SurgeActs; grade: number; /** 這件的最佳成績 */ got: number; /** 目前的額度總額 */ total: number; /** 開放全部工具時不計額度 */ free: boolean; fresh: { tools: typeof UNLOCKS; points: number; alarm: boolean; opened: string[] } | null; hopeless: boolean; halt: string | null; busy: boolean; onBegin: () => void; onTable: () => void; onLeave: () => void; onHelp: (() => void) | null }) {
   const { base: b, xs, out: o, phase } = ev, e = b.event, playing = usePlaying(), { emergency, surges } = useLine(), name = (i: number) => b.line.stations[i].name;
+  const far = useMemo(() => phase === 'plan' && tooFar(b, ev.parking, xs), [phase, b, ev.parking, xs]);
   useEffect(() => {
     if (phase === 'done') return;
     const key = (k: KeyboardEvent) => { if (k.key !== ' ' || k.repeat || (k.target as Element).closest?.('button,select,input,[role=button]')) return; k.preventDefault(); if (phase !== 'plan') setPlaying(!playing); else if (!halt && !busy) onBegin(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [phase, playing, halt, busy, onBegin]);
-  if (phase !== 'done') return <div className={`status ${phase === 'plan' && halt ? 'blocked' : ''}`} role="status">{phase === 'plan' && halt ? <span>臨時班表還不能開：{halt}</span> : <RunText ev={ev} />}
-    {phase === 'plan' ? <button className="txt pulse fwd" data-hint="begin" disabled={!!halt || busy} onClick={onBegin}>開始<NextIcon /></button> : <>
+  if (phase !== 'done') return <div className={`status ${phase === 'plan' && halt ? 'blocked' : ''}`} role="status">{phase === 'plan' && halt ? <span>臨時班表還不能開：{halt}</span> : <RunText ev={ev} far={far} />}
+    {phase === 'plan' ? <button className={`txt fwd ${far ? '' : 'pulse'}`} data-hint="begin" disabled={!!halt || busy} onClick={onBegin}>開始<NextIcon /></button> : <>
       <button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button>
       <button className="txt" onClick={() => acts.again()}>重來</button>
       {(xs.length === most(b) || !b.reserve) && <button className="txt" onClick={acts.skip}>直接看結果</button>}</>}</div>;
-  const tip = surgeAdvice(b, xs, o);
+  const tip = surgeAdvice(b, xs, o, ev.parking);
   return (
     <div className={`status win ${o.fail ? 'fail' : ''}`} role="status">
       <strong>{o.fail ? '沒能載完' : <>{e.block ? '撐過去了' : '疏運完成'}<Stars n={grade} /></>}</strong>

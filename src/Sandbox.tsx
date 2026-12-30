@@ -8,7 +8,8 @@ import { turnSpots } from './core/hardware.ts';
 import { makeFlow, type Flow } from './core/live.ts';
 import { poolUse } from './core/pools.ts';
 import { forksOf, leavesOf, slowOnly } from './core/route.ts';
-import { prepare, simulate, people as crowdSize } from './core/surge.ts';
+import { gateOf } from './core/gate.ts';
+import { prepare, simulate, tooFar, people as crowdSize } from './core/surge.ts';
 import { withService } from './core/services.ts';
 import { FUND, money, spentOn } from './core/trust.ts';
 import { toolsAt, type Tool } from './core/unlock.ts';
@@ -29,7 +30,7 @@ import { LongTrains, Signals, SectionGear } from './ui/Hardware.tsx';
 import { ArrowIcon, ClockIcon, Coin, DiagramIcon, HardIcon, MenuIcon, NextIcon, PlatformIcon, RouteIcon, Say, SystemIcon } from './ui/icons.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
 import { LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
-import { lookTo, NARROW } from './ui/shape.ts';
+import { lookTo } from './ui/shape.ts';
 import { Meets } from './ui/Meets.tsx';
 import { keepOwn, ownItem } from './ui/own.ts';
 import { Poster } from './ui/Poster.tsx';
@@ -44,6 +45,8 @@ import { isMuted, play, setMuted } from './ui/sound.ts';
 import { advice as surgeAdvice, eventClock, Feed, near, RunText, SurgePanel, SurgeStats } from './ui/Surge.tsx';
 import { SurgeStation } from './ui/SurgeStatus.tsx';
 import { fmt } from './ui/text.ts';
+import { useDock } from './ui/Dock.ts';
+import { useFollow } from './ui/useFollow.ts';
 import { useAdvice, useDay, useEvaluation, useStagger, type Evaluated } from './ui/useEvaluation.ts';
 import { useSurge, type Kept, type Surge, type SurgeActs } from './ui/useSurge.ts';
 import './ui/box.css';
@@ -179,8 +182,8 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
 
   // ---- 撞線時的幫忙，和主線相同 ----
   const clash = here?.blocked === 'conflict', advice = useAdvice(part, period.id, clash, left), sites = !pending && clash && advice ? advice.sites : [], canStagger = clash && period.id === 'am' && !def.meets && !pending;
-  const spread = useStagger(canStagger ? part : null, 'am', (v) => {
-    if (!v) { setNote('錯不開，出發時刻怎麼調都還會撞線。換一個班距，或蓋待避線讓慢車先讓開。'); return; }
+  const [failed, setFailed] = useState<Plan | null>(null), spread = useStagger(canStagger ? part : null, 'am', (v) => {
+    if (!v) { setFailed(plan); setNote('錯不開，出發時刻怎麼調都還會撞線。換一個班距，或蓋待避線讓慢車先讓開。'); return; }
     play('goal'); edit((p) => (p === plan ? { ...plan, services: v.services } : p));
     setNote(v.left ? `自動錯開了幾班車，還剩 ${v.left} 處撞線。` : '自動錯開了幾班車，沒有撞線了。');
   });
@@ -197,7 +200,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
   const enter = () => { if (!ready1) return; setPop(null); setNote(''); setDiagram(false); enterSurge(ready1, mode, kept.current?.key === eventKey ? kept.current.v : undefined); box.current!.scrollTop = 0; };
   const leave = () => { const v = leaveSurge(); if (v) kept.current = { key: eventKey, v }; setPop(null); };
   const scene = ev ? (ev.phase !== 'plan' && look === 'platform' ? 'platform' : 'track') : null;
-  useLayoutEffect(() => { const el = box.current!; if (scene === 'track' && el.clientWidth >= NARROW) lookTo(el, ev!.base.event.place, { center: true }); }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const el = box.current!; if (scene === 'track') lookTo(el, ev!.base.event.place, { center: true }); else if (scene === 'platform') el.scrollTop = 0; }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 畫面 ----
   const crowds = useMemo(() => HOURS.map((h): Crowd | null => { const e = day.view(slotOf(h)); if (!e) return null; const v = crowdBy(e.result), up = lineAt(h).peakDir < 0; return { in: up ? v[0] : v[1], out: up ? v[1] : v[0] }; }), ready); // eslint-disable-line react-hooks/exhaustive-deps
@@ -205,6 +208,8 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
   const bound = (d: Dir) => { const l = (d > 0 ? leavesOf(line) : [0]).map((i) => line.stations[i]); return { name: l.map((s) => s.name).join('・'), en: l.map((s) => s.en).join(' / ') }; }, to = bound(dir), side = r && (dir === cur.peakDir ? r.up : r.down), hits = r ? r.conflicts.filter((c) => c.dir === dir).length : 0;
   const marks = sites.length ? sites.map((s) => ({ i: s.i, text: money(s.cost), site: true, onOpen: (el: Element) => open({ kind: 'station', i: s.i }, el) })) : event ? [{ i: event.i, text: `湧入 ${fmt(event.people)} 人`, icon: 'concert', onOpen: () => go('set') }] : [];
   const meeting = !!def.meets && tab === 'system', rows = Math.min(4, plan.services.length), below = meeting ? 400 : tab === 'system' ? 76 + 44 * rows : tab === 'hard' ? 190 : tab === 'set' ? 250 : 0;
+  const docked = ev ? 'surge' : diagram || tab === 'route' ? null : tab, dock = useDock(docked, selected), closePop0 = () => { if (pop) setPop(null); }, gate = part ? gateOf(def, part.plan) : null, jammed = !!gate && gate.used > gate.max;
+  useFollow({ main: box, line: cur, plan, shown: pending ? null : part?.plan ?? null, side: side || null, on: docked === 'system' && !meeting });
   const tweak = (patch: Partial<Tune>) => setTune({ ...tune, ...patch }), setStation = (i: number, v: number) => { const { [i]: _, ...others } = tune.stations; tweak({ stations: v === 1 ? others : { ...others, [i]: v } }); }, changed = tuneKey(tune) !== tuneKey(plainTune(main));
   // ---- 解題 ----
   const done = t && day.fresh(t.period), marked = t && done ? markTask(def, t, plan, done) : null, seenAt = t && day.view(t.period);
@@ -216,6 +221,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
     setNote(`${marked.blocked ? `還不能交卷。${marked.blocked}` : `還差一點。${marked.values.filter((v) => !v.ok).map((v) => `${v.need.kind === 'far' ? def.levelOf(t.period).far.label : NEEDS[v.need.kind]}現在 ${show(v.need.kind, v.value)}${unitText(v.need.kind, line)}`).join('、')}。`}${!q.mine && tries >= TASK.clue && q.seen === 0 ? '可以看提示了。' : ''}`);
   };
   const clue = !!q && !q.mine && !!t?.answer && q.tries >= TASK.clue;
+  const untie = () => { if (!spread.busy) spread.start(); };
   const say = ((): { text: string; blocked?: boolean; label?: string; act?: () => void; more?: ReactNode } | null => {
     if (note) return { text: note, label: '知道了', act: () => setNote('') };
     if (day.error) return { text: '計算發生錯誤，請復原上一步。', blocked: true, label: '復原上一步', act: undo };
@@ -225,8 +231,10 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
       if (here.blocked === 'dwell') return { text: lead, blocked: true, label: '改回自動', act: fillDwell };
       if (back1 && here.blocked === 'fleet') return { text: lead, blocked: true, ...back1 };
       if (here.blocked === 'fleet') return { text: `${lead}也可以在「條件」把車輛上限調高。`, blocked: true, label: '看條件', act: () => go('set') };
+      if (jammed) return { text: `${lead}${gate!.name}一小時最多過 ${gate!.max} 班，現在排了 ${gate!.used} 班，車排不開。少開 ${gate!.used - gate!.max} 班${def.signal && !plan.hardware.signal ? '，或在軌道檢視更新號誌' : ''}。`, blocked: true, ...back };
       if (sites.length) return { text: `${lead}黑色標記的站蓋待避線，撞線會變少。`, blocked: true, ...(tab === 'hard' ? back : { label: '看軌道', act: () => go('hard') }) };
       if (clash && !pending && advice === undefined) return { text: `${lead}正在找能讓慢車待避的站。`, blocked: true, ...back };
+      if (canStagger && !jammed && failed !== plan) return { text: `${lead}班次不用變，先試著把幾班車提早一點出發。`, blocked: true, label: spread.busy ? '正在找' : '自動錯開', act: untie };
       return { text: lead, blocked: true, ...back };
     }
     const far = bad.find((id) => id !== period.id);
@@ -255,31 +263,35 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
         </div>
       </header>
       {tips && <div className="tips"><ol><li>「運行系統」可以改多久一班、停哪些站</li><li>灰色的格子越黑，那一段越擠</li><li>要求寫在最下面，都做到就按「交卷」</li></ol><button className="txt on" onClick={() => setTips(false)}>知道了</button></div>}
+      <div className="deck">
       <main ref={box} onScroll={() => { if (pop) setPop(null); }}>
         <div className={`stage ${diagram && !ev ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
           {ev ? <>
             {scene === 'platform' ? <PlatformView ev={ev} width={width} room={tall - 290} /> : <LineView {...{ line, theme, dir, width }} room={tall - 300} mode="hard" plan={ev.base.plan} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={NONE} strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={noop} />}
-            <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>
           </> : diagram ? part && <>
             <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : part.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />{part.result.conflicts.length > hits && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {part.result.conflicts.length - hits} 處</button>}</div>
             <Diagram line={line} shown={part} dir={dir} width={width} />
-          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} below={tab === 'system' ? '看班表' : tab === 'hard' ? '看額度' : tab === 'set' ? '看條件' : undefined} />}
-          {!ev && !diagram && tab === 'system' && <div className="panel system">
-            {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
-            <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。</> : `點車站加入或取消停靠，最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</p>
-            {(canStagger || spread.busy) && <p className="knock" role="status"><span>有 {part!.result.conflicts.length} 處撞線。班次數量不變，試著把幾班車提早一點出發。</span><button className="txt on" disabled={spread.busy} onClick={spread.start}>{spread.busy ? '正在找' : '自動錯開'}</button></p>}
-            {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: part, tools: ALL, edit, selected, timing }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected }} id={period.id} open onSelect={setSelected} />}
-          </div>}
-          {!ev && !diagram && tab === 'hard' && <div className="panel">
-            <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong><span className="mute">{!t ? '沙盒不限額度，數字留著方便比較。' : t.limits.fund === null ? '這一題不限額度。' : t.limits.fund ? `這一題最多用 ${t.limits.fund} 億。` : '這一題不能蓋任何設施。'}</span></p>
-            {def.longer && <LongTrains plan={plan} left={left} onToggle={() => build((h) => ({ ...h, long: !h.long }))} />}
-            {def.signal && <Signals plan={plan} left={left} onToggle={() => build((h) => { const { signal, ...rest } = h; return signal ? rest : { ...h, signal: true }; })} />}
-            {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
-            <p className="hint"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。位置為示意。</p>
-          </div>}
-          {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onMake={() => setSheet('make')} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
+          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} below={docked && !meeting ? dock.fold : undefined} />}
         </div>
       </main>
+      {docked && <section ref={dock.ref} key={docked} className={`dock ${dock.wide ? 'wide' : ''} ${meeting || docked === 'surge' ? 'tall' : ''}`} onScroll={closePop0}>
+        {ev && <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>}
+        {!ev && !diagram && tab === 'system' && <div className="panel system">
+          {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
+          <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。</> : `點車站加入或取消停靠，最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</p>
+          {((canStagger && !jammed) || spread.busy) && say?.act !== untie && <p className="knock" role="status"><span>有 {part!.result.conflicts.length} 處撞線。班次數量不變，試著把幾班車提早一點出發。</span><button className="txt on" disabled={spread.busy} onClick={spread.start}>{spread.busy ? '正在找' : '自動錯開'}</button></p>}
+          {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: part, tools: ALL, edit, selected, timing }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected }} id={period.id} open onSelect={setSelected} />}
+        </div>}
+        {!ev && !diagram && tab === 'hard' && <div className="panel">
+          <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong><span className="mute">{!t ? '沙盒不限額度，數字留著方便比較。' : t.limits.fund === null ? '這一題不限額度。' : t.limits.fund ? `這一題最多用 ${t.limits.fund} 億。` : '這一題不能蓋任何設施。'}</span></p>
+          {def.longer && <LongTrains plan={plan} left={left} onToggle={() => build((h) => ({ ...h, long: !h.long }))} />}
+          {def.signal && <Signals plan={plan} left={left} onToggle={() => build((h) => { const { signal, ...rest } = h; return signal ? rest : { ...h, signal: true }; })} />}
+          {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
+          <p className="hint"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。位置為示意。</p>
+        </div>}
+        {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onMake={() => setSheet('make')} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
+      </section>}
+      </div>
 
       {!ev && <DayStrip {...{ crowds, hour, dir }} whole={editing} bad={bad} goal={null} onPick={visit} />}
       {ev ? <BoxStatus ev={ev} acts={acts} onBegin={() => { setLook('platform'); acts.begin(); }} onLeave={leave} /> : say && <div className={`status ${say.blocked ? 'blocked' : ''}`} role="status"><span><Say text={say.text} /></span>{say.act && <button className="txt" onClick={say.act}>{say.label}</button>}{say.more}{t && clue && <button className="txt" onClick={() => setSheet('help')}>看提示</button>}{t && <button className={`txt ${marked?.passed ? 'pulse' : 'on'}`} onClick={hand}>交卷</button>}</div>}
@@ -292,6 +304,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
             <div className="big"><dt>{label[pin]}<small>已釘選</small></dt><dd>{pin === 'crowd' ? <button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{text(pin)}{text(pin) !== '—' && '%'}</button> : <>{text(pin)}{text(pin) !== '—' && <small>{unitText(pin, line)}</small>}</>}</dd>
               <dd className="diff" role="status">{!plan.services.length ? '有班表才能比' : here?.blocked ? '修好才能比' : compared ? <span className={compared.good === null ? '' : compared.good ? 'better' : 'worse'}>{compared.good === null ? `和${compared.than}一樣` : `比${compared.than}${compared.text}`}{compared.good !== null && <small>　原本 {compared.from}</small>}</span> : pending ? '計算中' : '改班表就會比較'}</dd></div>
             {pins.filter((p) => p !== pin).map((p) => <div key={p}><dt>{label[p]}</dt><dd><button title="釘選這個數字，每次改班表都比較" aria-label={`${label[p]} ${text(p)}${unitText(p, line)}，按一下釘選`} onClick={() => { play('tap'); setPin(p); }}>{p === 'fleet' && pools.length ? pools.map((x) => <span key={x.name} className={`pool${x.used > x.all ? ' over' : ''}`}><small>{x.name.replace('車', '')} </small>{x.used}<small>/{x.all} </small></span>) : <>{text(p)}<small>{p === 'fleet' ? ` / ${level.fleet} ${unit}` : unitText(p, line)}</small></>}</button></dd></div>)}
+            {gate && (width >= 700 || jammed) && <div title={`一小時通過${gate.name}的班次`}><dt>{gate.name}</dt><dd className={jammed ? 'over' : ''}>{gate.used}<small> / {gate.max} 班</small></dd></div>}
             <div><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button></dd></div>
           </dl>}</>}
       </footer>
@@ -363,15 +376,15 @@ function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, 
 
 /** 沙盒的疏運：沒有星數與額度，只說結果 */
 function BoxStatus({ ev, acts, onBegin, onLeave }: { ev: Surge; acts: SurgeActs; onBegin: () => void; onLeave: () => void }) {
-  const { base: b, xs, out: o, phase } = ev, e = b.event, playing = usePlaying(), name = (i: number) => b.line.stations[i].name, idle = useMemo(() => simulate(b, []), [b]);
+  const { base: b, xs, out: o, phase } = ev, e = b.event, playing = usePlaying(), name = (i: number) => b.line.stations[i].name, idle = useMemo(() => simulate(b, []), [b]), far = useMemo(() => phase === 'plan' && tooFar(b, ev.parking, xs), [phase, b, ev.parking, xs]);
   useEffect(() => {
     if (phase === 'done') return;
     const key = (k: KeyboardEvent) => { if (k.key !== ' ' || k.repeat || (k.target as Element).closest?.('button,select,input,[role=button]')) return; k.preventDefault(); if (phase !== 'plan') setPlaying(!playing); else onBegin(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [phase, playing, onBegin]);
-  if (phase !== 'done') return <div className="status" role="status">{phase === 'plan' && !xs.length && !idle.fail ? <span><b>這場人潮，平常的車就載得完。</b>想難一點，可以離開後把人數調多。</span> : <RunText ev={ev} />}{phase === 'plan' ? <button className="txt pulse fwd" onClick={onBegin}>開始<NextIcon /></button> : <><button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button><button className="txt" onClick={acts.skip}>直接看結果</button></>}</div>;
-  const tip = surgeAdvice(b, xs, o);
+  if (phase !== 'done') return <div className="status" role="status">{phase === 'plan' && !xs.length && !idle.fail ? <span><b>這場人潮，平常的車就載得完。</b>想難一點，可以離開後把人數調多。</span> : <RunText ev={ev} far={far} />}{phase === 'plan' ? <button className={`txt fwd ${far ? '' : 'pulse'}`} onClick={onBegin}>開始<NextIcon /></button> : <><button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button><button className="txt" onClick={acts.skip}>直接看結果</button></>}</div>;
+  const tip = surgeAdvice(b, xs, o, ev.parking);
   return <div className={`status win ${o.fail ? 'fail' : ''}`} role="status"><strong>{o.fail ? '沒能載完' : '載完了'}</strong>
     <span>{o.fail ? <span>{o.fail.kind === 'platform' ? `${eventClock(e, o.fail.t)}，${name(o.fail.i)}月台擠了 ${near(o.fail.people)} 人，超過上限太久。` : `到了 ${eventClock(e, e.end)}，${name(o.fail.i)}還有 ${near(o.fail.people)} 人。`}{tip}</span> : <span>{eventClock(e, o.clear!)} 載完 {fmt(crowdSize(e))} 人，用了 {o.used} 組。最擠時{name(o.worst.i)}月台有 {near(o.worst.people)} 人。</span>}</span>
     <button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回沙盒<NextIcon /></button></div>;

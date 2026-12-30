@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { above, ahead, farEnd, hops, isFork, leavesOf, within } from '../core/route.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { news } from '../core/brief.ts';
-import { arrived, callOf, crowdest, fullOf, gone, HOLD, most, openAt, orderOf, park, people, places, remaining, soonest, urge, usual, type Dispatch, type Outcome, type SurgeBase } from '../core/surge.ts';
+import { arrived, callOf, crowdest, fullOf, gone, HOLD, most, openAt, orderOf, park, people, places, remaining, soonest, tooFar, urge, usual, type Dispatch, type Outcome, type Parking, type SurgeBase, type Yard } from '../core/surge.ts';
 import { turnAt } from '../core/hardware.ts';
 import { HOUR } from '../core/params.ts';
 import type { Dir } from '../core/types.ts';
@@ -113,9 +113,9 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
     return { row, n: Math.max(1, last.length) };
   }, [calls, width, e]);
   const peaks = useMemo(() => xs.map((x) => Math.round(out.trips.find((t) => t.of?.x === x && t.of.leg === x.legs.length - 1)?.peak ?? 0)), [xs, out]);
-  const open = phase !== 'done', cut = phase === 'plan' && !ev.tries ? null : e.block, usable = base.yards.filter((y) => !y.busy), manned = usable.filter((y) => parking[y.id]);
-  /** 有車的排前面；停放處很多時，空的先收起來 */
-  const [allYards, setAllYards] = useState(false), list = phase === 'plan' ? [...manned, ...usable.filter((y) => !parking[y.id]).sort((a, b) => hops(base.line, a.at, e.place) - hops(base.line, b.at, e.place))] : manned, few = allYards || list.length <= YARDS ? list.length : Math.max(YARDS - 1, manned.length);
+  const open = phase !== 'done', cut = phase === 'plan' && !ev.tries ? null : e.block, usable = base.yards.filter((y) => !y.busy), near1 = (a: Yard, b: Yard) => hops(base.line, a.at, e.place) - hops(base.line, b.at, e.place), manned = usable.filter((y) => parking[y.id]).sort(near1);
+  /** 有車的排前面，再照遠近排；停放處很多時，空的先收起來 */
+  const [allYards, setAllYards] = useState(false), list = phase === 'plan' ? [...manned, ...usable.filter((y) => !parking[y.id]).sort(near1)] : manned, few = allYards || list.length <= YARDS ? list.length : Math.max(YARDS - 1, manned.length);
   useEffect(() => {
     if (!open) return;
     const key = (k: KeyboardEvent) => {
@@ -177,7 +177,7 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
             return <div key={y.id} className={`yard ${left ? '' : 'none'}`}>
               <span><b>{label(base, y)}</b><small>{y.cap === Infinity ? '可停多列' : `可停 ${y.cap} 列`}</small></span>
               {phase === 'plan' && y !== depot && base.reserve > 0 ? <span className="step"><button aria-label={`${label(base, y)}少停一列，開回機廠`} disabled={left <= 0} onClick={() => acts.store(y.id, -1)}>−</button><output>{left} 列</output><button aria-label={`${label(base, y)}多停一列，由機廠開來`} disabled={pool <= 0 || (parking[y.id] ?? 0) >= y.cap} onClick={() => acts.store(y.id, 1)}>＋</button></span> : <output>{left} 列</output>}
-              {!!parking[y.id] && <button className="send" disabled={left <= 0} onClick={() => acts.send(y.id)}><kbd aria-hidden="true">{manned.indexOf(y) + 1}</kbd><span><b>派車</b><small>{left > 0 ? <Eta ev={ev} yard={y.id} /> : '都排好了'}</small></span></button>}
+              {!!parking[y.id] && <Send ev={ev} yard={y.id} no={manned.indexOf(y) + 1} left={left} onSend={() => acts.send(y.id)} />}
             </div>;
           })}
           {list.length > few && <button className="txt" aria-expanded={false} onClick={() => setAllYards(true)}>其他可以停的地方（{list.length - few}）</button>}
@@ -239,14 +239,15 @@ function Soon({ base, out }: { base: SurgeBase; out: Outcome }) {
   const t = Math.floor(useTime() / STEP) * STEP, d = useMemo(() => line(base, out, t, Math.min(base.event.end, t + AHEAD)), [base, out, t]);
   return <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={d} className="trace soon" /></svg>;
 }
-/** 現在按下的話，實際排得進去的到站時刻；已經算進等前後車的時間 */
-function Eta({ ev: { base, parking, xs, phase }, yard }: { ev: Surge; yard: string }) {
+/** 派車的按鈕，寫著現在按下的話，實際排得進去的到站時刻；已經算進等前後車的時間。趕不到時不能按 */
+function Send({ ev: { base, parking, xs, phase }, yard, no, left, onSend }: { ev: Surge; yard: string; no: number; left: number; onSend: () => void }) {
   const t = Math.floor(useTime() / 30) * 30;
   const text = useMemo(() => {
+    if (left <= 0) return null;
     const x = soonest(base, parking, xs, usual(base, yard), openAt(base.event, t)), c = x && callOf(base, x);
-    return c ? `最快 ${eventClock(base.event, c.arr)} 到${spot(base, c.i)}` : phase === 'plan' ? '太遠，改停近一點' : '現在排不進去';
-  }, [base, parking, xs, yard, t, phase]);
-  return <>{text}</>;
+    return c ? `最快 ${eventClock(base.event, c.arr)} 到${spot(base, c.i)}` : null;
+  }, [base, parking, xs, yard, t, left]);
+  return <button className="send" disabled={!text} onClick={onSend}><kbd aria-hidden="true">{no}</kbd><span><b>派車</b><small>{text ?? (left <= 0 ? '都排好了' : phase === 'plan' ? '趕不到，改停近一點' : '現在派也趕不到')}</small></span></button>;
 }
 function Playhead({ end, into }: { end: number; into: React.RefObject<number> }) { const t = useTime(); into.current = t; return <span className="head" style={{ left: `${(Math.min(t, end) / end) * 100}%` }} />; }
 function Replay({ end, event, onRewind }: { end: number; event: SurgeEvent; onRewind: (t: number) => void }) {
@@ -273,12 +274,12 @@ export function SurgeStats({ base, out, xs }: { base: SurgeBase; out: Outcome; x
 }
 
 /** 開始前與進行中的一句話：先說危險，再說下一波何時來 */
-export function RunText({ ev }: { ev: Surge }) {
-  const t = useTime(), { text, over } = runText(ev, t);
+export function RunText({ ev, far }: { ev: Surge; far?: boolean }) {
+  const t = useTime(), { text, over } = runText(ev, t, far);
   return <span className={over ? 'over' : ''}><Say text={text} /></span>;
 }
 /** 結束後指出一個最值得改的地方 */
-export function advice(b: SurgeBase, xs: Dispatch[], o: Outcome) {
+export function advice(b: SurgeBase, xs: Dispatch[], o: Outcome, parking: Parking) {
   const e = b.event, mine = xs.map((x, k) => { const t = o.trips.find((v) => v.of?.x === x && v.of.leg === x.legs.length - 1)!; return { k: k + 1, t: callOf(b, x).arr, peak: t.peak, carried: t.carried }; }).sort((p, q) => p.t - q.t);
   const empty = [...mine].sort((p, q) => p.carried - q.carried)[0], spare = b.reserve - xs.length;
   if (o.fail) {
@@ -291,6 +292,7 @@ export function advice(b: SurgeBase, xs: Dispatch[], o: Outcome) {
     if (e.block && empty && empty.t < o.fail.t - 300) return `第 ${empty.k} 組 ${eventClock(e, empty.t)} 就到站，走了以後又積滿人。往右拖幾分鐘，載走更多人。`;
     if (empty && empty.peak < 170) return `第 ${empty.k} 組最擠時只有 ${Math.round(empty.peak)}%，太早到了。把它往右拖，等月台人多一點。`;
     if (e.block && !xs.length) return refuge(b).length ? '故障後要派預備車。先停在故障點前方的袋狀軌，才趕得到。' : `預備車趕不到。先在${spot(b, e.place)}到${spot(b, e.block.i)}之間蓋一條袋狀軌，把預備車停進去。`;
+    if (tooFar(b, parking, xs)) return `${xs.length ? '剩下的' : ''}預備車停得太遠，怎麼派都趕不到。開始前先停到近一點的地方。`;
     if (spare > 0 && xs.length < most(b)) return `還有 ${spare} 組預備車沒派。`;
     if (b.reserve <= e.best) return e.cut ? `只有 ${b.reserve} 組預備車。回平常班表，把傍晚的班次少開一點，就能多留幾組。` : `只有 ${b.reserve} 組預備車。用臨時班表少開幾班區間車，就能多留幾組。`;
     return `把一組車移到 ${eventClock(e, o.fail.t - e.grace)} 之前到站，別的組可以晚一點。`;

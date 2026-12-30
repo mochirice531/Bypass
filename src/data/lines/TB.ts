@@ -43,7 +43,7 @@ const game: SurgeEvent = {
   tip: '往舊金山的人最多。Dublin 和 Hayward 的車庫都在體育館後面，預備車要先開進站，再載客過海。',
   cue: ['過海的人越來越多。Hayward 比較近，Dublin 的車要早點出發。', '第一組載不完。下一組緊跟著，還是等平常的車走了再補？'],
   waves: [{ i: COLISEUM, people: 24000, from: 5 * M, peak: 18 * M, to: 45 * M }],
-  dirs: [-1, 1], park: { t0: 3 },
+  dirs: [-1, 1], park: { d35: 1 },
   end: 85 * M, limit: 5000, grace: 300, dwell: 75, background: 1, perDot: 100, best: 2, good: 3,
   shift: { from: -5, to: 5, over: 6500 },
 };
@@ -52,6 +52,7 @@ export const TB = defineLine({
   color: '#0E7FB8', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
   source: '客流是推估的：依英文維基百科所列的各站一天平均人數（2026 年 8 月），以及海底隧道最擠的一小時 28,000 人（2016 年）。',
   params: { capacity: 1100, speedKmh: 110, stopLoss: 40, dwell: 25, doorRate: 45, headway: 140, quick: 112, platformClear: 40, turnback: 300 },
+  gate: { i: 8, name: '海底隧道', max: 24, quick: 30 },
   signal: '全線改用新的號誌，海底隧道每小時能過的班次由 24 班變成 30 班',
   train: { cars: 10, doors: 3 },
   question: '四條支線擠進一條海底隧道。一小時只過得了 24 班，要給誰？', note: '客流是推估的，隧道的人數是 2016 年。', opening: 218, ways: ['往東灣四條支線', '往舊金山'],

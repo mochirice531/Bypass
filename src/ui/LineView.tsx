@@ -41,7 +41,7 @@ interface Props {
   up?: LineId; down?: LineId; onLine?: (id: LineId) => void;
   /** 跨線橫渡線：可以蓋或已經蓋好才有 */ junction?: JunctionProp;
   onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; /** 換快車軌或慢車軌 */ onLane?: (service: number, stations: number[], fast: boolean) => void; strip: Strip; onStrip: (s: Strip) => void; onFillDwell: () => void;
-  /** 直排時，路線圖下面那一塊的名稱；路線圖很長，用按鈕直接跳過去 */ below?: string;
+  /** 直排時，把下方的班表放大或縮回去的按鈕：上面的字與按下去做什麼 */ below?: { text: string; open: boolean; flip: () => void };
 }
 
 /** 各支線的第一站。路線圖的排法在 shape.ts */
@@ -178,7 +178,7 @@ function LiveLayer({ geo }: { geo: Geo }) {
   const { W, H, z, vert, dir } = geo;
   useEffect(() => { seen.current = { wait: [], stuck: [] }; }, [dir]);
   useEffect(() => {
-    const c = ref.current!, g = c.getContext('2d')!, r = devicePixelRatio || 1, view = vert ? c.closest<HTMLElement>('.window,main') : null, tall = view ? Math.min(H * z, view.clientHeight + 2 * SPARE) : H * z;
+    const c = ref.current!, g = c.getContext('2d')!, r = devicePixelRatio || 1, view = vert ? c.closest<HTMLElement>('main') : null, tall = view ? Math.min(H * z, view.clientHeight + 2 * SPARE) : H * z;
     c.width = Math.round(W * z * r); c.height = Math.round(tall * r); c.style.height = `${tall}px`; c.style.transform = '';
     let last = 0, jump = jumps(), off = 0;
     const font = (v: string) => { g.font = `${v} "Noto Sans TC Variable","Noto Sans JP Variable","Noto Sans TC",sans-serif`; g.textBaseline = 'middle'; };
@@ -209,10 +209,10 @@ function LiveLayer({ geo }: { geo: Geo }) {
       }
       // 散場站的月台人數，接近上限時反白
       if (surge && at.length) {
-        // 數字的意思寫在旁邊；左邊放不下時寫右邊
-        const [x0, y0] = count(Math.min(...at)), left = vert || x0 > 130;
-        font('600 12.5px'); g.textAlign = left ? 'right' : 'left'; g.fillStyle = '#5C5C5C';
-        g.fillText('月台人數', left ? x0 - 34 : count(Math.max(...at))[0] + 34, y0 + 1);
+        // 數字的意思寫在旁邊，左邊放不下時寫右邊；直排時寫在上面，才不會壓到站名
+        const [x0, y0] = count(Math.min(...at)), left = x0 > 130;
+        font('600 12.5px'); g.textAlign = vert ? 'center' : left ? 'right' : 'left'; g.fillStyle = '#5C5C5C';
+        if (vert) g.fillText('月台人數', x0, y0 - 17); else g.fillText('月台人數', left ? x0 - 34 : count(Math.max(...at))[0] + 34, y0 + 1);
       }
       if (surge) for (const i of at) {
         const v = Math.round(both((d) => live.stuck(d, i) + live.waiting(d, i)) / 10) * 10, text = v.toLocaleString('en-US'), [cx, cy] = count(i), close = v > surge.limit * 0.7;
@@ -254,19 +254,8 @@ function LiveLayer({ geo }: { geo: Geo }) {
 export const laneSpots = (s: Plan['services'][number], line: Line, platform: number[]) => laneParts(s, line, platform).map((p) => ({ ...p, a: p.stations[p.stations.length / 2 - 1], b: p.stations[p.stations.length / 2] }));
 export const laneLabel = (name: string, p: { stations: number[]; fast: boolean }, line: Line, platform: number[]) => { const l = p.stations.filter((i) => p.fast || !platform.includes(i)).map((i) => line.stations[i].name).join('、'); return p.fast ? `${name}走快車軌，改回慢車軌就每站停${l}` : `${name}走慢車軌，改走快車軌就不停${l}`; };
 
-/** 直排時固定在上緣的一列：換表格、跳到路線圖下面的設定，再跳回來 */
-function ViewBar({ below, children }: { below?: string; children?: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null), from = useRef(0), [under, setUnder] = useState(false);
-  const panel = () => ref.current?.parentElement?.querySelector<HTMLElement>(':scope>.panel'), main = () => ref.current?.closest('main');
-  useEffect(() => {
-    const m = main(); if (!m) return;
-    const see = () => { const p = panel(), v = m.getBoundingClientRect(); setUnder(!!p && p.getBoundingClientRect().top < v.top + v.height * 0.5); };
-    see(); m.addEventListener('scroll', see, { passive: true });
-    return () => m.removeEventListener('scroll', see);
-  }, []);
-  const jump = () => { const m = main()!, p = panel(); if (!p) return; if (under) m.scrollTo({ top: from.current }); else { from.current = m.scrollTop; m.scrollTo({ top: m.scrollTop + p.getBoundingClientRect().top - m.getBoundingClientRect().top - ref.current!.offsetHeight }); } };
-  return <div ref={ref} className="viewbar">{!under && children}{below && <button className="txt" onClick={jump}><svg viewBox="0 0 16 16" width={13} height={13} aria-hidden="true"><path d={under ? 'M8 14V3M3 7.500L8 2.500L13 7.500' : 'M8 2V13M3 8.500L8 13.500L13 8.500'} fill="none" stroke="currentColor" strokeWidth={2.2} /></svg>{under ? '回路線圖' : below}</button>}</div>;
-}
+/** 直排時固定在上緣的一列：換表格、把下方的班表放大或縮回去 */
+const ViewBar = ({ below, children }: { below?: Props['below']; children?: ReactNode }) => <div className="viewbar">{children}{below && <button className="txt" aria-expanded={below.open} onClick={below.flip}><svg viewBox="0 0 16 16" width={13} height={13} aria-hidden="true"><path d={below.open ? 'M3 5L8 10L13 5' : 'M3 11L8 6L13 11'} fill="none" stroke="currentColor" strokeWidth={2.2} /></svg>{below.text}</button>}</div>;
 
 export const LineView = memo(function LineView(props: Props) {
   const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy, junction, below } = props;
@@ -431,8 +420,6 @@ export const LineView = memo(function LineView(props: Props) {
     addEventListener('pointermove', move); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
   };
   // 直排的疏運：路線圖自己捲動，下面的操作才不會被推走。進來時先看散場的車站
-  const boxed = vert && !!surge, frameRef = useRef<HTMLDivElement>(null), firstAt = surge ? at[surge.place] : 0;
-  useLayoutEffect(() => { const el = frameRef.current; if (el && boxed) el.scrollTop = firstAt - el.clientHeight / 2; }, [boxed, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 軌道檢視：點站名和點下面的車站一樣 */
   const named = (i: number) => (hard ? { 'data-name': i, style: { cursor: 'pointer' }, onClick: (e: { currentTarget: Element }) => onPick({ kind: 'station', i }, e.currentTarget) } : {});
@@ -701,7 +688,7 @@ export const LineView = memo(function LineView(props: Props) {
   return <>
     {vert && !surge && (minis || below) && <ViewBar below={below}>{minis}{seconds && refill}</ViewBar>}
     {up && <Beside id={up} onLine={onLine!} />}
-    {boxed ? <div ref={frameRef} className="window" style={{ height: Math.max(230, room) }}>{map}</div> : map}
+    {map}
     {down && <Beside id={down} below onLine={onLine!} />}
   </>;
 });

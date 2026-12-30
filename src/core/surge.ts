@@ -283,6 +283,12 @@ export const jam = (b: SurgeBase, p: Parking, xs: Dispatch[]): Dispatch | undefi
 }));
 /** 列車第一次停在散場站的時刻 */
 export function callOf(b: SurgeBase, x: Dispatch) { return x.legs.at(-1)!.train.run.find((c) => c.stops && places(b.event).includes(c.i)) ?? x.legs.at(-1)!.train.run.at(-1)!; }
+/** 照目前的安排會失敗，還沒派的車又沒有一組來得及在失敗前到站：要先把車停近一點。緊急事件另外有說明 */
+export function tooFar(b: SurgeBase, p: Parking, xs: Dispatch[]) {
+  if (b.event.block || b.event.cut || xs.length >= most(b)) return false;
+  const last = simulate(b, xs).fail?.t;
+  return last !== undefined && !b.yards.some((y) => { const x = remaining(p, xs, y.id) > 0 ? soonest(b, p, xs, usual(b, y.id), BOARD) : null; return !!x && callOf(b, x).arr < last; });
+}
 /** 已經開出或正在出庫，不能再改 */
 export const gone = (x: Dispatch, now: number) => x.t - BOARD < now;
 /** 最早能在幾點開出：緊急事件要等發生了才能派車 */

@@ -135,7 +135,8 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
         if (!l || remaining(l.v.parking, l.v.xs, id) <= 0) return;
         const no = barred(l.v);
         if (no) { say(l.v, no); return; }
-        add(l.v, soonest(l.v.base, l.v.parking, l.v.xs, usual(l.v.base, id), l.first));
+        const x = soonest(l.v.base, l.v.parking, l.v.xs, usual(l.v.base, id), l.first);
+        if (x) add(l.v, x); else say(l.v, `從${yardName(l.v.base, id)}派車趕不到。${l.v.phase === 'plan' ? '先把車停近一點。' : '下次開始前，先把車停近一點。'}`);
       },
       aim(arrival) {
         const l = live();
@@ -201,7 +202,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       if (!v.warned && out.fail?.kind === 'platform' && playingNow() && t < until && out.fail.t - e.grace - t <= AHEAD) {
         setPlaying(false);
         play('alarm');
-        put({ ...v, warned: true, note: { text: `照目前的安排，${eventClock(e, out.fail.t - e.grace)} ${b.line.stations[out.fail.i].name}月台會超過上限。先暫停，${help(v, t, out.fail.t) ? '看看能不能加派或提早。' : '現在派車已經來不及，按「重來」提早排。'}`, t } });
+        put({ ...v, warned: true, note: { text: `照目前的安排，${eventClock(e, out.fail.t - e.grace)} ${b.line.stations[out.fail.i].name}月台會超過上限。已經暫停，${help(v, t, out.fail.t) ? '看看能不能加派或提早。' : '現在派車已經來不及，按「重來」提早排。'}`, t } });
         return;
       }
       if (t < until) return;

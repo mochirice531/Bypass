@@ -1,4 +1,4 @@
-import type { Line } from '../core/types.ts';
+import type { Assignment, Line, Plan } from '../core/types.ts';
 import { parentOf } from '../core/route.ts';
 
 /**
@@ -92,4 +92,18 @@ export function lookTo(main: Element, i: number, how: { smooth?: boolean; center
 export function hidden(main: Element, i: number) {
   const b = boxOf(main, i), v = main.getBoundingClientRect();
   return !!b && (b.right < v.left + 20 || b.left > v.right - 20 || b.bottom < v.top + 20 || b.top > v.bottom - 20);
+}
+
+/** 改了哪一種車的班次，或加開了哪一種車；一次改很多種（復原、換班表）時不算 */
+export function touched(old: Plan, now: Plan) {
+  const list = now.services.filter((s) => { const o = old.services.find((x) => x.id === s.id); return !o || o.departs[0].length !== s.departs[0].length || o.from !== s.from || o.to !== s.to; });
+  return list.length === 1 ? list[0].id : null;
+}
+/** 一種車最擠的那一段，用靠外側的那一站代表；沒有人搭時是起訖站的中間 */
+export function busiest(line: Line, plan: Plan, side: Assignment, id: string) {
+  const k = plan.services.findIndex((s) => s.id === id), s = plan.services[k];
+  if (!s) return null;
+  let at = -1, top = 0;
+  side.crowd[k]?.forEach((v, i) => { if (v !== null && v > top) { top = v; at = i; } });
+  return at < 0 ? s.to : Math.min(at + 1, line.stations.length - 1);
 }

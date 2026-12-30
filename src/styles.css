@@ -39,10 +39,9 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .stripbar{position:absolute;left:0;width:100%;pointer-events:none}
 .stripbar>div{position:sticky;left:16px;width:max-content;max-width:calc(var(--w) - 32px);display:flex;align-items:center;gap:10px;pointer-events:auto;font-size:12px}
 .stripbar .txt{height:26px;font-size:12px}
-/* 直排的路線圖：上緣固定一列按鈕；疏運時路線圖自己捲動 */
+/* 直排的路線圖：上緣固定一列按鈕 */
 .viewbar{position:sticky;top:0;left:0;z-index:1;display:flex;align-items:center;gap:8px;width:var(--w);min-height:52px;padding:4px 64px 4px 12px;background:linear-gradient(#fff 80%,#fff0)}
 .viewbar .txt{display:inline-flex;align-items:center;gap:5px}.viewbar .txt,.viewbar .mini button{height:38px}
-.window{flex:none;overflow:auto;overscroll-behavior:contain;border-bottom:1px solid var(--rule)}
 .zoomable{user-select:none;touch-action:pan-x pan-y;cursor:grab}
 .zoomable.dragging,.zoomable.dragging *{cursor:grabbing}
 .zoomable .stripbar{cursor:auto}
@@ -57,6 +56,11 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .st,.hit{cursor:pointer}
 .hit{fill:transparent}
 .panel{padding:6px 28px 0;position:sticky;left:0;width:var(--w)}
+/* 班表與設定固定在路線圖下面，和路線圖各自捲動 */
+.deck{flex:1;min-height:0;display:flex;flex-direction:column}
+.dock{flex:none;max-height:50%;overflow:hidden auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:8px;border-top:1px solid var(--rule);background:#fff}
+.dock.tall{max-height:68%}.dock.wide{max-height:none;flex:0 0 78%}
+.dock .panel{position:static;width:auto}
 .hint{max-width:62em;padding-bottom:8px;font-size:var(--t-note)}
 .hint b{color:var(--ink)}
 .panel.system>.hint{max-width:none}
@@ -430,6 +434,7 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 @media(max-width:900px){.edge .feed{position:static;order:3;flex:1 0 100%;transform:none;white-space:normal}.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
 @media(max-width:900px){.day{gap:10px;padding:0 14px}.day{height:60px}.day .key{min-width:100px}.day .key span{gap:4px}.day .key i{width:9px}.day em{display:none}.day .bad{display:inline;margin-left:3px}.day .plot button span{padding:0 4px}.svc .acts,.svc>.quiet{margin-left:auto}}
 /* 手機的班表：一種車一行，選到的才展開起訖站與其他設定 */
+@media(max-width:699px){.panel.system .svc.sel>.grip,.panel.system .svc.sel>i,.panel.system .svc.sel>.nm{order:-2}.panel.system .svc.sel:not(.off)>.nm{flex:1 1 0}.panel.system .svc.sel>.cut{order:-1}.panel.system .svc.sel>.ends{flex:1 0 100%}.dock{max-height:56%}.dock .panel{padding-top:0}}
 @media(max-width:699px){.svc{padding:3px 6px;min-height:42px}.panel.system .svc:not(.sel):not(.off)>.ends,.panel.system .svc:not(.sel):not(.off)>.mute,.panel.system .svc:not(.sel):not(.off)>.quiet,.panel.system .svc:not(.sel):not(.off) .tt .txt,.panel.system .svc:not(.sel):not(.off) .grip{display:none}.panel.system .svc:not(.sel):not(.off)>b,.panel.system .svc:not(.sel):not(.off)>.nm{flex:1 1 0}.panel.system .svc .tt{margin-left:auto}}
 @media(max-width:699px){.status.win .txt{padding:0 9px}.status.win .txt.fwd{gap:5px;padding:0 8px 0 10px}.status.win .nx{width:19px;height:19px}}
 /* 手機的時段很窄，「待修」會蓋到隔壁，改用驚嘆號 */
@@ -437,4 +442,4 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 /* 車分成幾批時，頁尾各列一個數字 */
 .pool+.pool{margin-left:8px}.pool.over{text-decoration:underline;text-decoration-thickness:2px}
 /* 手機進行疏運時：派車按鈕固定在下緣，並排兩格，不必捲動就按得到 */
-@media(max-width:900px){.surge.run .yards{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:6px 14px;background:#fff;box-shadow:0 -1px 0 var(--rule)}.surge.run .yard{flex:1 1 40%;flex-wrap:wrap;gap:3px 8px;padding:5px}.surge.run .yard>span:first-child small{display:none}.surge.run .yard>output{min-width:0}.surge.run .send{flex:1 0 100%;min-width:0;padding:5px 8px 5px 6px}.surge.run .tune:not(:has(b))>.mute{display:none}.surge.run .busy{display:none}}
+@media(max-width:900px){.surge.run .yards{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:6px 14px;background:#fff;box-shadow:0 -1px 0 var(--rule)}.surge:not(.run) .yard:has(.step):has(.send){flex-wrap:wrap}.surge:not(.run) .yard:has(.step):has(.send)>span:first-child{flex:1 0 100%}.surge:not(.run) .yard:has(.step) .send{flex:1}.surge.run .yard{flex:1 1 40%;min-width:0;flex-wrap:wrap;gap:3px 8px;padding:5px}.surge.run .yard>span:first-child small{display:none}.surge.run .yard>output{min-width:0}.surge.run .send{flex:1 0 100%;min-width:0;padding:5px 8px 5px 6px}.surge.run .tune:not(:has(b))>.mute{display:none}.surge.run .busy{display:none}}
