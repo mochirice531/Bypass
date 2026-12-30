@@ -82,11 +82,13 @@ const tint = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.
 
 const YARDS = 5; // 【停放處超過幾個時，空的先收起來】
 const H = 84, STEP = 15;
+const CAP = 0.7; // 【上限畫在圖的幾成高】超過的部分越高縮得越緊，再多人也不會被截平
+const heightOf = (v: number, limit: number) => H - H * (v <= limit ? (v / limit) * CAP : CAP + (1 - CAP) * (1 - Math.exp((1 - v / limit) * 1.3)));
 /** 黑線與預告線：最擠的月台人數 */
 function line(b: SurgeBase, o: Outcome, from: number, to: number) {
-  const e = b.event, top = e.limit * 1.15;
+  const e = b.event;
   let d = '';
-  for (let t = from; t <= to; t += STEP) d += `${d ? 'L' : 'M'}${((t / e.end) * 1000).toFixed(1)} ${(H - (Math.min(crowdest(b, o, t).v, top) / top) * H).toFixed(1)}`;
+  for (let t = from; t <= to; t += STEP) d += `${d ? 'L' : 'M'}${((t / e.end) * 1000).toFixed(1)} ${heightOf(crowdest(b, o, t).v, e.limit).toFixed(1)}`;
   return d;
 }
 
@@ -148,7 +150,7 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
     <div className={`surge ${phase}`}>
       <div className="legend"><span><i className="wave" />預告的人潮</span><span><i className="trace" />最擠的月台（紅色虛線是上限 {fmt(e.limit)} 人，超過 {graceText(e)}就失敗）</span>{cut && <span><i className="stop" />不通的時段</span>}{open && <span><i className="trace soon" />接下來 5 分鐘</span>}{old && <span><i className="trace old" />上一次</span>}<span><i className="tick" />平常的車，每小時照班表重複</span></div>
       <div className="field">
-        <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={wave} className="wave" /><path d={`M0 ${H - H / 1.15}H1000`} className="limit" />{old && <path d={old} className="trace old" />}</svg>
+        <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true"><path d={wave} className="wave" /><path d={`M0 ${H - H * CAP}H1000`} className="limit" />{old && <path d={old} className="trace old" />}</svg>
         <Trace d={trace} end={e.end} all={!open} />
         {open && <Soon base={base} out={out} />}
         {regular.map((x, k) => <i key={k} title={`${x.name} ${eventClock(e, x.t)}`} style={{ left: pct(x.t), background: x.color }} />)}

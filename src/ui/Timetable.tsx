@@ -17,8 +17,9 @@ export function actualDeparts(s: Service, shown: Shown): Departs {
 
 export const isEven = (s: Service) => s.auto && s.departs[0].length === s.departs[1].length && s.departs.every((l) => evenGap(l) !== null);
 
-/** 多久一班，例如「每 7.5 分」 */
-export const headway = (s: Service) => (isEven(s) ? `每 ${Math.round((60 / s.departs[0].length) * 10) / 10} 分` : '不等間隔');
+/** 開幾班，例如「每小時 8 班」。寫多久一班的話，按 ＋ 數字反而變小 */
+export const headway = (s: Service) => (isEven(s) ? `每小時 ${s.departs[0].length} 班` : '不等間隔');
+const gapText = (s: Service) => (isEven(s) ? `每 ${Math.round((60 / s.departs[0].length) * 10) / 10} 分一班` : undefined);
 
 /** 多久一班：按下立刻生效，兩個方向一起改成等間隔，由系統錯開 */
 export function Headway({ service: s, hint, max = Infinity, onSet }: { service: Service; hint?: string; /** 每小時最多幾班 */ max?: number; onSet: (departs: Departs, auto: boolean) => void }) {
@@ -26,7 +27,7 @@ export function Headway({ service: s, hint, max = Infinity, onSet }: { service: 
   const less = PER_HOUR.filter((x) => x < n).at(-1), more = PER_HOUR.find((x) => x > n && x <= max);
   return <span className="step">
     <button data-hint={`less-${s.id}`} aria-label={`${s.name}減少班次`} disabled={!less} onClick={() => onSet(perHour(less!), true)}>−</button>
-    <output>{headway(s)}</output>
+    <output title={gapText(s)}>{headway(s)}</output>
     <button data-hint={hint ?? `more-${s.id}`} aria-label={`${s.name}增加班次`} disabled={!more} onClick={() => onSet(perHour(more!), true)}>＋</button>
   </span>;
 }

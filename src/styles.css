@@ -20,6 +20,7 @@ h1{font-size:19px;font-weight:700;line-height:1.25}
 .sign::before,.sign::after{content:"";position:absolute;bottom:100%;width:11px;height:16px;background:var(--sign);filter:brightness(1.6)}
 .sign::before{left:15%}.sign::after{right:15%}
 .sign button{display:flex;align-items:center;gap:8px;height:48px;padding:0 13px 0 11px;border-radius:1px;color:#fff;text-align:left;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap}
+.sign button{position:relative}.sign .nudge{position:absolute;right:4px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--board);box-shadow:0 0 0 2px var(--sign)}
 .sign small{display:block;font-size:12px;font-weight:400}
 .sign button[aria-pressed=true]{background:var(--pick);color:var(--on-pick)}
 .arrow{width:16px;height:25px;margin-left:5px;fill:none;stroke:currentColor;stroke-width:3.2;stroke-linecap:square;transition:transform .3s ease-out}
@@ -171,6 +172,7 @@ summary{display:list-item;width:max-content;max-width:100%;min-height:30px;paddi
 .grad h2{margin:10px 0 4px;font-size:34px;font-weight:800;line-height:1.25}.grad p{margin:0 0 16px;font-size:var(--t-lead)}
 .grad ul{margin:0 0 20px;padding:0;list-style:none;text-align:left;border-top:1px solid var(--rule)}
 .grad li{display:flex;gap:14px;padding:9px 4px;border-bottom:1px solid var(--rule);font-size:var(--t-body)}.grad li b{flex:none;width:4em}
+.grad .acts{display:flex;margin:0;width:100%;flex-wrap:wrap;justify-content:center;gap:10px}
 .grad .txt{height:46px;padding:0 26px;font-size:var(--t-lead);font-weight:700}
 .grad small{display:block;margin-top:12px;color:var(--mute);font-size:var(--t-note)}
 @media(prefers-reduced-motion:reduce){.grad,.grad>div{animation:none}}
@@ -261,6 +263,7 @@ dd button::after{content:"";position:absolute;inset:-7px -4px}
 .tour{position:absolute;left:20px;bottom:16px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 18px;border-radius:var(--r);background:#111;cursor:default;font-size:var(--t-lead);font-weight:700}.tour.right{left:auto;right:20px}.tour span{margin-right:8px;font-variant-numeric:tabular-nums}
 .tour .txt{height:44px;padding:0 16px}.tour .txt:not(.fwd),.tour .txt:not(.fwd):hover{border:1.5px solid #fff9;background:none;color:#fff}.tour .fwd{background:#fff;color:#111}
 .beam{position:absolute;transition:left .4s cubic-bezier(.2,.9,.3,1),top .4s cubic-bezier(.2,.9,.3,1),width .4s,height .4s;border-radius:50%;box-shadow:0 0 0 max(200vw,200vh) #000B;animation:beam .45s cubic-bezier(.2,.9,.3,1)}
+.spotlight .why{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:min(450px,calc(100vw - 24px));padding:8px;border-radius:var(--r);background:#fff;color:#111}.spotlight .why.low{top:auto;bottom:14px}
 .spotlight p{position:absolute;transform-origin:0 0;width:max-content;line-height:1.2}
 .spotlight .flat{max-width:calc(100vw - 32px);text-align:center}
 .spotlight b,.spotlight p span{display:block;font-weight:800;font-size:clamp(25px,4vw,54px)}
@@ -455,3 +458,6 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .pool+.pool{margin-left:8px}.pool.over{text-decoration:underline;text-decoration-thickness:2px}
 /* 手機進行疏運時：派車按鈕固定在下緣，並排兩格，不必捲動就按得到 */
 @media(max-width:900px){.surge.run .yards{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:6px 14px;background:#fff;box-shadow:0 -1px 0 var(--rule)}.surge:not(.run) .yard:has(.step):has(.send){flex-wrap:wrap}.surge:not(.run) .yard:has(.step):has(.send)>span:first-child{flex:1 0 100%}.surge:not(.run) .yard:has(.step) .send{flex:1}.surge.run .yard{flex:1 1 40%;min-width:0;flex-wrap:wrap;gap:3px 8px;padding:5px}.surge.run .yard>span:first-child small{display:none}.surge.run .yard>output{min-width:0}.surge.run .send{flex:1 0 100%;min-width:0;padding:5px 8px 5px 6px}.surge.run .tune:not(:has(b))>.mute{display:none}.surge.run .busy{display:none}}
+/* 編輯班表時，把高度留給路線圖上的混雜率：全天曲線只剩時段按鈕，手機的頁尾縮成一行 */
+@media(max-height:860px),(max-width:900px){.day.slim{height:28px;padding:0}.day.slim .key,.day.slim svg,.day.slim .at{display:none}.day.slim .plot button{align-items:center}}
+@media(max-width:699px){footer.brief{flex-wrap:nowrap;gap:0 12px;padding:6px 12px}.brief .bound{height:36px}.brief .bound span,.brief .bound b,.brief [data-hint=trust],.brief .goals>span:not(.next),.brief dt{display:none}.brief .goals{margin:0}.brief .goals>span{display:flex;min-width:0;padding:0}.brief .goals>span::before{display:none}.brief dl{flex:none;flex-wrap:nowrap;align-items:center;width:auto;gap:0 10px;margin-left:auto}.brief dl .big{padding-right:10px}.brief dl .big dd{font-size:var(--t-title)}}

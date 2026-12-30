@@ -3,7 +3,9 @@ import { rotate } from '../core/rotation.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { calm } from './clock.ts';
 import { drawn, NARROW, type Spot } from './shape.ts';
-import { after, armPath, ARMS, dialAt, dialTo, LANE, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
+import { after, armPath, ARMS, dialAt, dialTo, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
+import { KINDS } from '../data/lines/JO.ts';
+import { crowdShade } from './LineView.tsx';
 import { play } from './sound.ts';
 import { fmt } from './text.ts';
 import './ring.css';
@@ -19,17 +21,17 @@ const LOW = 350; // 【畫面高度不到幾像素，支線排密一點】
 const POOL = 90; // 【最多同時畫幾班車】
 
 type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is: 'seek'; to: number } | { is: 'follow'; id: string };
-/** 擁擠程度的顏色 */
-const heat = (v: number) => (v > 130 ? 'var(--r3)' : v > 100 ? 'var(--r2)' : 'var(--r1)');
+/** 支線：站號的字母、顏色與路線名稱。顏色和開去那裡的車相同 */
+const ARM: Record<string, { color: string; name?: string }> = { R: { color: KINDS.W.color, name: '阪和線' }, S: { color: KINDS.A.color }, Q: { color: KINDS.N.color, name: '大和路線' }, P: { color: KINDS.S.color, name: 'ゆめ咲線' } };
 
 /** 無盡的環：電腦左右拖，手機上下拖，往哪邊都沒有盡頭 */
-export function RingView({ line, plan, result, look, chase, playing = true, tip, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
+export function RingView({ line, plan, result, look, chase, playing = true, hold, tip, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 正在介紹：停在天王寺，不要自己轉 */ hold?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), lap = lapOf(line);
   const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), low = !vert && size.h < LOW, arms = vert ? ARMS.tall : low ? ARMS.low : ARMS.wide;
   /** 帶子離左邊（直排）或上面（橫排）多遠 */
-  const base = vert ? 104 : Math.max(76, (size.h - (low ? 222 : 270)) / 2 + 20);
+  const base = vert ? 112 : Math.max(104, (size.h - (low ? 270 : 340)) / 2 + 104);
   const links = useMemo(() => rotate(line, plan, result.trains, line.params!), [line, plan, result]);
-  const view = useRef(0), move = useRef<Move>({ is: calm ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
+  const view = useRef(0), move = useRef<Move>({ is: calm || hold ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
   const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), drops = useRef<{ g: SVGGElement | null; i: number }[]>(Array.from({ length: DROPS }, () => ({ g: null, i: 0 }))), turn = useRef(0), before = useRef(new Map<string, number>()), runs = useRef(playing), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
   runs.current = playing;
   /** 每班車在哪一站離開環。不離開、沒有人要下車的是 null */
@@ -88,7 +90,7 @@ export function RingView({ line, plan, result, look, chase, playing = true, tip,
         const { x, y, angle } = poseAt(line, s, v, step, vert, arms), X = x + (vert ? base : long / 2), Y = y + (vert ? long / 2 : base), out = X < -30 || X > size.w + 30 || Y < -30 || Y > size.h + 30;
         if (g.dataset.id !== s.id) { g.dataset.id = s.id; const sv = plan.services[result.trains[s.k].service]; g.style.color = sv.color; }
         g.style.display = out ? 'none' : ''; g.classList.toggle('on', s.id === on);
-        if (!out) g.setAttribute('transform', `${at(X, Y)} rotate(${angle.toFixed(1)})${s.v > lap ? ' scale(.72)' : ''}`);
+        if (!out) g.setAttribute('transform', `${at(X, Y)} rotate(${angle.toFixed(1)})${s.v > lap ? '' : ' scale(1.25)'}`);
       });
       const half = Math.min(lap / 2, long / step / 2), p = (u: number) => { const a = dialAt(u, lap); return `${(40 + 27 * Math.cos(a)).toFixed(2)} ${(40 + 27 * Math.sin(a)).toFixed(2)}`; };
       arc.current?.setAttribute('d', `M${p(v - half)}A27 27 0 ${half * 2 > lap / 2 ? 1 : 0} 0 ${p(v + half)}`);
@@ -139,24 +141,27 @@ export function RingView({ line, plan, result, look, chase, playing = true, tip,
   const xy = ([a, b]: Spot): Spot => (vert ? [b, a] : [a, b]), rail = (l: Spot[]) => drawn(l.map(xy));
   let top = { v: 0, i: 0 };
   for (let i = 0; i < lap; i++) for (const s of ['up', 'down'] as const) if (crowd(i, s) > top.v) top = { v: crowd(i, s), i };
-  const forward = line.peakDir > 0 ? 'up' : 'down', back = forward === 'up' ? 'down' : 'up', out = line.stations.map((_, i) => i).filter((i) => i > lap);
+  const out = line.stations.map((_, i) => i).filter((i) => i > lap);
   const name = (i: number) => line.stations[i].name, station = (i: number, x: number, y: number, label: [number, number, 'start' | 'middle' | 'end'], big: boolean) => <g key={i} data-i={i} role="button" tabIndex={-1} aria-label={name(i)} className={`rs ${big ? 'big' : ''} ${pick === i ? 'on' : ''}`} transform={`translate(${x} ${y})`}>
-    <rect className="hit" x={label[2] === 'end' ? -92 : -20} y={label[2] === 'middle' ? -44 : -16} width={label[2] === 'middle' ? 40 : 112} height={label[2] === 'middle' ? 66 : 32} />
-    <circle r={big ? 7.5 : 5} /><text x={label[0]} y={label[1]} textAnchor={label[2]}>{name(i)}</text></g>;
+    <rect className="hit" x={label[2] === 'end' ? -92 : -20} y={label[2] === 'middle' ? -54 : -16} width={label[2] === 'middle' ? 40 : 112} height={label[2] === 'middle' ? 72 : 32} />
+    {i < lap ? <><rect className="no" x="-14" y="-15" width="28" height="30" rx="6" /><text className="code" y="-2.5" textAnchor="middle">{line.stations[i].code[0]}</text><text className="code num" y="10.5" textAnchor="middle">{line.stations[i].code.slice(1)}</text></> : <><rect className="no" x="-13" y="-13" width="26" height="26" rx="6" style={{ stroke: ARM[line.stations[i].code[0]].color }} /><text className="code num" y="5" textAnchor="middle">{line.stations[i].code[0]}</text></>}<text x={label[0]} y={label[1]} textAnchor={label[2]}>{name(i)}</text></g>;
   const roots = [...new Set(out.map((i) => rootOf(line, i)))];
   const Arrow = ({ n }: { n: number }) => <button type="button" className={`ra ${n < 0 ? 'prev' : 'fore'}`} aria-label={vert ? (n < 0 ? '往上轉' : '往下轉') : n < 0 ? '往左轉' : '往右轉'} onClick={() => by(n)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" /></svg></button>;
   return <div ref={box} className={`ring ${vert ? 'tall' : ''}`} onPointerDown={down} onClick={tap}>
     <svg className="rmap" width={size.w} height={size.h} tabIndex={0} role="group" aria-label={`${line.name}的路線圖。用方向鍵轉動，沒有盡頭`} onKeyDown={key}>
       {size.w > 0 && <>
         {Array.from({ length: lap }, (_, i) => <g key={i} ref={(g) => { cells.current[i] = g; }} data-cell={i}>
-          {([[forward, -1], [back, 1]] as const).map(([s, k]) => { const o = (vert ? -k : k) * LANE; return <path key={s} className="rr" d={rail([[0, o], [step, o]])} style={{ stroke: heat(crowd(i, s)) }} />; })}
-          {top.i === i && top.v > 0 && <g className="peak" transform={`translate(${xy([step / 2, vert ? -58 : -30]).join(' ')})`}><rect x="-24" y="-11" width="48" height="22" rx="2" /><text y="4.5" textAnchor="middle">{Math.round(top.v)}%</text></g>}
+          <path className="rr" d={rail([[0, 0], [step, 0]])} />
+          {/* 混雜率：和其他路線一樣，越黑越擠；看比較擠的方向 */}
+          {(() => { const v = Math.max(crowd(i, 'up'), crowd(i, 'down')), [x, y, w, h] = vert ? [36, 3, 7, step - 6] : [2, -74, step - 4, 12]; return <rect className="rcell" x={x} y={y} width={w} height={h} style={{ fill: crowdShade(v).fill }}><title>{`${Math.round(v)}%`}</title></rect>; })()}
+          {top.i === i && top.v > 0 && <g className="peak" transform={`translate(${xy([step / 2, vert ? -58 : -68]).join(' ')})`}><rect x="-24" y="-11" width="48" height="22" rx="2" /><text y="4.5" textAnchor="middle">{Math.round(top.v)}%</text></g>}
         </g>)}
         {/* 車站與支線畫在軌道上面，另外一層，才不會被隔壁那一段蓋住 */}
         {Array.from({ length: lap }, (_, i) => <g key={i} ref={(g) => { cells.current[lap + i] = g; }}>
-          {out.filter((j) => rootOf(line, j) === i).map((j) => <path key={j} className="arm" d={rail(armPath(line, arms, j))} />)}
-          {out.filter((j) => rootOf(line, j) === i).map((j) => { const [x, y] = xy(arms[j]); return station(j, x, y, [13, 4.5, 'start'], false); })}
-          {station(i, 0, 0, vert ? [-20, 5, 'end'] : [0, -24, 'middle'], roots.includes(i))}
+          {out.filter((j) => rootOf(line, j) === i).map((j) => <path key={j} className="arm" d={rail(armPath(line, arms, j))} style={{ stroke: ARM[line.stations[j].code[0]].color }} />)}
+          {!vert && out.filter((j) => rootOf(line, j) === i && line.stations[j].code.endsWith('1') && ARM[line.stations[j].code[0]].name).map((j) => { const { color, name } = ARM[line.stations[j].code[0]], [x, y] = arms[j]; return <g key={`t${j}`} className="tag" transform={`translate(${x - 13} ${y + 38})`}><rect width="22" height="20" rx="3.5" style={{ fill: color }} /><text className="in" x="11" y="14.5" textAnchor="middle">{line.stations[j].code[0]}</text><text x="28" y="14.5">{name}</text></g>; })}
+          {out.filter((j) => rootOf(line, j) === i).map((j) => { const [x, y] = xy(arms[j]); return station(j, x, y, vert ? [36, 4.5, 'start'] : arms[j][1] > arms[20][1] ? [-20, 4.5, 'end'] : [0, -36, 'middle'], false); })}
+          {station(i, 0, 0, vert ? [-36, 5, 'end'] : [0, -38, 'middle'], roots.includes(i))}
         </g>)}
         {Array.from({ length: POOL }, (_, k) => <g key={k} ref={(g) => { pool.current[k] = g; }} data-id="" className="car" style={{ display: 'none' }}><rect className="hit" x="-16" y="-9" width="32" height="18" /><path d="M-12-5H7L13 0L7 5H-12Z" /></g>)}
         {Array.from({ length: DROPS }, (_, k) => <g key={k} ref={(g) => { drops.current[k].g = g; }} className="drop" aria-hidden="true">
@@ -169,6 +174,6 @@ export function RingView({ line, plan, result, look, chase, playing = true, tip,
     <button type="button" className="dial" aria-label="小圓環：點哪裡就轉到哪裡" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) > 6) go({ is: 'seek', to: toward(view.current, dialTo(Math.atan2(y, x), lap), lap) }); }}>
       <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="27" />{roots.map((i) => { const a = dialAt(i, lap); return <path key={i} className="tick" d={`M${40 + 27 * Math.cos(a)} ${40 + 27 * Math.sin(a)}L${40 + 37 * Math.cos(a)} ${40 + 37 * Math.sin(a)}`} />; })}<path ref={arc} className="arc" />{Array.from({ length: lap }, (_, i) => (Math.max(crowd(i, 'up'), crowd(i, 'down')) > 130 ? <path key={`h${i}`} className="hot" d={`M${40 + 19 * Math.cos(dialAt(i, lap))} ${40 + 19 * Math.sin(dialAt(i, lap))}A19 19 0 0 0 ${40 + 19 * Math.cos(dialAt(i + 1, lap))} ${40 + 19 * Math.sin(dialAt(i + 1, lap))}`} /> : null))}<circle ref={dot} className="now" r="4.5" /></svg>
     </button>
-    {follow ? <div className="rtip">跟著{plan.services[result.trains[+follow.split(':')[0]].service].name}的車{tip?.(plan.services[result.trains[+follow.split(':')[0]].service])}<button type="button" className="txt" onClick={() => go({ is: 'rest' })}>停止</button></div> : !moved && <div className="rtip">{vert ? '上下' : '左右'}拖，沒有盡頭。點一班車，跟著它繞</div>}
+    {follow ? <div className="rtip">跟著{plan.services[result.trains[+follow.split(':')[0]].service].name}的車{tip?.(plan.services[result.trains[+follow.split(':')[0]].service])}<button type="button" className="txt" onClick={() => go({ is: 'rest' })}>停止</button></div> : !moved && !hold && <div className="rtip">{vert ? '上下' : '左右'}拖，沒有盡頭。點一班車，跟著它繞</div>}
   </div>;
 }

@@ -70,7 +70,7 @@ export interface Advice { stations: number[]; left: number; cost: number; sites:
 /** 提示要照亮的候選站：剩最少撞線的，一樣時挑最便宜的，再一樣挑最不擠的 */
 export const bestSite = (sites: Site[]): Site | undefined => [...sites].sort((a, b) => a.left - b.left || a.cost - b.cost || a.peak - b.peak)[0];
 
-const BUDGET = 4500, DEPTH = 3, WIDE = 6, SITES = 3; // BUDGET：最多找幾毫秒；DEPTH：最多一次建議幾站；WIDE：每一輪留下幾組繼續加站；SITES：給玩家比較幾站
+const BUDGET = 4500, DEPTH = 3, WIDE = 6, SITES = 3, ALIKE = { peak: 5, far: 1 }; // ALIKE：同價的站，最擠差不到幾 %、時間差不到幾分，就不必再列；BUDGET：最多找幾毫秒；DEPTH：最多一次建議幾站；WIDE：每一輪留下幾組繼續加站；SITES：給玩家比較幾站
 /**
  * 追撞時建議加在哪些站的待避線：先快速估計每種組合剩幾處撞線，再把前幾名完整算過，挑能解開又最不擠的。
  * 蓋了之後旅客會換車，停車秒數跟著變，所以估計只用來排順序。
@@ -113,6 +113,9 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
       // 一站就能解開時多算幾處，玩家才有得比較；否則把時間留給兩站的組合
       let good = 0;
       for (const x of l.slice(0, l[0]?.left ? 2 : WIDE + 4)) if ((Date.now() < until || !best) && good <= SITES) good += consider(x.add) ? 0 : 1;
+      // 前面算過的都比較貴時，再找便宜的：剛好過關的省額度，寬鬆的之後能少開車，才有得選
+      const paid = () => Math.min(...[...real].filter(([k, v]) => k && !k.includes(',') && !v.left).map(([k]) => cost([+k])));
+      if (solved() && !depth) for (const x of l.filter((v) => !v.left && !real.has(key(v.add)) && cost(v.add) < paid()).slice(0, 3)) if (Date.now() < until && !exact(x.add).left) break;
       if (solved()) break;
       beam = l.slice(0, WIDE).map((x) => x.add);
     }
@@ -124,7 +127,12 @@ export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Param
     const all = [...real].filter(([k]) => k && !k.includes(',')).map(([k, v]): Site => ({ i: +k, ...v, cost: cost([+k]) })).filter((s) => s.cost <= points && (s.left < r.conflicts.length || must.includes(s.i)))
       .sort((a, b) => a.left - b.left || a.peak - b.peak);
     const picked = all.filter((s) => must.includes(s.i));
-    for (const apart of [2, 1]) for (const s of all) if (picked.length < SITES && picked.every((x) => hops(line, x.i, s.i) >= apart)) picked.push(s);
+    const far = (s: Site, apart: number) => picked.every((x) => hops(line, x.i, s.i) >= apart), alike = (a: Site, b: Site) => a.cost === b.cost && a.left === b.left && Math.abs(a.peak - b.peak) < ALIKE.peak && Math.abs(a.far - b.far) < ALIKE.far;
+    const top = all.find((s) => !s.left), cheap = top && all.filter((s) => !s.left && s.cost < Math.min(top.cost, ...picked.map((x) => x.cost)));
+    if (top && !picked.includes(top) && far(top, 2)) picked.push(top);
+    const low = cheap?.find((s) => far(s, 2)) ?? cheap?.find((s) => far(s, 1));
+    if (low && picked.length < SITES) picked.push(low);
+    for (const apart of [2, 1]) for (const s of all) if (picked.length < SITES && far(s, apart) && !picked.some((x) => alike(x, s))) picked.push(s);
     return picked.sort((a, b) => a.i - b.i);
   };
   const tidy = (a: Omit<Advice, 'sites'>): Advice => { const stations = [...a.stations].sort((x, y) => count([x]) - count([y])); return { stations, left: a.left, cost: a.cost, sites: compare(a.left ? stations.filter((i) => exact([i]).left < r.conflicts.length) : stations) }; };

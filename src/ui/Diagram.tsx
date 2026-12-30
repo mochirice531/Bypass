@@ -67,6 +67,8 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
   const W = Math.max(640, width), x0 = 104, x1 = W - 28, y0 = 26, h = line.ring ? 1080 : 860;
   const X = (t: number) => x0 + (t / HOUR) * (x1 - x0), Y = (km: number) => y0 + ((dir > 0 ? km : total - km) / total) * h;
   const kmAt = (p: number) => { const i = Math.floor(p), f = p - i; if (!f) return drawKm(st[i].km, i - 1); const a = st[parentOf(line, i + 1)].km; return drawKm(a + f * (st[i + 1].km - a), i); };
+  // 站名靠得太近時各讓一半，至少隔【12】像素
+  const nudge = (i: number) => { const y = Y(kmAt(i)); return st.reduce((s, _, j) => { const d = y - Y(kmAt(j)); return j === i || Math.abs(d) >= 12 ? s : s + ((12 - Math.abs(d)) / 2) * (Math.sign(d) || Math.sign(i - j)); }, 0); };
   const trains = result.trains.filter((t) => t.dir === dir);
   const clashes = clusters(result.conflicts.filter((c) => c.dir === dir).map((c) => ({ x: X(c.time), y: Y(line.parent ? kmAt(midOf(line, c.at, c.to)) : c.km), note: conflictNote(line, plan, result, c).text })));
   const joins = joinsOf(line, plan, trains);
@@ -80,7 +82,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
     <svg width={W} height={h + 60} viewBox={`0 0 ${W} ${h + 60}`} className="lineview">
       {st.map((s, i) => {
         const pass = plan.hardware.passing.includes(i);
-        return <g key={i}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke={pass ? '#000' : '#DDD'} strokeWidth={pass ? 1.5 : 1} /><text x={x0 - 8} y={Y(kmAt(i)) + 4} textAnchor="end" fontSize={12} fontWeight={pass ? 700 : 500}>{s.name}</text></g>;
+        return <g key={i}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke={pass ? '#000' : '#DDD'} strokeWidth={pass ? 1.5 : 1} /><text x={x0 - 8} y={Y(kmAt(i)) + 4 + nudge(i)} textAnchor="end" fontSize={12} fontWeight={pass ? 700 : 500}>{s.name}</text></g>;
       })}
       {line.ring?.map((i) => <g key={`z${i}`}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke="var(--line)" strokeWidth={3} /><text x={x0 - 14 - st[i].name.length * 12} y={Y(kmAt(i)) + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">同一站</text></g>)}
       {starts.map((b, k) => { const p = parentOf(line, b), y = Y(base[k + 1]); return <g key={`f${b}`}><line x1={x0} x2={x1} y1={y} y2={y} stroke="#DDD" /><text x={x0 - 8} y={y + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">{st[p].name}</text></g>; })}

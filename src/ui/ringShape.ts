@@ -11,14 +11,16 @@ import { smooth, walk, type Spot } from './shape.ts';
  * 帶子只有一圈，每一站只畫一次：離開畫面的那一端搬到另一端。
  */
 export const STEP = { wide: 110, tall: 72 }; // 【站距】電腦、手機，像素
-export const SPILL = 170; // 【畫面外多留多少】支線與站名超出車站的寬度，搬到另一端時才不會被看見
+export const REACH = 92; // 【支線的站距】橫排時，像素
+export const SPILL = 650; // 【畫面外多留多少】支線與站名超出車站的寬度，搬到另一端時才不會被看見
 export const TAP = 6; // 【移動不到幾像素算點選】
-export const LANE = 8; // 【兩股軌道離中線多遠】
+export const LANE = 22; // 【列車離路線多遠】兩個方向各走一邊，不蓋住站號牌
+export const BEND = 24; // 【轉彎要走幾像素】方向慢慢轉過去，車才不會在分岔的地方跳到另一邊
 
 /** 一圈有幾站 */
 export const lapOf = (line: Pick<Line, 'ring'>) => line.ring![1];
-/** 站距：螢幕很寬時跟著放大，一圈一定比畫面寬，同一站不會同時出現兩次；畫面外至少留一站，兩站之間的軌道才不會露出缺口 */
-export const stepOf = (size: number, vert: boolean, lap: number) => Math.max(vert ? STEP.tall : STEP.wide, (size + 2 * SPILL) / lap, size / (lap - 2));
+/** 站距：螢幕很寬時跟著放大，一圈一定比畫面寬，同一站不會同時出現兩次；畫面外至少留一站，兩站之間的軌道才不會露出缺口。一圈再多留半站，搬站才不會剛好落在邊界上 */
+export const stepOf = (size: number, vert: boolean, lap: number) => Math.max(vert ? STEP.tall : STEP.wide, (size + 2 * SPILL) / (lap - 0.5), size / (lap - 2));
 /** 走比較近的一邊：差幾站，在負半圈到正半圈之間 */
 export const near = (d: number, lap: number) => { const r = ((d % lap) + lap) % lap; return r >= lap / 2 ? r - lap : r; };
 /** 環上的位置 u 離畫面中央幾像素 */
@@ -30,11 +32,13 @@ export const stationAt = (d: number, view: number, step: number, lap: number) =>
 
 /** 支線各站的位置，[沿著環, 離開環]，從分出去的那一站算起。手機的支線往旁邊伸，再順著帶子的方向排 */
 export type Arms = Record<number, Spot>;
+/** 橫排：從環往下，再左右攤開，和其他路線一樣是橫的。row 是第一排離環多遠，next 是機場那一排 */
+const spread = (row: number, next: number): Arms => { const x = (n: number): Spot => [n * REACH, row]; return { 20: x(-1), 21: x(-2), 22: x(-3), 23: x(-4), 24: x(-5), 25: x(-6), 26: [-6 * REACH, next], 27: x(1), 28: x(2), 29: x(3), 30: x(-1), 31: x(-2) }; };
 export const ARMS: { wide: Arms; low: Arms; tall: Arms } = {
-  wide: { 20: [-62, 66], 21: [-62, 100], 22: [-62, 134], 23: [-62, 168], 24: [-62, 202], 25: [-62, 244], 26: [22, 244], 27: [96, 66], 28: [96, 100], 29: [96, 134], 30: [0, 66], 31: [0, 100] },
-  /* 視窗矮的時候：站排密一點，最下面的和歌山才看得到 */
-  low: { 20: [-62, 52], 21: [-62, 80], 22: [-62, 108], 23: [-62, 136], 24: [-62, 164], 25: [-62, 196], 26: [22, 196], 27: [96, 52], 28: [96, 80], 29: [96, 108], 30: [0, 52], 31: [0, 80] },
-  tall: { 20: [46, 74], 21: [80, 74], 22: [114, 74], 23: [148, 74], 24: [182, 74], 25: [240, 74], 26: [240, 152], 27: [-46, 74], 28: [-80, 74], 29: [-114, 74], 30: [46, 74], 31: [80, 74] },
+  wide: spread(124, 200),
+  /* 視窗矮的時候：兩排靠近一點，最下面的機場才看得到 */
+  low: spread(92, 152),
+  tall: { 20: [54, 92], 21: [106, 92], 22: [158, 92], 23: [210, 92], 24: [262, 92], 25: [322, 92], 26: [322, 186], 27: [-54, 92], 28: [-106, 92], 29: [-158, 92], 30: [54, 92], 31: [106, 92] },
 };
 /** 支線接在環上的哪一站（編號小於一圈的站數） */
 export function rootOf(line: Pick<Line, 'ring' | 'parent'>, i: number) { let v = i; while (v > line.ring![1]) v = parentOf(line, v); return v % line.ring![1]; }
@@ -42,8 +46,10 @@ export function rootOf(line: Pick<Line, 'ring' | 'parent'>, i: number) { let v =
 export function armPath(line: Pick<Line, 'ring' | 'parent'>, arms: Arms, i: number): Spot[] {
   const up = parentOf(line, i), a: Spot = up > line.ring![1] ? arms[up] : [0, 0], b = arms[i], first = up <= line.ring![1];
   if (a[0] === b[0] || a[1] === b[1]) return [a, b];
-  // 直的離開環，斜著到自己那一行。手機的支線比較靠近環，直接斜過去
-  return smooth(first ? [a, [a[0] + Math.sign(b[0]) * 8, 26], [b[0], b[1] - 22], b] : arms === ARMS.tall ? [a, [(a[0] + b[0]) / 2 - 3, a[1]], [(a[0] + b[0]) / 2 - 3, b[1]], b] : [a, [a[0], (a[1] + b[1]) / 2 - 2], [b[0], (a[1] + b[1]) / 2 - 2], b], 10);
+  // 橫排：直直往下，再轉成橫的
+  if (arms !== ARMS.tall) return smooth([a, [a[0], b[1]], b], 16);
+  // 手機：直的離開環，斜著到自己那一行
+  return smooth(first ? [a, [a[0] + Math.sign(b[0]) * 8, 26], [b[0], b[1] - 22], b] : [a, [(a[0] + b[0]) / 2 - 3, a[1]], [(a[0] + b[0]) / 2 - 3, b[1]], b], 10);
 }
 
 /** 畫面上的一班車。id 在這班車跑完之前不變 */
@@ -70,14 +76,17 @@ export function after(line: Line, r: Pick<Result, 'trains'>, links: Link[], id: 
   return `${l.next}:${n + Math.round((t.run.at(-1)!.arr + l.wait - r.trains[l.next].run[0].dep) / HOUR)}`;
 }
 
+const lenOf = (path: Spot[]) => path.reduce((a, p, x) => (x ? a + Math.hypot(p[0] - path[x - 1][0], p[1] - path[x - 1][1]) : 0), 0);
 /** 一班車在畫面上的位置：離中央的 [沿著環, 離開環] 像素，已經算進靠左行駛；angle 是行進方向 */
 export function poseAt(line: Line, s: Pick<Seen, 'v' | 'dir'>, view: number, step: number, vert: boolean, arms: Arms = vert ? ARMS.tall : ARMS.wide) {
   const lap = lapOf(line), k = Math.ceil(s.v), sub = k > lap;
   let along: number, across = 0, turn = s.dir > 0 ? 0 : Math.PI;
   if (!sub) along = offset(s.v, view, step, lap);
   else {
-    const path = armPath(line, arms, k), len = path.reduce((a, p, x) => (x ? a + Math.hypot(p[0] - path[x - 1][0], p[1] - path[x - 1][1]) : 0), 0), { at, angle } = walk(path, len * (Number.isInteger(s.v) ? 1 : s.v - Math.floor(s.v)));
-    along = offset(rootOf(line, k), view, step, lap) + at[0]; across = at[1]; turn += angle;
+    const path = armPath(line, arms, k), far = lenOf(path) * (Number.isInteger(s.v) ? 1 : s.v - Math.floor(s.v)), { at } = walk(path, far), up = parentOf(line, k), left = far - BEND;
+    // 方向看剛走過的【BEND】像素：不夠長就往前一段找，支線的前一段是環
+    const prev = up > lap ? armPath(line, arms, up) : null, from: Spot = left >= 0 ? walk(path, left).at : prev ? walk(prev, Math.max(0, lenOf(prev) + left)).at : [left, 0];
+    along = offset(rootOf(line, k), view, step, lap) + at[0]; across = at[1]; turn += Math.atan2(at[1] - from[1], at[0] - from[0]);
   }
   // 畫面上往行進方向的左手邊讓開；直排時兩個軸對調
   const dx = vert ? Math.sin(turn) : Math.cos(turn), dy = vert ? Math.cos(turn) : Math.sin(turn), x = (vert ? across : along) + dy * LANE, y = (vert ? along : across) - dx * LANE;

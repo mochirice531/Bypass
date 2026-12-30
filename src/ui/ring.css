@@ -1,16 +1,18 @@
 /* 無盡的環（M31 試作） */
-.ring{--r1:#8FA3B5;--r2:#E39A12;--r3:#C8102E;position:relative;flex:1;min-height:0;overflow:hidden;background:#fff;user-select:none;cursor:grab;touch-action:pan-y}
+.ring{--r1:#8FA3B5;--r2:#E39A12;--r3:#C8102E;position:relative;flex:1;min-height:0;overflow:hidden;user-select:none;cursor:grab;touch-action:pan-y}
 .ring.tall{touch-action:none}
 .ring.dragging,.ring.dragging *{cursor:grabbing}
 .rmap{display:block;outline-offset:-3px}
-.rr{fill:none;stroke-width:8}
-.arm{fill:none;stroke:#C9CED3;stroke-width:14;stroke-linejoin:round}
+.rr{fill:none;stroke:var(--line);stroke-width:9}
+.arm{fill:none;stroke-width:9;stroke-linejoin:round}
+.rs .no{fill:#fff;stroke:var(--line);stroke-width:3}.rs.big .no{fill:var(--line)}.rs.big .code{fill:#fff}
+.rs .code,.rs.big .code{font-size:10px;font-weight:800;stroke:none}.rs .num,.rs.big .num{font-size:12.5px}
+.tag text{font-size:13px;font-weight:600;fill:var(--ink)}.tag .in{fill:#fff;font-weight:800}
 .rs{cursor:pointer}
 .rs .hit,.car .hit{fill:#0000}
-.rs circle{fill:#fff;stroke:var(--ink);stroke-width:3}
 .rs text{font-size:13px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
 .rs.big text{font-size:15px;font-weight:800}
-.rs.on circle{fill:var(--board)}
+.rs.on .no{fill:var(--board)}.rs.on .code{fill:var(--ink)}
 .car{cursor:pointer}
 .car path{fill:currentColor;stroke:#fff;stroke-width:1.5}
 .car.on path{stroke:#111;stroke-width:3}
@@ -66,3 +68,8 @@
 .ringed .dock{max-height:46%}
 @media(max-width:900px){.cells{grid-template-columns:1fr;padding:6px 12px 8px;gap:4px}.cells ol{gap:4px;margin-top:4px}.cell5{height:58px;padding:6px}.cell5 b{font-size:14px}.cell5 .no{display:none}.cell5 small{font-size:12px;line-height:1.2}.away{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.away h3{display:none}.away div{grid-template-columns:12px 1fr auto;gap:6px}.away div span{display:none}.cells-top .acts{gap:6px}.won .away{display:none}.going .cells-top>.mute{display:none}.going .panel.system .cells-top>.mute{display:block}.ringed .tall .rtip{left:10px;right:auto;max-width:58%;padding:6px 9px;font-size:12px}}
 .ringed .linekey{flex-wrap:wrap}.ringed .linekey>span{white-space:nowrap}
+.pop .tick5{justify-content:flex-start;gap:10px}.tick5>b{margin-left:auto}.tick5>i{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--rule)}.tick5>i:has(svg){background:var(--ink);color:#fff;box-shadow:none}
+.ringed .goals small{font-size:12px;font-weight:400}
+/* 天色和其他路線的「路線」畫面相同 */
+.app.ringed{background:linear-gradient(#DDEDF9,#fff 62%)}.app.ringed[data-period=pm]{background:linear-gradient(#D9D8EC,#FBE9DD 48%,#fff 82%)}
+.ringed main:has(.ring){background:none}.ringed .dock{background:#fff}

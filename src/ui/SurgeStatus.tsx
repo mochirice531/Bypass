@@ -14,8 +14,8 @@ import type { Surge, SurgeActs } from './useSurge.ts';
 /** 額度提高時的提醒：金幣、增加多少與新的總額 */
 export const Pay = ({ v, total }: { v: number; total: number }) => <div className="pay" role="note"><Coin /><b>+{money(v)}</b><small>{FUND.name}提高<br />{money(total - v)} → {money(total)}</small></div>;
 
-/** 新手教學完成：蓋住整個畫面的一張卡，只有回主選單一條路 */
-export function Graduate({ grade, onHome }: { grade: number; onHome: () => void }) {
+/** 新手教學完成：蓋住整個畫面的一張卡，可以接著玩，或回主選單 */
+export function Graduate({ grade, name, onStay, onHome }: { grade: number; name: string; onStay: () => void; onHome: () => void }) {
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => { go.current?.focus(); }, []);
   return <div className="grad" role="dialog" aria-modal="true" aria-labelledby="grad-title">
@@ -24,7 +24,7 @@ export function Graduate({ grade, onHome }: { grade: number; onHome: () => void 
       <h2 id="grad-title">新手教學完成！</h2>
       <p>大家都平安上車離開了。</p>
       <ul><li><b>混雜率</b>100% 是剛好載滿，越低越不擠</li><li><b>切換畫面</b>路線看人潮，運行系統排班，軌道施工</li><li><b>區間車</b>只跑最擠的那一段</li><li><b>快車</b>少停幾站，慢車在待避線讓它先走</li><li><b>預備車</b>人潮湧出時派上場</li></ul>
-      <button ref={go} className="txt on fwd" onClick={onHome}>回主畫面<NextIcon /></button>
+      <div className="acts"><button ref={go} className="txt on fwd" onClick={onStay}>繼續{name}<NextIcon /></button><button className="txt" onClick={onHome}>回主畫面</button></div>
       <small>這條線的進度會留著，其他路線也能玩了。</small>
     </div>
   </div>;

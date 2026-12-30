@@ -1,6 +1,6 @@
 import { Info } from './ui/Info.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Dir, Hardware, Plan, Points, Result, Service } from './core/types.ts';
+import type { Dir, Hardware, Line, Plan, Points, Result, Service } from './core/types.ts';
 import { crowdBy, crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
 import { unitOf } from './core/cars.ts';
 import { MAX_SERVICES, setLane, toggleStop } from './core/edit.ts';
@@ -105,14 +105,15 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   /** 車種的說法：臺北各線共用，其他系統用自己的名稱 */ const term = (t: 'full' | 'short' | 'express') => (sys.id === 'taipei' ? { full: '全程車', short: '區間車', express: '快車' }[t] : def.templates[t].name);
   const name = (i: number) => line.stations[i].name, verdictOf = (id: PeriodId, e: Evaluated | null) => verdictIn(def, id, e), points = (best: number, records: Record<string, Record1>, extra: string[]) => earned(course, best, Object.values(records).map((r) => r.grade), extra.length);
   const MORNING = level.goals.length, ALL = course.goals.length;
+  /** 坐車時間的目標在頁尾只寫目的地 */ const farName = `到${level.far.label.split('到').at(-1)!.trim()}`;
   const unit = unitOf(line), goalName = (k: number) => {
     const g = course.goals[k], old = k && k !== MORNING ? course.goals[k - 1] : undefined, lead = g.wait ? `${g.wait} 分` : `${g.peak}%`, spare = g.reserve ? `・留 ${g.reserve}` : '';
     if (k >= MORNING) return `傍晚 ${lead}${MORNING + 1 === ALL ? spare : ''}`;
     // 混雜率（或等車）和預備車、坐車時間同時變嚴時，兩個都寫出來
     if (g.reserve) return (g.wait ? g.wait < (old?.wait ?? Infinity) : g.peak < (old?.peak ?? Infinity)) ? `${lead}${spare}` : `預備車 ${g.reserve} ${unit}`;
-    return g.wait ? `轉乘 ${lead}` : g.far && g.far !== old?.far ? `${g.peak < (old?.peak ?? Infinity) ? `${lead}・` : ''}${g.far} 分` : lead;
+    return g.wait ? `轉乘 ${lead}` : g.far && g.far !== old?.far ? `${g.peak < (old?.peak ?? Infinity) ? `${lead}・` : ''}${farName} ${g.far} 分` : lead;
   };
-  const goalText = (k: number) => { const g = course.goals[k]; return `${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
+  const goalText = (k: number) => { const g = course.goals[k]; return `${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${level.far.label} ${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
   /** 尖峰方向的人在哪一站搭上第 k 個區間 */ const boards = (k: number) => (line.peakDir > 0 ? parentOf(line, k + 1) : k + 1);
   /** 人往哪裡去的說法 */ const toward = (d: Dir) => def.ways[d > 0 ? 0 : 1];
   const [saved] = useState(() => cityNow().lines[def.id]), [session] = useState(() => sessions.get(def.id));
@@ -273,6 +274,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const learn = (id: string) => setTold((l) => (l.has(id) ? l : new Set([...l, id])));
   const flip = () => { learn('direction'); play('tap'); setDir(-dir as Dir); };
 
+  /** 撞線的提示分兩步：先只標撞線的地方；玩家改過一次還是撞線，或自己按了「給我提示」，才列出候選站 */
+  const [stuckAt, setStuckAt] = useState<{ first: Plan; asked: boolean } | null>(null), clue = !!stuckAt && (stuckAt.asked || stuckAt.first !== plan);
   const amV = verdictOf('am', am), pmV = verdictOf('pm', pm), partV = verdictOf(period.id, part);
   /** 整天的判定：早尖峰五級都成立，才接著看晚尖峰 */
   const verdict = useMemo(() => (amV ? judgeDay(amV, pmV, level) : null), [amV, pmV]);
@@ -283,7 +286,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   /** 新手教學：到完成第一件疏運為止。不顯示提示條與候選站，下一步直接照亮要按的地方。關掉引導的人照舊看提示條 */
   const lesson = !!novice && guided && !all && !surged && best < ALL;
   /** 待避線的候選站：買得起時才標在路線圖上，讓玩家比較後自己選 */
-  const found = useMemo(() => (!pending && advice && !(advice.left === 0 && advice.cost > left) ? advice.sites.filter((s) => s.cost <= left) : []), [pending, advice, left]), /** 解得開撞線的候選站。新手教學挑最不擠的，之後省車才有餘裕 */ lit = bestSite(lesson ? found.map((s) => ({ ...s, cost: 0 })) : found), sites = lesson ? [] : found;
+  const found = useMemo(() => (!pending && advice && !(advice.left === 0 && advice.cost > left) ? advice.sites.filter((s) => s.cost <= left) : []), [pending, advice, left]), /** 解得開撞線的候選站。新手教學挑最不擠的，之後省車才有餘裕 */ lit = bestSite(lesson ? found.map((s) => ({ ...s, cost: 0 })) : found), sites = lesson || !clue ? [] : found;
+  useEffect(() => { if (!pending && partV) setStuckAt((s) => (partV.blocked !== 'conflict' ? null : s ?? { first: plan, asked: false })); }, [pending, partV?.blocked, plan]);
 
   /** 隧道一小時過得了的班次；排得比它多時，不建議自動錯開 */
   const gate = part ? gateOf(def, part.plan) : null, jammed = !!gate && gate.used > gate.max;
@@ -496,10 +500,11 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     best, mode: diagram ? 'system' : mode, full: rate('full'), short: rate('short'), express: rate('express'), blocked: (stuck ?? null) as 'conflict' | 'fleet' | null, astray, loops: plan.hardware.passing.length, open: at, built: at !== null && plan.hardware.passing.includes(at),
     // 只加一處不夠、額度又蓋不完時，改調班距
     site: stuck !== 'conflict' ? null : period.id !== 'am' || advice === undefined ? undefined : advice && !advice.left && lit ? lit.i : null,
-    names: { rate: facts.rate, busy: busy1 === null ? '' : `${name(busy1)}到${name(busy1 + 1)}`, site: lit ? name(lit.i) : '', fleet: `總共 ${level.fleet} ${unit}車，這份班表要 ${am.result.fleet} ${unit}` },
+    names: { rate: facts.rate, busy: busy1 === null ? '' : `${name(busy1)}到${name(busy1 + 1)}`, site: lit ? name(lit.i) : '', clash: lit && am ? clashAfter(line, am.result, lit.i, name) : undefined, fleet: `總共 ${level.fleet} ${unit}車，這份班表要 ${am.result.fleet} ${unit}` },
   });
   const quietly = tutorial && guided && !all && !hint && !win && !wave && !film && (!pop || todo?.target === 'build-passing') && !note && !pending && ev?.phase !== 'done';
-  const repeat = !!todo && seen.current.has(todo.target + todo.title), /** 新手教學中只講下一步，不插別的提示 */ other = lesson && !ev && !touring ? undefined : HINTS.find((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now)), next = repeat ? other ?? todo : todo ?? other;
+  const fits = (h: Hint) => !h.mode || h.tour || (!diagram && mode === h.mode), useful = HINTS.filter((h) => !told.has(h.id) && h.ready(now) && !h.done?.(now) && (h.fix || h.tour || !!ev || !(amV?.blocked || partV?.blocked)));
+  const repeat = !!todo && seen.current.has(todo.target + todo.title), /** 新手教學中只講下一步，不插別的提示 */ other = lesson && !ev && !touring ? undefined : useful.find(fits), /** 要到別的畫面才用得到的提示：不自動切過去，只在切換按鈕上亮一個點 */ nudge = guided && tutorial && !all && !lesson && !ev && !hint ? useful.find((h) => !fits(h))?.mode : undefined, next = repeat ? other ?? todo : todo ?? other;
   useEffect(() => { for (const h of HINTS) if (h.done?.(now)) learn(h.id); });
   useEffect(() => {
     if (!quietly || !next) return;
@@ -598,12 +603,13 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       if (canStagger && !knock && !fast?.id.startsWith('express')) return { text: `${name1}${partV.message}班次不用變，先試著把幾班車提早一點出發。`, ...untie };
       if (!fast) return { text: `${name1}${partV.message}兩種車的班距配不起來，換一個班距，或退回一步。`, ...back };
       if (!fast.id.startsWith('express')) return { text: `${name1}${fast.name}有些站不停，追上了前面的車。讓它在${fast.skip.slice(0, 3).map(name).join('、')}${fast.skip.length > 3 ? '等站' : ''}也停，就不會追上。`, ...tune };
+      if (!clue) return { text: `${name1}${fast.name}追上前面的車了，紅圈是追上的地方。要在那之前讓慢車先停下來，或換一個班距。先自己試試看。`, label: '給我提示', act: () => setStuckAt({ first: plan, asked: true }) };
       if (advice === undefined) return { text: `${fast.name}追上前面的車了，正在找能讓慢車待避的站。` };
       if (advice) {
         const more = advice.stations.length - 1, again = plan.hardware.passing.length ? `也可以先拆掉${plan.hardware.passing.length > 1 ? '一處' : name(plan.hardware.passing[0])}的待避線，重新挑站，額度會空出來。` : '';
         if (!sites.length) return { text: `${name1}快車追上前面的車。${tutorial ? '' : `先試著把${term('full')}或${term('short')}加減一班。不然就`}要在${advice.stations.map(name).join('、')}加待避線，共要 ${money(advice.cost)}，可用的額度只有 ${money(Math.max(0, left))}。${plan.hardware.passing.length ? '先拆掉別的待避線，' : ''}${fast.departs[0].length > 2 ? `或讓${fast.name}少開幾班` : '或換掉其他車的班距'}。`, ...(plan.hardware.passing.length ? { label: '看軌道', go: true, act: () => go('hard') } : back) };
         return {
-          text: `${name1}${tutorial && best === 2 && !advice.left && !more ? '再一步就成功！' : ''}${fast.name}追上慢車了，${tutorial ? '要有地方讓慢車待避。' : `先試著把${term('full')}或${term('short')}加減一班；錯不開，再蓋待避線。`}${sites.length > 1 ? `黑色標記是 ${sites.length} 個候選站，${!lit!.left && sites.some((x) => x.left) ? '有的蓋了還是會撞線，' : ''}點開比較再決定蓋哪一站。` : '黑色標記是候選站，點開看看。'}${advice.left ? `只加一處不夠，還要換掉其他車的班距。${again}` : more ? `一處不夠，要再蓋 ${more + 1} 處。` : ''}`,
+          text: `${name1}${tutorial && best === 2 && !advice.left && !more ? '再一步就成功！' : ''}${fast.name}追上慢車了，${tutorial ? '要有地方讓慢車待避。' : `先試著把${term('full')}或${term('short')}加減一班；錯不開，再蓋待避線。`}${sites.length > 1 ? `黑色標記是 ${sites.length} 個候選站，${!lit!.left && sites.some((x) => x.left) ? '有的蓋了還是會撞線，' : ''}點開比較：便宜的省額度，比較不擠的，之後能少開幾班車。` : '黑色標記是候選站，點開看看。'}${advice.left ? `只加一處不夠，還要換掉其他車的班距。${again}` : more ? `一處不夠，要再蓋 ${more + 1} 處。` : ''}`,
           ...(diagram || mode !== 'hard' || main.current!.scrollWidth > main.current!.clientWidth + 4 || width < NARROW ? { label: '看候選站', go: true, act: () => { go('hard'); setTimeout(() => main.current && lookTo(main.current, lit!.i, { center: true })); }, pulse: true } : {}),
         };
       }
@@ -658,7 +664,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const hush = lesson && !note && !error && (!partV?.blocked || partV.blocked === 'conflict' || partV.blocked === 'fleet');
 
   /** 路線圖上的標記：該施工的車站，或是疏運任務 */
-  const marks = film ? [] : sites.length && !still
+  const marks = film || (sites.length && mode === 'system') /* 排班時把高度留給混雜率，候選站到「軌道」再看 */ ? [] : sites.length && !still
     ? sites.map((s) => ({ i: s.i, text: money(s.cost), site: true, lit: s === lit, onOpen: (el: Element) => open({ kind: 'station', i: s.i }, el) }))
     : events.map((e) => ({ i: e.place, text: records[e.id] ? `${e.name} ${starText(records[e.id].grade)}` : e.name, icon: e.id, stars: records[e.id]?.grade, onOpen: (el: Element) => open({ kind: 'surge', id: e.id }, el) }));
   const tail = cross && through && <ThruRow {...{ cross, plan }} id={period.id} sel={selected === THRU} onSelect={() => setSelected(THRU)} />;
@@ -678,8 +684,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           <span className="tag">{ev.base.event.name}</span>
           {([['platform', '月台', 'Platform', <PlatformIcon />], ['track', '軌道', 'Tracks', <HardIcon />]] as const).map(([id, text, en, icon]) => <button key={id} aria-label={text} aria-pressed={look === id} onClick={() => { setLook(id); setPop(null); main.current!.scrollTop = 0; }}>{icon}<span>{text}<small>{en}</small></span><ArrowIcon /></button>)}
         </div> : <div className="sign" role="group" aria-label="檢視模式">
-          {MODES.filter((m) => m.id !== 'hard' || tools.has('express')).map((m) => <button key={m.id} data-hint={`mode-${m.id}`} aria-label={m.name} aria-pressed={!diagram && mode === m.id} onClick={() => go(m.id)}>
-            {m.icon}<span>{m.name}<small>{m.en}</small></span><ArrowIcon />
+          {MODES.filter((m) => m.id !== 'hard' || tools.has('express')).map((m) => <button key={m.id} data-hint={`mode-${m.id}`} aria-label={m.name} aria-pressed={!diagram && mode === m.id} title={nudge === m.id ? '這裡有新的說明' : undefined} onClick={() => go(m.id)}>
+            {nudge === m.id && <i className="nudge" />}{m.icon}<span>{m.name}<small>{m.en}</small></span><ArrowIcon />
           </button>)}
         </div>}
         <div className="tools">
@@ -741,7 +747,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
 
       {!ev && (known >= 2 || all || still) && <DayStrip {...{ crowds, hour, dir }} whole={editing} bad={(Object.keys(blocked) as PeriodId[]).filter((id) => blocked[id] && (id === 'am' || known >= MORNING || all))} goal={known < MORNING ? 'am' : known < ALL ? 'pm' : null} onPick={visit} />}
 
-      {ev && graduate ? <Graduate grade={grade} onHome={() => { leave(); onHome(); }} /> : ev ? <SurgeStatus ev={ev} acts={acts} grade={grade} got={records[ev.base.event.id]?.grade ?? 0} total={trust} free={all} fresh={fresh} hopeless={hopeless} halt={error || trial.error || normal.error ? '計算發生錯誤，請改回平常班表。' : halt} busy={busy} onBegin={() => { setDesk('track'); setLook('platform'); acts.begin(); }} onTable={() => { acts.again(); setDesk('table'); }} onLeave={leave} onHelp={advised ? () => acts.help(advised) : null} /> : win && !wave ? (
+      {ev && graduate ? <Graduate grade={grade} name={line.name} onStay={leave} onHome={() => { leave(); onHome(); }} /> : ev ? <SurgeStatus ev={ev} acts={acts} grade={grade} got={records[ev.base.event.id]?.grade ?? 0} total={trust} free={all} fresh={fresh} hopeless={hopeless} halt={error || trial.error || normal.error ? '計算發生錯誤，請改回平常班表。' : halt} busy={busy} onBegin={() => { setDesk('track'); setLook('platform'); acts.begin(); }} onTable={() => { acts.again(); setDesk('table'); }} onLeave={leave} onHelp={advised ? () => acts.help(advised) : null} /> : win && !wave ? (
         <div className="status win" role="status">
           <strong>{win.to >= ALL && win.from < ALL ? `${line.name}完成！` : ''}{win.to > win.from ? `${course.goals.slice(win.from, win.to).map((_, k) => goalName(win.from + k)).join('、')} 達成` : win.extra.length ? `${win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}，做到了` : '兩項同時做到'}</strong>
           <span>{win.gains.map((x) => <span key={x}>{x}</span>)}{win.to > win.from && win.extra.length > 0 && <span>進階要求「{win.extra.map((id) => level.extras.find((x) => x.id === id)!.name).join('、')}」也做到了。</span>}{win.opened.map((x) => <span key={x}><b>{x}</b></span>)}{win.duo && <span><b>最後的挑戰完成：同一份班表同時做到兩項要求。</b></span>}{!all && tutorial && newTools({ best: win.from, surges }, { best: win.to, surges }).filter((x) => !lesson || x.tool === 'express').map((x) => <span key={x.tool}><b>{x.tool === 'surge' ? '新任務' : '新工具'}：{x.name}。</b>{x.use}</span>)}{!tutorial && !all && EVENTS.length > 0 && win.from < SURGE_AT && win.to >= SURGE_AT && <span><b>新任務：{EVENTS[0].name}。</b>點路線圖下方的圖示看任務。</span>}{!tutorial && win.to > win.from && win.to < ALL && <span><b>下一級：{win.to >= MORNING ? '傍晚 ' : ''}{goalText(win.to)}。</b>{stop(course.goals[win.to].teach)}</span>}</span>
@@ -758,7 +764,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           {note ? <button className="txt" onClick={() => setNote('')}>知道了</button> : !error && !wave && guide?.act && <button className={`txt ${guide.pulse ? 'pulse' : ''} ${guide.go ? 'fwd' : ''}`} disabled={pending} onClick={guide.act}>{guide.label}{guide.go && <NextIcon />}</button>}
         </div>
       )}
-      <footer className={pending ? 'pending' : ''}>
+      <footer className={`${pending ? 'pending' : ''} ${mode === 'system' && !diagram && !ev ? 'brief' : ''}`}>
         {ev ? <button className="bound" title="離開，回平常班表" aria-label="離開，回平常班表" onClick={leave}>
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span>
         </button> : <button className="bound" data-hint="direction" title="切換方向" aria-label={`往${to.name}，按一下切換成往${bound(-dir as Dir).name}`} onClick={flip}>
@@ -770,7 +776,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
         ].map(([t, ok, lost], k) => <span key={k} title={lost ? `已經用了 ${sent} 組` : undefined} className={ev.phase === 'done' && ok ? 'got fresh' : lost ? 'lost' : ''}><Stars n={k + 1} />{t}</span>)}</div>
           <SurgeStats base={ev.base} out={ev.out} xs={ev.xs} /></> : <>
         {(!still || best < ALL) && <button className={`goals ${upTo >= ALL ? 'free' : ''}`} data-pop data-hint="goals" aria-label="目標" onClick={(e) => open({ kind: 'goals' }, e.currentTarget)}>
-          {upTo >= ALL ? <><span className="done"><i><Check /></i>{num(ALL)}級目標</span>{level.extras.map((x) => <span key={x.id} title={x.name} className={`${hasExtra(x.id) ? 'done' : ''} ${!wave && win?.extra.includes(x.id) ? 'fresh' : ''}`}><i>{hasExtra(x.id) && <Check />}</i>{x.peak ? `${x.peak}%` : x.spot ? `${name(x.spot.i)} ${x.spot.max} 分` : x.far ? `${x.far} 分` : `小站 ${x.local} 分`}</span>)}{level.extras.length > 1 && <span className={duoNow ? 'done' : ''}><i>{duoNow && <Check />}</i>兩項同時</span>}</>
+          {upTo >= ALL ? <><span className="done"><i><Check /></i>{num(ALL)}級目標</span>{level.extras.map((x) => <span key={x.id} title={x.name} className={`${hasExtra(x.id) ? 'done' : ''} ${!wave && win?.extra.includes(x.id) ? 'fresh' : ''}`}><i>{hasExtra(x.id) && <Check />}</i>{x.peak ? `${x.peak}%` : x.spot ? `${name(x.spot.i)} ${x.spot.max} 分` : x.far ? `${farName} ${x.far} 分` : `小站 ${x.local} 分`}</span>)}{level.extras.length > 1 && <span className={duoNow ? 'done' : ''}><i>{duoNow && <Check />}</i>兩項同時</span>}</>
             : <>{batch[0] > 0 && <span className="done"><i><Check /></i>早尖峰{num(MORNING)}級</span>}{course.goals.map((_, k) => k).slice(...batch).map(chip)}</>}
         </button>}
         <dl>
@@ -847,6 +853,11 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   );
 }
 
+/** 慢車停在 i 站讓車時，避得開的是下游哪一站的追撞：離 i 最近的那一處 */
+function clashAfter(line: Line, r: Result, i: number, name: (i: number) => string) {
+  const l = r.conflicts.filter((c) => c.dir === line.peakDir && ['overtake', 'close', 'platform'].includes(c.kind) && (c.to - i) * line.peakDir > 0).map((c) => c.to).sort((a, b) => (a - b) * line.peakDir);
+  return l.length ? name(l[0]) : undefined;
+}
 interface Shot { peak: number; stuck: number; /** 各站每小時有幾人上不了車 */ left: number[]; packed: number; far: number; reserve: number; /** 轉乘平均等幾分 */ wait: number; /** 各轉乘站每一批人等多久 */ meets: MeetWait[] }
 function snapshot({ line, level }: LineDef, r: Result, flow: Flow, plan: Plan): Shot {
   const left = leftBehind(line.stations.length, flow, line.peakDir);

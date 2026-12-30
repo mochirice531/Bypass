@@ -17,7 +17,7 @@ import { useLine, useTheme } from './line.ts';
  * 疏運進行中的月台，由上往下看。上方軌道往站號小的方向，下方往站號大的方向，和軌道圖一致。
  * 人數與列車都取自疏運的計算結果；這裡只決定每個人站在哪裡、怎麼走。
  */
-const PER = 15; // 【一個人形代表幾人】
+const PER = { most: 15, least: 4 }; // 【一個人形代表幾人】月台越大，一個人形代表的人越少，讓人數到上限時剛好站滿
 const TRAIN = { cars: 6, doors: 4 }; // 【一列幾節、每節一側幾個門】路線可以自己設定
 const WALK = 3.2; // 【步行速度】每遊戲秒幾像素
 const RUN = 0.03; // 【離目標越遠走越快】每遊戲秒補上多少比例
@@ -41,7 +41,7 @@ const fmt = (v: number) => v.toLocaleString('en-US');
 
 export function PlatformView({ ev, width, room }: { ev: Surge; width: number; room: number }) {
   const { base } = ev, { event: e, line } = base, all = useMemo(() => places(e).sort((a, b) => a - b), [e]);
-  const [at, setAt] = useState(e.place), DIRS = useDirs(), [top, low] = DIRS, /** 這一輪玩家自己選過月台，就不再自動切換 */ chosen = useRef(false);
+  const [at, setAt] = useState(e.place), [per, setPer] = useState(PER.most), DIRS = useDirs(), [top, low] = DIRS, /** 這一輪玩家自己選過月台，就不再自動切換 */ chosen = useRef(false);
   useEffect(() => { chosen.current = false; }, [ev.round]);
   /** 散場站不只一個時，跟著最擠的那一站；差距夠大才切，免得來回跳 */
   useEffect(() => {
@@ -63,9 +63,9 @@ export function PlatformView({ ev, width, room }: { ev: Surge; width: number; ro
       <span className="mute cap">上限 {fmt(e.limit)} 人</span>
       <Bound dir={top} name={way(top)} here={ends(top).includes(at)} list={lists[0]} />
     </div>
-    <Floor {...{ ev, at, lists, H }} W={width} />
+    <Floor {...{ ev, at, lists, H }} W={width} onPer={setPer} />
     <div className="edge">
-      <span className="mute cap"><b>黑色是上不了前一班車的人</b> <Info>一個人形約 {PER} 人。</Info></span>
+      <span className="mute cap"><b>黑色是上不了前一班車的人</b> <Info>一個人形約 {per} 人。站滿整座月台，就是到上限了。</Info></span>
       <Feed ev={ev} />
       <Bound dir={low} name={way(low)} here={ends(low).includes(at)} list={lists[1]} />
     </div>
@@ -89,7 +89,7 @@ function Bound({ dir, name, here, list }: { dir: Dir; name: string; here: boolea
   return <span className="to">{dir < 0 && arrow}<b>{here ? '到站列車' : `往${name}`}</b><span>{text}</span>{dir > 0 && arrow}</span>;
 }
 
-function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][]; W: number; H: number }) {
+function Floor({ ev, at, lists, W, H, onPer }: { onPer: (v: number) => void; ev: Surge; at: number; lists: Visit[][]; W: number; H: number }) {
   const ref = useRef<HTMLCanvasElement>(null), DIRS = useDirs(), { cars: CARS, doors: DOOR } = useLine().train ?? TRAIN, { base } = ev, { event: e, plan } = base;
   const latest = useRef(lists); latest.current = lists;
   const sides = useRef<Side[]>([]);
@@ -109,6 +109,7 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
     // 車上的位置固定打散，人多時依序坐滿
     const lines = wide >= 24 ? 4 : 3, cols = Math.max(1, Math.floor((car - gap - 10) / 6.2)), max = cols * lines, spots = Array.from({ length: cars }, (_, n) => Array.from({ length: max }, (_, j) => j).sort((a, b) => hash(a + n * 97) - hash(b + n * 97)));
     const fade = Math.min(36, W * 0.04), ends = [[0, fade], [W, W - fade]].map(([a, b]) => { const v = g.createLinearGradient(a, 0, b, 0); v.addColorStop(0, '#fff'); v.addColorStop(1, '#fff0'); return v; });
+    const per = Math.max(PER.least, Math.min(PER.most, Math.round(e.limit / (doors.length * abreast * Math.max(1, Math.floor((deep - 14) / cell)))))); onPer(per);
     let jump = jumps() - 1, time = current().time, born = 0;
 
     /** 隊伍的站位：靠門的在前面，往月台中間排 */
@@ -139,8 +140,8 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
       // ---- 人 ----
       const stuck = [0, 0], rows = [0, 0];
       DIRS.forEach((dir, k) => {
-        const q = sides.current[k], w = s.out.waiting(dir, at, t), want = Math.round(w.all / PER), have = q.queues.reduce((a, l) => a + l.length, 0);
-        stuck[k] = Math.round(w.stuck / PER);
+        const q = sides.current[k], w = s.out.waiting(dir, at, t), want = Math.round(w.all / per), have = q.queues.reduce((a, l) => a + l.length, 0);
+        stuck[k] = Math.round(w.stuck / per);
         if (snap) { for (const l of q.queues) l.length = 0; q.walkers = []; q.out.clear(); }
         const stop = here[k].find(({ v }) => v.stops && v.arr <= t && v.dep >= t - 6);
         for (let n = snap ? 0 : have; n < want; n++) {
@@ -154,7 +155,7 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
         }
         // 下車的人走向樓梯
         for (const { v } of here[k]) {
-          const n = Math.floor(alighted(v, t) / PER), old = snap ? n : q.out.get(v) ?? 0;
+          const n = Math.floor(alighted(v, t) / per), old = snap ? n : q.out.get(v) ?? 0;
           for (let j = old; j < n; j++) { born++; const d = Math.floor(hash(born) * doors.length), x = stairs[doors[d] < W / 2 ? 0 : 1]; q.walkers.push({ x: doors[d], y: edge(k) + inward(k) * 2, a: 0, jx: 0, jy: 0, tx: x, ty: (top + bottom) / 2 + (hash(born + 1) - 0.5) * stairH * 0.6 }); }
           q.out.set(v, n);
         }
@@ -225,6 +226,6 @@ function Floor({ ev, at, lists, W, H }: { ev: Surge; at: number; lists: Visit[][
     };
     draw();
     return subscribe(draw);
-  }, [W, H, at, base, e, plan, ev.round, DIRS]);
+  }, [W, H, at, base, e, plan, ev.round, DIRS, onPer]);
   return <canvas ref={ref} style={{ width: W, height: H }} role="img" aria-label={`${base.line.stations[at].name}月台，由上往下看`} />;
 }

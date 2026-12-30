@@ -49,7 +49,7 @@ export const DayStrip = memo(function DayStrip({ crowds, hour, dir, whole, bad, 
   const spots = HOURS.flatMap((h, i) => { const c = crowds[i]; return c && all.length === HOURS.length * 2 ? [{ x: at(h + 0.5), a: y(c.in), b: y(c.out) }] : []; }), curve = (k: 'a' | 'b') => spots.map((p) => `${p.x.toFixed(2)},${p[k].toFixed(1)}`).join(' ');
   const c = crowds[hour - DAY.from], say = (v?: number) => (v === undefined ? '計算中' : `${Math.round(v)}%`);
   return (
-    <div className="day" data-hint="day" role="group" aria-label="一整天的擁擠程度">
+    <div className={`day ${whole ? 'slim' : ''}`} data-hint="day" role="group" aria-label="一整天的擁擠程度">
       <div className="key">
         <span className={dir < 0 ? 'on' : ''}><i className="in" />{ways[1]}<b>{say(c?.in)}</b></span>
         <span className={dir > 0 ? 'on' : ''}><i className="out" />{ways[0]}<b>{say(c?.out)}</b></span>

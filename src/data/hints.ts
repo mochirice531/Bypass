@@ -28,7 +28,7 @@ export interface Hint {
   more: string; // 小字：做了會怎樣
   ready: (n: Now) => boolean;
   done?: (n: Now) => boolean;
-  /** 出現前先切到哪個檢視；「路線」檢視不顯示目標與額度 */
+  /** 在哪個檢視才有用。只有教學會自動切過去，平常在切換按鈕上亮一個點，等玩家自己過去才出現 */
   mode?: Mode;
   /** 停手幾秒後才出現，讓玩家先自己試 */
   idle?: number;
@@ -40,6 +40,10 @@ export interface Hint {
   look?: true;
   /** 新手教學的下一步：還沒做到就會再出現，不記進「看過的提示」 */
   step?: true;
+  /** 班表有撞線時也能出現；其他的提示要等修好，免得以為照做就能解決 */
+  fix?: true;
+  /** 畫一張小圖：慢車在 from 站等，快車才不會在 to 站追上 */
+  why?: { from: string; to: string };
 }
 /** 【停手幾秒後指出下一步】太短會打斷剛按下的動作，太長會以為沒有下一步 */
 const SOON = 0.8;
@@ -52,11 +56,11 @@ export const HINTS: Hint[] = [
   { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', act: '加開區間車', tour: true, mode: 'system', ready: opening, done: begun },
   { id: 'direction', target: 'direction', title: '按一下，換個方向', more: '箭頭指向列車前進的方向。傍晚的人潮會反過來', ready: (n) => calm(n) && n.best >= 5 && n.period === 'pm' && n.own },
   { id: 'headway', target: 'more-full', title: '按 ＋，車來得更密', more: '最擠的是全程車，就從它開始', mode: 'system', idle: 10, ready: (n) => calm(n) && !n.lesson && n.best === 1 && n.full === 6, done: (n) => n.full > 6 },
-  { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites }, // 正在選候選站時先不打斷
-  { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', ready: (n) => calm(n) && !n.lesson && n.sites > 1 },
-  { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'route' },
+  { id: 'day', target: 'day', title: '拖動曲線，看一整天', more: '兩條線是兩個方向，傍晚會反過來', ready: (n) => calm(n) && n.best >= 2 && !n.sites && n.mode !== 'system' }, // 正在選候選站時先不打斷
+  { id: 'site', target: 'site', title: '點黑色標記，比一比', more: '每站的費用與效果都不同，選一處', mode: 'hard', fix: true, ready: (n) => calm(n) && !n.lesson && n.sites > 1 },
+  { id: 'trust', target: 'trust', title: '蓋設施會佔用建設額度', more: '拆掉就空出來，放心試', mode: 'hard', ready: (n) => calm(n) && n.spent > 0 },
   { id: 'hard', target: 'mode-hard', title: '蓋和拆，都在這裡', more: '切到「軌道」，再點車站', idle: 3, ready: (n) => calm(n) && n.spent > 0 && n.mode !== 'hard', done: (n) => n.mode === 'hard' && !n.surge },
-  { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
+  { id: 'diagram', target: 'diagram', title: '一次看完整小時的車', more: '兩條線交叉的地方就是撞線', fix: true, ready: (n) => calm(n) && n.best >= 3, done: (n) => n.diagram },
   { id: 'surge', target: 'mark', title: '點黃色圓鈕接任務', more: '省下的預備車，這時派得上用場', mode: 'route', ready: (n) => calm(n) && !n.lesson && n.best >= 4 },
   { id: 'lane', target: 'lane', title: '點這裡，排一班車', more: '月台快滿時到站，一趟載最多', ready: (n) => n.surge === 'plan' && n.desk === 'track' && !n.placed, done: (n) => n.placed > 0 },
   { id: 'lane-more', target: 'lane', title: '一班不夠，再排一班', more: '不然到了這時候，月台又會滿', ready: (n) => n.surge === 'plan' && n.desk === 'track' && n.placed === 1 && !!n.over, done: (n) => n.placed > 1 },
@@ -76,7 +80,7 @@ export interface Course {
   /** 解得開撞線的車站；undefined 是還在找 */ site: number | null | undefined;
   /** 區間車沒有經過最擠的那一段 */ astray?: boolean;
   loops: number; /** 正打開哪一站的面板 */ open: number | null; /** 打開的那一站有待避線 */ built: boolean;
-  names: { site: string; fleet: string; /** 最擠的那一段 */ busy?: string; /** 現在的混雜率 */ rate?: number };
+  names: { site: string; /** 快車在哪一站追上慢車 */ clash?: string; fleet: string; /** 最擠的那一段 */ busy?: string; /** 現在的混雜率 */ rate?: number };
 }
 const step = (target: string, title: string, more: string, rest: Partial<Hint> = {}): Hint => ({ id: 'step', target, title, more, idle: SOON, step: true, ready: () => true, ...rest });
 /** 編排班表的一步：照亮那種車的 ＋ 或 − */
@@ -101,7 +105,7 @@ export function lessonStep(n: Course): Hint | null {
     if (n.express && n.site !== null) {
       if (n.mode !== 'hard') return step('mode-hard', '快車追上慢車了', '到「軌道」蓋待避線，讓慢車先讓開');
       if (n.open === n.site) return step('build-passing', '按「加蓋」', '會佔用建設額度，拆掉就空出來');
-      return step(`[data-at="${n.site}"]`, `點${n.names.site}`, '慢車在這一站等，快車就能先走', { mode: 'hard' });
+      return step(`[data-at="${n.site}"]`, `點${n.names.site}`, n.names.clash ? `要在追上之前，先讓慢車停下來。快車是在${n.names.clash}追上的` : '慢車在這一站等，快車就能先走', { mode: 'hard', ...(n.names.clash && { why: { from: n.names.site, to: n.names.clash } }) });
     }
     if (n.loops && n.express === 2 && n.full <= 8 && n.short <= 4) return elsewhere();
     const why = '後面的車追上前車了';
