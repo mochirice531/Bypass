@@ -28,6 +28,7 @@ export interface RingRun {
   clear: number | null; used: number; grade: 0 | 1 | 2 | 3;
   /** 每【TICK】秒，樂園站與分岔站各有幾人在等 */ gate: number[]; hub: number[]; worst: { gate: number; hub: number };
   /** 每次派車載走幾人 */ carried: number[];
+  /** 每班車載到的散場人潮：[離開樂園站, 離開分岔站] 時各幾人。平常的車是「第幾班:第幾個小時」，預備車是「s第幾次」 */ aboard: Record<string, [number, number]>;
 }
 const TICK = 5, SNAP = 15, REST = 40; // 【每幾秒看一次】【找空檔時每次往後幾秒】【剩幾人以下算載完】
 const COLOR = '#0070BD';
@@ -66,13 +67,13 @@ export const crowdOf = (e: RingEvent) => e.waves.reduce((a, w) => a + w.people, 
 /** 照這些派車跑一遍 */
 export function runRing(b: RingBase, sent: Sent[]): RingRun {
   const { event: e, line } = b, full = CROWD.limit * paramsOf(line).capacity, last = Math.max(...e.waves.map((w) => w.to)), carried = sent.map(() => 0);
-  interface Visit { t: number; k: number; /** 派車的編號，平常的車是 -1 */ x: number; at: 'gate' | 'hub'; dir: 1 | -1; onward: boolean; room: number }
+  interface Visit { t: number; k: number; /** 派車的編號，平常的車是 -1 */ x: number; at: 'gate' | 'hub'; dir: 1 | -1; onward: boolean; room: number; /** 平常的車屬於哪一個小時 */ t0: number }
   const visits: Visit[] = [];
-  /** 這班車在樂園站載到的 [往大阪, 往另一側] */ const aboard = new Map<string, [number, number]>();
+  /** 這班車在樂園站載到的 [往大阪, 往另一側] */ const aboard = new Map<string, [number, number]>(), taken: RingRun['aboard'] = {}, nameOf = (v: Visit) => (v.x < 0 ? `${v.k}:${Math.floor(v.t0 / HOUR)}` : `s${v.x}`);
   const look = (t: Train, k: number, x: number, shift: number) => {
     const run = t.run, g = run.findIndex((c) => c.i === e.from && c.stops), h = run.findIndex((c) => c.i === e.fork && c.stops), room = (i: number) => full - (x < 0 ? b.load[k][i] ?? 0 : 0);
-    if (t.dir < 0 && g >= 0) visits.push({ t: run[g].dep + shift, k, x, at: 'gate', dir: -1, onward: false, room: room(e.from) });
-    if (h >= 0 && (t.dir < 0 || (run[h + 1] && run[h + 1].i === e.fork + 1))) visits.push({ t: (h === run.length - 1 ? run[h].arr : run[h].dep) + shift, k, x, at: 'hub', dir: t.dir, onward: h < run.length - 1, room: room(e.fork) });
+    if (t.dir < 0 && g >= 0) visits.push({ t: run[g].dep + shift, k, x, at: 'gate', dir: -1, onward: false, room: room(e.from), t0: shift });
+    if (h >= 0 && (t.dir < 0 || (run[h + 1] && run[h + 1].i === e.fork + 1))) visits.push({ t: (h === run.length - 1 ? run[h].arr : run[h].dep) + shift, k, x, at: 'hub', dir: t.dir, onward: h < run.length - 1, room: room(e.fork), t0: shift });
   };
   b.trains.forEach((t, k) => { for (const h of [-1, 0, 1]) look(t, k, -1, h * HOUR); });
   sent.forEach((s, x) => look(s.trains[0], -1, x, 0));
@@ -86,14 +87,14 @@ export function runRing(b: RingBase, sent: Sent[]): RingRun {
       if (v.at === 'gate') {
         const got = Math.min(Math.max(0, outBy(e, v.t) - took), Math.max(0, v.room));
         took += got; if (v.x >= 0) carried[v.x] += got;
-        aboard.set(key, [got * e.north, got * (1 - e.north)]);
+        aboard.set(key, [got * e.north, got * (1 - e.north)]); taken[nameOf(v)] = [got, 0];
       } else {
         let [a, c] = v.dir < 0 ? aboard.get(key) ?? [0, 0] : [0, 0];
         aboard.delete(key);
         wait[1] += c; c = 0;
         if (!v.onward) { wait[0] += a; a = 0; continue; }
         const side = v.dir < 0 ? 0 : 1, on = Math.min(wait[side], e.rush, Math.max(0, v.room - a));
-        wait[side] -= on; if (v.x >= 0) carried[v.x] += on;
+        wait[side] -= on; if (v.x >= 0) carried[v.x] += on; (taken[nameOf(v)] ??= [0, 0])[1] = a + on;
       }
     }
     const g = Math.max(0, outBy(e, t) - took), h = wait[0] + wait[1], inside = [...aboard.values()].reduce((a, [x, y]) => a + x + y, 0);
@@ -106,7 +107,13 @@ export function runRing(b: RingBase, sent: Sent[]): RingRun {
   if (!fail && clear === null) { const g = gate.at(-1)!, h = hub.at(-1)!; fail = { kind: 'late', i: g > h ? e.from : e.fork, t: e.end, people: g + h }; }
   // 回來再派的同一列只算一次：同時在外面的最多幾列
   const used = Math.max(0, ...sent.map((s) => sent.filter((x) => x.t <= s.t && (x.again === null || x.again > s.t)).length));
-  return { fail, clear: fail ? null : clear, used, grade: fail ? 0 : used <= e.best ? 3 : used <= e.good ? 2 : 1, gate, hub, worst, carried };
+  return { fail, clear: fail ? null : clear, used, grade: fail ? 0 : used <= e.best ? 3 : used <= e.good ? 2 : 1, gate, hub, worst, carried, aboard: taken };
+}
+/** 路線圖上，這班車在第 i 站開走時載了「擠到上不了車」的幾成。hour 是第幾個小時；散場的人往大阪的算到 hub 那一站下車，另一側算坐到天王寺 */
+export function fullAt(b: RingBase, run: Pick<RingRun, 'aboard'>, sent: Sent[], k: number, hour: number, i: number, hub: number): number {
+  const { event: e, line } = b, more = k - b.trains.length, [x, j] = more < 0 ? [-1, 0] : sent.flatMap((s, n) => s.trains.map((_, m) => [n, m]))[more] ?? [-1, 1], dir = more < 0 ? b.trains[k].dir : j ? 1 : -1;
+  const [gate, ring] = run.aboard[more < 0 ? `${k}:${hour}` : j ? '' : `s${x}`] ?? [0, 0], on = dir < 0 ? (i === e.from ? gate : i > hub && i <= e.fork ? ring : 0) : i >= e.fork && i < line.ring![1] ? ring : 0;
+  return ((more < 0 ? b.load[k][i] ?? 0 : 0) + on) / (CROWD.limit * paramsOf(line).capacity);
 }
 export const at = (l: number[], t: number) => l[Math.max(0, Math.min(l.length - 1, Math.floor(t / TICK)))] ?? 0;
 /** 依序派車；排不進去的那一次略過 */

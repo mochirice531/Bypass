@@ -7,6 +7,7 @@ import type { Record1 } from './Surge.tsx';
 import { play } from './sound.ts';
 import { fmt } from './text.ts';
 import { OSAKA } from '../data/lines/JO.ts';
+import { RingBound } from './ring.tsx';
 
 // 環狀線的疏運：樂園打烊。預備車開進環，或只到分岔站就回來
 export const PACE = 40; // 【疏運時的播放倍率】現實 1 秒等於遊戲 40 秒
@@ -58,9 +59,10 @@ export function RingStatus({ show, acts, got }: { show: RingShow; acts: RingActs
   const text = phase === 'plan' ? e.story : gate ? `${name(e.from)}的月台超過上限了，快派車。` : hub ? `${name(e.fork)}擠滿等著換車的人，再送人過去會更擠。` : soon ? `${clockOf(e, soon.from)} ${soon === e.waves[0] ? '開始有人走出來。先派一列過去等。' : '還有第二波，記得留車。'}` : '最後一波了，把人都送走。';
   return <div className="status" role="status"><span><Say text={text} /></span>{phase === 'plan' ? <><button className="txt" onClick={acts.close}>先不要</button><button className="txt fwd pulse" disabled={b.reserve < 1} onClick={acts.begin}>開始<NextIcon /></button></> : <><button className={`txt ${playing ? '' : 'pulse'}`} onClick={acts.toggle}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={acts.again}>重來</button></>}{got && phase === 'plan' && <Stars n={got.grade} />}</div>;
 }
-export function RingFoot({ show }: { show: RingShow }) {
+export function RingFoot({ show, onSlot }: { show: RingShow; onSlot: (el: HTMLElement | null) => void }) {
   const { base: b, t } = show, e = b.event;
   return <footer>
+    <RingBound diagram={false} dir={1} onFlip={() => {}} onSlot={onSlot} />
     <div className="closing-name"><b>{e.name}</b><span>{fmt(crowdOf(e))} 人　{clockOf(e, 0)} 到 {clockOf(e, e.end)} <Info>人數、時間、車站的上限與預備車的數量都是假設值。{e.tip}</Info></span></div>
     <dl style={{ marginLeft: 'auto' }}><div className="big"><dt>時間</dt><dd>{clockOf(e, t)}</dd></div><div className="big"><dt>預備車</dt><dd className={b.reserve ? '' : 'over'}>{idle(b, show.sent, t)}<small> / {b.reserve} 列</small></dd></div></dl>
   </footer>;

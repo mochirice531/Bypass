@@ -123,3 +123,9 @@
 @media(hover:hover){[data-sign=osaka] .board .board-body section button:hover:not(:disabled){background:#1d1d1b1f}[data-sign=osaka] .board-top button:hover{background:#A90F2E}}
 @media(max-height:700px){[data-sign=osaka] .pop.board .board-top h2{padding:7px 56px 6px;font-size:var(--t-title)}[data-sign=osaka] .board-top button{height:42px}}
 @media(max-width:699px){.poster header{flex-wrap:wrap}.poster header h2{flex:1 0 100%}.poster header .txt{flex:none}}
+/* 車站字卡：仿月台站名牌，黑底大字；橫帶是這一站所屬路線的顏色 */
+[data-sign=osaka] .plate-name{display:block;padding:14px 44px 11px;background:#1C1B1D;color:#fff;text-align:center}
+[data-sign=osaka] .pop .plate-name h2{color:#fff;font-size:var(--t-num);letter-spacing:.2em;text-indent:.2em}[data-sign=osaka] .pop .plate-name h2.long{font-size:var(--t-title);letter-spacing:0;text-indent:0;line-height:1.5}
+[data-sign=osaka] .plate-name small{color:#fff;letter-spacing:.02em;text-indent:0}
+[data-sign=osaka] .pop:has(.plate) .close{color:#fff}[data-sign=osaka] .plate-way>div b{font-weight:700}
+@media(hover:hover){[data-sign=osaka] .pop:has(.plate) .close:hover{background:#fff3}}

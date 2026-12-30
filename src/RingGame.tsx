@@ -4,7 +4,7 @@ import type { Dir, Plan, Service } from './core/types.ts';
 import { judge } from './core/goals.ts';
 import { figuresOf, lacking, ringExtras, ringPeak, type Figures } from './core/ringGoals.ts';
 import type { Goal, LineId } from './data/line.ts';
-import { GAP_AT, isSlots, KINDS, OPEN, planFrom, planOf, readSlots, ROUTES, STOP_AT, type Kind, type Slot } from './data/lines/JO.ts';
+import { GAP_AT, isSlots, KINDS, OPEN, OSAKA, planFrom, planOf, readSlots, ROUTES, STOP_AT, type Kind, type Slot } from './data/lines/JO.ts';
 import { Board, PICT } from './ui/Board.tsx';
 import { Popover, useClash, useSwing } from './ui/Chrome.tsx';
 import { opens, sumOf } from './ui/city.ts';
@@ -22,8 +22,9 @@ import { RingView } from './ui/RingView.tsx';
 import { cityNow, keepLine, saw, type Progress } from './ui/save.ts';
 import { ServicePanel } from './ui/Services.tsx';
 import { play } from './ui/sound.ts';
-import { CellMenu, Cells, Ends, fmt1, nth, StopCard, tipOf } from './ui/ring.tsx';
+import { CellMenu, Cells, Ends, fmt1, nth, RingBound, StopCard, tipOf } from './ui/ring.tsx';
 import { fmt, num } from './ui/text.ts';
+import { fullAt } from './core/ringSurge.ts';
 import { PACE, RingFoot, RingPanel, RingStatus, useRingSurge } from './ui/RingSurge.tsx';
 import { at } from './core/ringSurge.ts';
 import { useEvaluation } from './ui/useEvaluation.ts';
@@ -57,6 +58,8 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
   const { show: ev, ...acts } = useRingSurge((e, r) => setRecords((l) => { const o = l[e.id]; return !o || r.grade > o.grade || (r.grade === o.grade && r.used < o.used) ? { ...l, [e.id]: r } : l; })), event = def.closing!;
   const [when, setWhen] = useState<When>('am'), [pop, setPop] = useState<Pop | null>(null), [note, setNote] = useState(''), [tuning, setTuning] = useState(false), [diagram, setDiagram] = useState(false), [dir, setDir] = useState<Dir>(1), [poster, setPoster] = useState(false);
   const [running, setRunning] = useState(!calm), soundItem = useSoundItem(), [ambient, ambientItem] = useAmbient(), [timing, setTiming] = useState<string | null>(null), [selected, setSelected] = useState(''), [look, setLook] = useState({ i: 0, n: 0 }), [chase, setChase] = useState<{ id: string; n: number }>();
+  /** 頁尾放小圓環的位置；路線圖上的時刻 */
+  const [slot, setSlot] = useState<HTMLElement | null>(null), clock = useRef(8 * 3600);
   /** 開場說明看到第幾則，看完是 -1。只在第一次進來時出現，選單可以重看 */
   const [tour, setTour] = useState(() => (!saved?.best && !cityNow().seen.includes(TOUR_ID) ? 0 : -1)), endTour = () => { setTour(-1); saw(TOUR_ID); }, /** 路線圖排好位置了，才照得到天王寺 */ [ready, setReady] = useState(false);
   const main = useRef<HTMLElement>(null), [width, setWidth] = useState(1000), swapped = useRef(false), wanted = useRef<Kind | null>(null);
@@ -156,7 +159,7 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
 
   return <div className={`app ringed ${ev ? 'night5' : ''} ${win ? 'won' : ''} ${best ? 'going' : ''}`} data-period={when} {...paintOf(def, theme)}>
     <header>
-      <button className="badge" data-pop aria-label={`${route?.name ?? line.name}，選擇看哪一條線`} title="選擇看哪一條線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => show({ kind: 'lines' }, e.currentTarget)}><Logo route={route} /><span className="names"><h1>{route?.name ?? line.name}</h1><small lang="ja">{line.name2}</small></span></button>
+      <button className="badge" data-pop aria-label={`${route?.name ?? line.name}，選擇看哪一條線`} title="選擇看哪一條線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => show({ kind: 'lines' }, e.currentTarget)}><Logo route={route} /><span className="names"><h1>{route?.name ?? line.name}</h1><small>{line.name2}</small></span></button>
       <div className="sign" role="group" aria-label="時段">{([['am', '早上', 'Morning'], ['pm', '晚上', 'Evening']] as const).map(([id, text, en]) => <button key={id} aria-label={text} aria-pressed={when === id} disabled={!!ev || (id === 'pm' && best < MORNING)} title={id === 'pm' && best < MORNING ? `達成早上${num(MORNING)}級後開放` : undefined} onClick={() => turn(id)}><span>{text}<small>{en}</small></span><ArrowIcon /></button>)}</div>
       <div className="tools">
         {!ev && <><DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); }} />
@@ -166,10 +169,10 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
     </header>
     <div className="deck">
       <main ref={main} style={diagram ? undefined : { display: 'flex', overflow: 'hidden', scrollbarGutter: 'auto' }}>
-        {ev ? <RingView key="closing" line={ev.base.line} plan={ev.plan} result={ev.result} clock={ev.clock} pace={PACE} playing={ev.playing} look={look} ambient={ambient} hold pick={null} onPick={() => {}} crowds={{ [event.from]: { n: at(ev.run.gate, ev.t), over: at(ev.run.gate, ev.t) > event.limit }, [event.fork]: { n: at(ev.run.hub, ev.t), over: at(ev.run.hub, ev.t) > event.hub } }} /> : shown && (diagram ? <div className="stage top" style={{ '--w': `${width}px` } as React.CSSProperties}>
-          <Clashes shown={shown} here={hits} problems={problems}><button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></Clashes>
+        {ev ? <RingView key="closing" turn={slot} full={(k, hour, i) => fullAt(ev.base, ev.run, ev.sent, k, hour, i, OSAKA)} line={ev.base.line} plan={ev.plan} result={ev.result} clock={ev.clock} pace={PACE} playing={ev.playing} look={look} ambient={ambient} hold pick={null} onPick={() => {}} crowds={{ [event.from]: { n: at(ev.run.gate, ev.t), over: at(ev.run.gate, ev.t) > event.limit }, [event.fork]: { n: at(ev.run.hub, ev.t), over: at(ev.run.hub, ev.t) > event.hub } }} /> : shown && (diagram ? <div className="stage top" style={{ '--w': `${width}px` } as React.CSSProperties}>
+          <Clashes shown={shown} here={hits} problems={problems} onFlip={() => setDir(-dir as Dir)}><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></Clashes>
           <Diagram line={shape} shown={shown} dir={dir} width={width} focus={gaze} />
-        </div> : <RingView focus={gaze} line={shape} plan={shown.plan} result={shown.result} look={look} chase={chase} playing={running} ambient={ambient} hold={tour >= 0} pick={pick} tip={tipOf} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) show({ kind: 'station', i }, el); }} />)}
+        </div> : <RingView turn={slot} now={clock} focus={gaze} line={shape} plan={shown.plan} result={shown.result} look={look} chase={chase} playing={running} ambient={ambient} hold={tour >= 0} pick={pick} tip={tipOf} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) show({ kind: 'station', i }, el); }} />)}
       </main>
       {!diagram && <section className="dock">{ev ? <RingPanel show={ev} acts={acts} /> : tuning ? <div className="panel system">
         <div className="cells-top"><b>細調{when === 'am' ? '早上' : '晚上'}的班表</b><Info>改這裡之後，再換格子就會回到自動排好的時刻。</Info><span className="acts">{tuned && <button className="txt quiet" onClick={() => setCells(cells)}>改回自動</button>}<button className="txt on" onClick={() => { setTuning(false); setTiming(null); }}>回到五格</button></span></div>
@@ -190,9 +193,10 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
       <button className="txt on fwd" onClick={() => { setWin(null); if (win.from < MORNING && win.to >= MORNING && best < ALL) turn('pm'); }}>{win.from < MORNING && win.to >= MORNING && win.to < ALL ? '看晚上' : '繼續'}<NextIcon /></button>
     </div> : <div className={`status ${!note && !pending && verdict?.v.blocked ? 'blocked' : ''}`} role="status"><span className={!note && guide.text.startsWith('正在計算') ? 'late' : undefined}><Say text={note || guide.text} /></span>{note ? <button className="txt" onClick={() => setNote('')}>知道了</button> : guide.act && <button className={`txt ${guide.pulse ? 'pulse' : ''}`} onClick={guide.act}>{guide.label}</button>}</div>}
 
-    {ev ? <RingFoot show={ev} /> : <footer className={pending ? 'pending' : ''}>
-      <button className={`goals ${best >= ALL ? 'free' : ''}`} style={{ marginLeft: 0 }} data-pop aria-label="目標" onClick={(e) => show({ kind: 'goals' }, e.currentTarget)}>{best >= ALL ? <><span className="done"><i><Check /></i>{num(ALL)}級目標</span>{level.extras.map((x) => <span key={x.id} className={extra.includes(x.id) ? 'done' : ''}><i>{extra.includes(x.id) && <Check />}</i>{x.local ? `小站 ${x.local} 分` : `換車 ${fmt(x.change!)}`}</span>)}<span className={duo ? 'done' : ''}><i>{duo && <Check />}</i>兩項同時</span></> : course.goals.map((g, k) => <span key={k} data-hint={k ? undefined : 'goals5'} title={`${goalText(g)}：${g.teach}`} className={k < best ? 'done' : k === best ? 'next' : ''}><i>{k < best && <Check />}</i>{goalName(k)}{k === best && tally && <small>{tally}</small>}</span>)}</button>
-      <dl style={{ marginLeft: 'auto' }}>
+    {ev ? <RingFoot show={ev} onSlot={setSlot} /> : <footer className={pending ? 'pending' : ''}>
+      <RingBound {...{ diagram, dir }} onFlip={() => { play('tap'); setDir(-dir as Dir); }} onSlot={setSlot} />
+      <button className={`goals ${best >= ALL ? 'free' : ''}`} data-pop aria-label="目標" onClick={(e) => show({ kind: 'goals' }, e.currentTarget)}>{best >= ALL ? <><span className="done"><i><Check /></i>{num(ALL)}級目標</span>{level.extras.map((x) => <span key={x.id} className={extra.includes(x.id) ? 'done' : ''}><i>{extra.includes(x.id) && <Check />}</i>{x.local ? `小站 ${x.local} 分` : `換車 ${fmt(x.change!)}`}</span>)}<span className={duo ? 'done' : ''}><i>{duo && <Check />}</i>兩項同時</span></> : course.goals.map((g, k) => <span key={k} data-hint={k ? undefined : 'goals5'} title={`${goalText(g)}：${g.teach}`} className={k < best ? 'done' : k === best ? 'next' : ''}><i>{k < best && <Check />}</i>{goalName(k)}{k === best && tally && <small>{tally}</small>}</span>)}</button>
+      <dl>
         <div title={when === 'am' ? '從郊外來、要去環上的人，一小時有多少人得在天王寺換車' : '從環上回郊外的人，一小時有多少人得在天王寺換車'}><dt>要換車</dt><dd className={over('change')}>{f ? fmt(f.change) : '—'}<small> 人</small></dd></div>
         <div title="想繼續繞，搭的車卻離開了環，一小時有多少人"><dt>被甩出去</dt><dd className={over('thrown')}>{f ? fmt(f.thrown) : '—'}<small> 人</small></dd></div>
         <div><dt>最擠</dt><dd className={over('peak')}><button title={peak ? `${name(peak.section)}到${name(peak.section + 1)}，按一下轉過去` : undefined} onClick={() => { if (peak) { setDiagram(false); setLook((l) => ({ i: peak.section, n: l.n + 1 })); } }}>{f ? f.peak : '—'}%</button></dd></div>
@@ -206,7 +210,7 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
     {pop && <Popover rect={pop.rect} onClose={() => setPop(null)} board={pop.kind === 'menu'} label={{ menu: '選單', goals: '目標', lines: '看哪一條線', cell: '換一格', station: '車站' }[pop.kind]}>
       {pop.kind === 'lines' && <LineList now={def.id} onPick={(id) => { setPop(null); if (id !== def.id) onSwitch(id); }} onCity={onCity} look={{ focus: gaze, onFocus: watch, plan, result: shown?.result, routes: ROUTES }} />}
       {pop.kind === 'cell' && <CellMenu {...{ cells, best, gaps }} i={pop.i} stop={now.stop} onPut={put} onShift={(a, b) => { shift(a, b); setPop(null); }} />}
-      {pop.kind === 'station' && shown && f && <StopCard i={pop.i} {...{ shape, f }} home={when === 'pm'} plan={shown.plan} />}
+      {pop.kind === 'station' && shown && f && <StopCard i={pop.i} {...{ shape, f }} home={when === 'pm'} plan={shown.plan} result={shown.result} now={clock} />}
       {pop.kind === 'goals' && <><h2>目標 <Info>時間含等車。達成過的目標會保留。</Info></h2>
         {f && best < ALL && (when === 'pm' || best < MORNING) && <><h3>這一級要同時做到</h3>{items.map(([k, t, u]) => <div key={k} className="row tick5"><i>{!lacks.includes(k) && <Check />}</i><span className={lacks.includes(k) ? 'short5' : ''}>{t}<small>目標 {fmt1(goal[k]!)}{u}{k === 'reserve' ? '以上' : '以下'}</small></span><b className={lacks.includes(k) ? 'short5' : ''}>{fmt1(f[k])}{u}</b></div>)}<hr /></>}
         {course.goals.map((g, k) => <div key={k} className="row"><span>{k < MORNING ? `早上第${nth(k + 1)}級` : '晚上'}<small>{goalText(g)}</small></span><b>{k < best ? '達成' : k === best ? '目前' : ''}</b></div>)}

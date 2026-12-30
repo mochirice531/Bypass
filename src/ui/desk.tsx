@@ -149,8 +149,8 @@ const Arrow = ({ right }: { right?: boolean }) => <svg className={right ? 'right
 export const Leave = ({ to, onLeave }: { to: string; onLeave: () => void }) => <button className="bound" title={`離開，回${to}`} aria-label={`離開，回${to}`} onClick={onLeave}><Arrow /><span>離開<small>Exit</small></span></button>;
 /** 看哪個方向 */
 export function Bound({ dir, onFlip }: { dir: Dir; onFlip: () => void }) {
-  const { line } = useLine(), theme = useTheme(), to = boundOf(line, dir);
-  return <button className="bound" data-hint="direction" title="切換方向" aria-label={`往${to.name}，按一下切換成往${boundOf(line, -dir as Dir).name}`} onClick={onFlip}><Arrow right={dir > 0} /><b>{theme.unnumbered ? <TrainMark /> : line.code}</b><span>{to.name}<small>{to.en}</small></span></button>;
+  const { line, ways } = useLine(), theme = useTheme(), /** 環沒有終點，寫內圈還是外圈 */ wayOf = (d: Dir) => (line.ring ? { name: ways[d > 0 ? 0 : 1], en: d > 0 ? 'Inner Loop' : 'Outer Loop' } : boundOf(line, d)), to = wayOf(dir), go = line.ring ? '看' : '往';
+  return <button className="bound" data-hint="direction" title="切換方向" aria-label={`${go}${to.name}，按一下切換成${go}${wayOf(-dir as Dir).name}`} onClick={onFlip}><Arrow right={dir > 0} /><b>{theme.unnumbered ? <TrainMark /> : line.code}</b><span>{to.name}<small>{to.en}</small></span></button>;
 }
 
 // ---- 字卡 ----

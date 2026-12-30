@@ -1,5 +1,6 @@
 import type { Dir, Line, Result, Train } from '../core/types.ts';
 import type { Link } from '../core/rotation.ts';
+import { CROWD } from '../core/live.ts';
 import { HOUR } from '../core/params.ts';
 import { circles } from '../core/ring.ts';
 import { parentOf } from '../core/route.ts';
@@ -53,13 +54,13 @@ export function armPath(line: Pick<Line, 'ring' | 'parent'>, arms: Arms, i: numb
 }
 
 /** 畫面上的一班車。id 在這班車跑完之前不變 */
-export interface Seen { id: string; k: number; dir: Dir; /** 位置，和 pose.ts 的寫法相同：站索引，或區間 k 裡是 k 到 k+1 之間的小數 */ v: number; still: boolean }
-const placeOf = ({ run }: Train, t: number): { v: number; still: boolean } => {
+export interface Seen { id: string; k: number; dir: Dir; /** 位置，和 pose.ts 的寫法相同：站索引，或區間 k 裡是 k 到 k+1 之間的小數 */ v: number; still: boolean; /** 剛離開（或正停在）哪一站 */ at: number }
+const placeOf = ({ run }: Train, t: number): Pick<Seen, 'v' | 'still' | 'at'> => {
   for (let x = 0; x < run.length - 1; x++) {
-    if (t <= run[x].dep) return { v: run[x].i, still: true };
-    if (t < run[x + 1].arr) { const a = run[x].i, b = run[x + 1].i, k = Math.max(a, b) - 1, f = (t - run[x].dep) / (run[x + 1].arr - run[x].dep); return { v: a < b ? k + f : k + 1 - f, still: false }; }
+    if (t <= run[x].dep) return { v: run[x].i, still: true, at: run[x].i };
+    if (t < run[x + 1].arr) { const a = run[x].i, b = run[x + 1].i, k = Math.max(a, b) - 1, f = (t - run[x].dep) / (run[x + 1].arr - run[x].dep); return { v: a < b ? k + f : k + 1 - f, still: false, at: a }; }
   }
-  return { v: run.at(-1)!.i, still: true };
+  return { v: run.at(-1)!.i, still: true, at: run.at(-1)!.i };
 };
 /** time 是累計秒數。一直繞的車到了剪開的地方，停到下一圈發車為止，再由下一班接著畫，中間不會消失 */
 export function seenAt(line: Line, r: Pick<Result, 'trains'>, links: Link[], time: number): Seen[] {
@@ -74,6 +75,18 @@ export function after(line: Line, r: Pick<Result, 'trains'>, links: Link[], id: 
   const [k, n] = id.split(':').map(Number), t = r.trains[k], l = links[k];
   if (!circles(line, t) || l.next === null) return null;
   return `${l.next}:${n + Math.round((t.run.at(-1)!.arr + l.wait - r.trains[l.next].run[0].dep) / HOUR)}`;
+}
+
+/** 每班車離開各站時，載了「擠到上不了車」的幾成，和其他路線的黑條同一種算法。一直繞的車到了剪開的地方，接著算下一圈的人 */
+export function loadsOf(line: Line, r: Pick<Result, 'trains' | 'riders' | 'capacity'>, links: Link[]): number[][] {
+  const out = r.trains.map(({ run }, k) => { const l: number[] = [], w = r.riders[k]; let v = 0; if (w) for (const { i } of run) { v = Math.max(0, v - (w.off[i] ?? 0)) + (w.on[i] ?? 0); l[i] = v / (CROWD.limit * r.capacity); } return l; });
+  r.trains.forEach((t, k) => { const next = links[k]?.next; if (next != null && circles(line, t)) out[k][t.run.at(-1)!.i] = out[next][r.trains[next].run[0].i] ?? 0; });
+  return out;
+}
+/** 這一站、這個方向最快來的一班：第幾班、開到哪裡、還有幾秒。天王寺只看繞環的車；只到這一站的車不載客，不列 */
+export function dueAt(line: Line, r: Pick<Result, 'trains'>, dir: Dir, i: number, time: number): { k: number; to: number; wait: number } | null {
+  const [a, z] = line.ring!, at = i === a && dir < 0 ? z : i, mod = (v: number) => ((v % HOUR) + HOUR) % HOUR;
+  return r.trains.flatMap((t, k) => { const x = t.dir === dir ? t.run.find((v) => v.i === at && v.stops) : undefined, to = t.run.at(-1)!.i; return !x || to === at ? [] : [{ k, to, wait: Math.max(0, mod(x.dep - time) - (x.dep - x.arr)) }]; }).reduce<{ k: number; to: number; wait: number } | null>((m, x) => (m && m.wait <= x.wait ? m : x), null);
 }
 
 const lenOf = (path: Spot[]) => path.reduce((a, p, x) => (x ? a + Math.hypot(p[0] - path[x - 1][0], p[1] - path[x - 1][1]) : 0), 0);

@@ -19,7 +19,7 @@ import { Routes } from './ui/LineList.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
 import { Poster } from './ui/Poster.tsx';
 import { Help, MakeTask, Solved } from './ui/Quest.tsx';
-import { CellMenu, Cells, Ends, StopCard, tipOf } from './ui/ring.tsx';
+import { CellMenu, Cells, Ends, RingBound, StopCard, tipOf } from './ui/ring.tsx';
 import { RingView } from './ui/RingView.tsx';
 import { Diff, HandIn, Needs, SlotButtons, useDiff, useQuest, useSlots } from './ui/slots.tsx';
 import { play } from './ui/sound.ts';
@@ -44,7 +44,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, quest: from, onTas
   const [note, setNote] = useState(() => (t0 ? '' : bring ? '主線的班表複製過來了。這裡怎麼改，主線都不會變。' : boxNow().lines[def.id] ? '' : '沙盒沒有目標，每一種車都能放。人數與列車數在「條件」調整，怎麼改都不影響主線。'));
   const { hist, at, plan, edit, undo, goSlot, copyTo, answer } = useSlots(def, saved, { bring, quest: !!t0, ban: (p) => (t0 ? breaks(def, t0, p) : null), say: setNote });
   const [when, setWhen] = useState<When>(t0?.period === 'pm' ? 'pm' : 'am'), [cond, setCond] = useState(false), [pop, setPop] = useState<Pop | null>(null), [pin, setPin] = useState<Pin>(saved.pin), [diagram, setDiagram] = useState(false), [dir, setDir] = useState<Dir>(1), [poster, setPoster] = useState(false);
-  const [running, setRunning] = useState(!calm), soundItem = useSoundItem(), [ambient, ambientItem] = useAmbient(), [look, setLook] = useState({ i: 0, n: 0 });
+  const [running, setRunning] = useState(!calm), soundItem = useSoundItem(), [ambient, ambientItem] = useAmbient(), [look, setLook] = useState({ i: 0, n: 0 }), /** 頁尾放小圓環的位置；路線圖上的時刻 */ [slot, setSlot] = useState<HTMLElement | null>(null), clock = useRef(8 * 3600);
 
   // ---- 早晚各算一次 ----
   const slots = plan.slots!, key = `${slots.am}|${slots.pm}|${!!slots.stop}`, runs = useMemo(() => ({ am: runsAt(plan, 'am'), pm: runsAt(plan, 'pm') }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,9 +97,9 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, quest: from, onTas
     <div className="deck">
       <main ref={main} style={diagram ? undefined : { display: 'flex', overflow: 'hidden', scrollbarGutter: 'auto' }}>
         {shown && (diagram ? <div className="stage top" style={{ '--w': `${width}px` } as React.CSSProperties}>
-          <Clashes shown={shown} here={hits} problems={problems}><button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></Clashes>
+          <Clashes shown={shown} here={hits} problems={problems} onFlip={() => setDir(-dir as Dir)}><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></Clashes>
           <Diagram line={shape} shown={shown} dir={dir} width={width} focus={gaze} />
-        </div> : <RingView focus={gaze} line={shape} plan={shown.plan} result={shown.result} look={look} playing={running} ambient={ambient} hold={false} pick={pop?.kind === 'station' ? pop.i : null} tip={tipOf} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) open({ kind: 'station', i }, el); }} />)}
+        </div> : <RingView turn={slot} now={clock} focus={gaze} line={shape} plan={shown.plan} result={shown.result} look={look} playing={running} ambient={ambient} hold={false} pick={pop?.kind === 'station' ? pop.i : null} tip={tipOf} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) open({ kind: 'station', i }, el); }} />)}
       </main>
       {!diagram && <section className="dock">{cond ? <Conditions {...{ tune, tweak, setStation, changed }} event={null} setEvent={() => {}} state={null} limit={0} onStart={() => {}} onReset={() => setTune(plainTune(base))} onMake={() => setSheet('make')} /> : <div className="cells">
         <div><div className="cells-top"><b>每 15 分鐘開這五班</b><span className="mute">點一格換車，拖動換順序</span><span className="acts"><button className="txt" aria-pressed={!!slots.stop} onClick={() => { play('tap'); edit((p) => { const { stop, ...s } = p.slots!; return planFrom(stop ? s : { ...s, stop: true }); }); }}>快車：{slots.stop ? '每站都停' : '跳過三站'}</button></span></div>
@@ -109,6 +109,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, quest: from, onTas
     </div>
     {say && <div className={`status ${say.blocked ? 'blocked' : ''}`} role="status"><span><Say text={say.text} /></span>{say.act && <button className="txt" onClick={say.act}>{say.label}</button>}{t && <HandIn quest={quest} />}</div>}
     <footer className={pending ? 'pending' : ''}>
+      <RingBound {...{ diagram, dir }} onFlip={() => { play('tap'); setDir(-dir as Dir); }} onSlot={setSlot} />
       <SlotButtons {...{ hist, at }} onPick={(k) => { setPop(null); goSlot(k); }} />
       {t ? <Needs {...{ def, t }} seen={seenAt ?? null} blocked={!!marked?.blocked} /> : <dl className="pins">
         <div className="big"><dt>{needName(def, when, pin as never)}<small>已釘選</small></dt><dd>{pin === 'crowd' ? <button title={peak ? `${line.stations[peak.section].name}到${line.stations[peak.section + 1].name}，按一下轉過去` : undefined} onClick={() => { if (peak) { setDiagram(false); setLook((l) => ({ i: peak.section, n: l.n + 1 })); } }}>{text(pin)}%</button> : <>{text(pin)}<small>{unitText(pin, line)}</small></>}</dd>
@@ -124,7 +125,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, quest: from, onTas
     {pop && <Popover rect={pop.rect} onClose={hide} board={pop.kind === 'menu'} label={{ menu: '選單', lines: '看哪一條線', cell: '換一格', station: '車站' }[pop.kind]}>
       {pop.kind === 'lines' && <div className="lines"><Routes def={{ ...def, routes: ROUTES }} look={{ focus: gaze, onFocus: watch, plan: runs[when], result: shown?.result, routes: ROUTES }} /><button className="txt" onClick={onLines}>{t ? '回挑戰' : '換一條路線'}</button></div>}
       {pop.kind === 'cell' && <CellMenu cells={cells} i={pop.i} best={Infinity} gaps stop={!!slots.stop} onPut={(i, k) => { put(cells.map((x, j) => (j === i ? k : x))); setPop(null); }} onShift={(a, b) => { shift(a, b); setPop(null); }} />}
-      {pop.kind === 'station' && shown && f && <><StopCard i={pop.i} {...{ shape, f }} home={when === 'pm'} plan={shown.plan} />
+      {pop.kind === 'station' && shown && f && <><StopCard i={pop.i} {...{ shape, f }} home={when === 'pm'} plan={shown.plan} result={shown.result} now={clock} />
         {!t && <><hr /><label className="row box-row"><span>這一站的人數 <Info>整天進出這一站的人一起變。</Info></span><input type="range" {...BOX.station} value={tune.stations[pop.i] ?? 1} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(tune.stations[pop.i] ?? 1)}</b></label></>}</>}
       {pop.kind === 'menu' && <Board onClose={hide} note={t ? undefined : '沙盒有自己的存檔，不會改到主線的班表與目標。'} groups={[
         { name: '班表', en: 'Timetable', items: [

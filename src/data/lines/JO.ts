@@ -7,7 +7,7 @@ import type { Departs, Hardware, Line, Plan, Service } from '../../core/types.ts
 import { FLOWS } from '../flow/JO.ts';
 import type { PeriodId } from '../periods.ts';
 import { defineLine, type Level, type LineSpec, type Route } from '../line.ts';
-import { JO_FACTS, JO_FORKS, JO_STATIONS } from '../stations/JO.ts';
+import { JO_FACTS, JO_FORKS, JO_KANA, JO_STATIONS } from '../stations/JO.ts';
 
 export const RING: [number, number] = [0, 19];
 export const OSAKA = 10, NISHI = 13, HINENO = 24, WAKAYAMA = 25, AIRPORT = 26, NARA = 29, SAKURAJIMA = 31;
@@ -15,7 +15,7 @@ export const OSAKA = 10, NISHI = 13, HINENO = 24, WAKAYAMA = 25, AIRPORT = 26, N
 export const SMALL = [12, 16, 17];
 const own = { capacity: 1180, speedKmh: 90, headway: 120, doorRate: 45 }, params = { ...PARAMS, ...own };
 const total = (l: number[]) => l.reduce((a, b) => a + b, 0);
-const base: Line = { id: 'osaka-loop', code: 'O', name: '大阪環狀線', name2: '大阪環状線', ring: RING, bay: [NISHI, RING[1]], peakDir: 1, first: 1, under: [], params, parent: JO_STATIONS.map((_, i) => JO_FORKS[i] ?? i - 1), stations: JO_STATIONS };
+const base: Line = { id: 'osaka-loop', code: 'O', name: '大阪環狀線', name2: 'Osaka Loop Line', ring: RING, bay: [NISHI, RING[1]], peakDir: 1, first: 1, under: [], params, parent: JO_STATIONS.map((_, i) => JO_FORKS[i] ?? i - 1), stations: JO_STATIONS };
 
 /** 環上的一格可以放哪種車 */
 export type Kind = 'L' | 'S' | 'A' | 'W' | 'N';
@@ -149,7 +149,7 @@ export const JO = defineLine({
   id: 'JO', base, color: '#D93A25', ink: '#fff', flows: FLOWS, dirs: { am: 1, noon: 1, pm: -1, night: -1 }, params: own,
   question: '環上每 15 分鐘只有五格。每一班都一直繞，郊外來的人就全部要在天王寺換車。', opening: 96, change: 10600, ways: ['內圈', '外圈'],
   level, evening: { home: true, goals: [{ peak: 130, change: 4500, small: 13.5, thrown: 1000, reserve: 10, trust: 2, teach: '晚上人比較少，可以空出格子。空兩格之後，飛出去的車也要跟著變少' }], far: { label: '大阪到関西空港', from: [OSAKA], to: [AIRPORT] }, local: level.local },
-  templates, extraColors: ['#8E6BB0', '#7A756C'], surges: [], closing: CLOSING, links: {}, facts: JO_FACTS, train: { cars: 8, doors: 3 },
+  templates, extraColors: ['#8E6BB0', '#7A756C'], surges: [], closing: CLOSING, links: {}, facts: JO_FACTS, kana: JO_KANA, train: { cars: 8, doors: 3 },
   fiction: '每小時 20 班、奈良與桜島每小時 8 班是遊戲的設定。大和路線的車都只開到天王寺，不到 JR 難波；特急與貨車沒有畫，也沒有占用班次。現實中直達車在天王寺到新今宮之間走另外的軌道，遊戲算成一直在環上，會比較擠。紀州路快速都算到和歌山。支線只算有畫出來的車站，沒有畫的站沒有人上車。',
 });
 export const lineAt = JO.lineAt;
