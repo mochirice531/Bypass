@@ -51,7 +51,7 @@ for (const id of Object.values(ORDER).flat()) {
     });
     it('主要方向是人比較多的那一邊', () => {
       const p = def.level.start.services.length ? def.level.start : make(def, { run: [['full', 12]] }), am = evaluatePeriod(def, p, 'am');
-      for (const t of ['am', 'pm'] as const) { const r = evaluatePeriod(def, p, t, am), most = (a: typeof r.up) => crowdOf({ up: a, down: a }); expect(most(r.up), t).toBeGreaterThan(most(r.down)); }
+      for (const t of ['am', 'pm'] as const) { const r = evaluatePeriod(def, p, t, am), /** 環狀線只看環：支線上的人早上一定往環裡走，和環的方向無關 */ on = (a: typeof r.up) => (def.line.ring ? { ...a, crowd: a.crowd.map((c) => c.slice(0, def.line.ring![1])) } : a), most = (a: typeof r.up) => crowdOf({ up: on(a), down: on(a) }); expect(most(r.up), t).toBeGreaterThan(most(r.down)); }
     }, 30000);
     if (!ways) return;
     it.each(ways.map((l, k) => [k + 1, l] as const))('第 %i 級至少三種解法，當時的額度都夠用', (goal, l) => {

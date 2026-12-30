@@ -9,6 +9,8 @@ import { LINE_INFO } from './NetMap.tsx';
 import type { JunctionProp } from './junctionProp.ts';
 import { useTime } from './clock.ts';
 import { meetings } from '../core/schedule.ts';
+import { rotate } from '../core/rotation.ts';
+import { circles } from '../core/ring.ts';
 
 interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
 
@@ -55,18 +57,22 @@ export const joinsOf = (line: Line, { hardware: { platform, quad } }: Plan, trai
   [...new Set([...platform, ...quad.filter((i) => quad.includes(i - 1))])].flatMap((i) => meetings(trains, i, paramsOf(line)).map((m) => ({ ...m, i })));
 
 export const Diagram = memo(function Diagram({ line, shown, dir, width, junction }: Props) {
-  const { plan, result } = shown, st = line.stations, starts = branchStarts(line), GAP = 1.4; // 支線畫在主線外側，隔【幾公里】的空白
+  const { plan, result } = shown, st = line.stations, starts = branchStarts(line), GAP = 1.4, RING = 5; // 【環放大幾倍】支線很長，環照比例畫會擠成一團。 支線畫在主線外側，隔【幾公里】的空白
+  const edge = line.ring ? st[line.ring[1]].km : 0, wide = (km: number) => km + Math.min(km, edge) * (RING - 1);
   // 支線接在主線之後：先重複標一次分岔站，再往外畫
-  const base = starts.reduce<number[]>((l, b, k) => [...l, l[k] + (st[b - 1].km - (k ? st[parentOf(line, starts[k - 1])].km : 0)) + GAP], [0]), total = base.at(-1)! + st.at(-1)!.km - (starts.length ? st[parentOf(line, starts.at(-1)!)].km : 0);
+  const base = starts.reduce<number[]>((l, b, k) => [...l, l[k] + (k ? st[b - 1].km - st[parentOf(line, starts[k - 1])].km : wide(st[b - 1].km)) + GAP], [0]), total = base.at(-1)! + st.at(-1)!.km - (starts.length ? st[parentOf(line, starts.at(-1)!)].km : 0);
   const piece = (k: number) => starts.filter((b) => k >= b - 1).length, off = (k: number) => { const n = piece(k); return n ? base[n] - st[parentOf(line, starts[n - 1])].km : 0; };
   /** 車站畫在哪裡；k 是走哪個區間到的 */
-  const drawKm = (km: number, k: number) => km + off(k);
-  const W = Math.max(640, width), x0 = 104, x1 = W - 28, y0 = 26, h = 860;
+  const drawKm = (km: number, k: number) => (piece(k) ? km : wide(km)) + off(k);
+  const W = Math.max(640, width), x0 = 104, x1 = W - 28, y0 = 26, h = line.ring ? 1080 : 860;
   const X = (t: number) => x0 + (t / HOUR) * (x1 - x0), Y = (km: number) => y0 + ((dir > 0 ? km : total - km) / total) * h;
   const kmAt = (p: number) => { const i = Math.floor(p), f = p - i; if (!f) return drawKm(st[i].km, i - 1); const a = st[parentOf(line, i + 1)].km; return drawKm(a + f * (st[i + 1].km - a), i); };
   const trains = result.trains.filter((t) => t.dir === dir);
   const clashes = clusters(result.conflicts.filter((c) => c.dir === dir).map((c) => ({ x: X(c.time), y: Y(line.parent ? kmAt(midOf(line, c.at, c.to)) : c.km), note: conflictNote(line, plan, result, c).text })));
   const joins = joinsOf(line, plan, trains);
+  // 環狀線：剪開的那一站上下各一條。車從一條離開，從另一條接著開，兩邊寫同一個號碼
+  const next = line.ring ? rotate(line, plan, result.trains, paramsOf(line)) : [], at = (t: number) => X(((t % HOUR) + HOUR) % HOUR);
+  const laps = trains.filter((t) => circles(line, t)).sort((a, b) => at(a.run.at(-1)!.arr) - at(b.run.at(-1)!.arr)).flatMap((t, n) => { const to = result.trains[next[result.trains.indexOf(t)]?.next ?? -1]; return to ? [{ n: n + 1, c: plan.services[t.service].color, x: at(t.run.at(-1)!.arr), i: t.run.at(-1)!.i }, { n: n + 1, c: plan.services[to.service].color, x: at(to.run[0].dep), i: to.run[0].i }] : []; });
   // 小字最多兩行，其餘在停留時顯示
   const spots = clashes.map((c) => ({ x: c.x, y: c.y, lines: (c.notes ?? []).slice(0, 2) })), notes = placeNotes(spots, { x0: x0 + 4, x1: x1 + 24, y0: y0 + 2, y1: y0 + h + 6 });
   return (
@@ -76,6 +82,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
         const pass = plan.hardware.passing.includes(i);
         return <g key={i}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke={pass ? '#000' : '#DDD'} strokeWidth={pass ? 1.5 : 1} /><text x={x0 - 8} y={Y(kmAt(i)) + 4} textAnchor="end" fontSize={12} fontWeight={pass ? 700 : 500}>{s.name}</text></g>;
       })}
+      {line.ring?.map((i) => <g key={`z${i}`}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke="var(--line)" strokeWidth={3} /><text x={x0 - 8} y={Y(kmAt(i)) + 18} textAnchor="end" fontSize={12} fill="#5C5C5C">同一站</text></g>)}
       {starts.map((b, k) => { const p = parentOf(line, b), y = Y(base[k + 1]); return <g key={`f${b}`}><line x1={x0} x2={x1} y1={y} y2={y} stroke="#DDD" /><text x={x0 - 8} y={y + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">{st[p].name}</text></g>; })}
       {Object.entries(plan.hardware.points).filter(([, v]) => v === 'siding').map(([k]) => { const y = Y(kmAt(Number(k) + 0.5)); return <g key={k}><line x1={x0} x2={x1} y1={y} y2={y} stroke="#000" strokeWidth={1.2} strokeDasharray="7 4" /><text x={x0 - 8} y={y + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">袋狀軌</text></g>; })}
       {[0, 10, 20, 30, 40, 50, 60].map((m) => (
@@ -99,6 +106,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
           });
         })}
       </g>
+      {laps.map((m) => <g key={`${m.n}:${m.i}`} pointerEvents="none"><circle cx={m.x} cy={Y(kmAt(m.i))} r={8} fill={m.c} stroke="#fff" strokeWidth={1.5} /><text x={m.x} y={Y(kmAt(m.i)) + 4} textAnchor="middle" fontSize={11} fontWeight={800} fill="#fff">{m.n}</text></g>)}
       {/* 直通車在跨線站接到另一條線：斜線與代號，不是折返 */}
       {junction && trains.map((t, k) => {
         if (!plan.services[t.service].link) return null;

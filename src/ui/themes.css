@@ -71,13 +71,13 @@
 /* 縮圖太小，路線標只留圓圈 */
 .systems .net-short{display:none}
 /* 灣區、倫敦：選單板用自己的深色牌，不用臺北的黃色 */
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .pop.board{background:var(--sign);color:#fff}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board-top{background:#0D1117;color:#fff;border-bottom:4px solid var(--line)}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .pop.board{background:var(--sign);color:#fff}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board-top{background:#0D1117;color:#fff;border-bottom:4px solid var(--line)}
 [data-sign=london] .board-top{background:#0D1838}[data-sign=own] .board-top{background:#141D1A}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board section+section{border-left-color:#fff5}:is([data-sign=bart],[data-sign=london],[data-sign=own]) .pop.board h3{border-bottom-color:#fff5}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board i{background:#fff}:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board i svg{stroke:#20232F}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board [aria-pressed=true] i{background:var(--line)}:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board [aria-pressed=true] i svg{stroke:#fff}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .led i{box-shadow:0 0 0 1.5px #fff}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board-foot{background:var(--line);color:var(--on-line)}
-@media(hover:hover){:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board section button:hover:not(:disabled){background:#fff2}}
-:is([data-sign=bart],[data-sign=london],[data-sign=own]) .board :focus-visible{outline-color:#8CC2FF}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board section+section{border-left-color:#fff5}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .pop.board h3{border-bottom-color:#fff5}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board i{background:#fff}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board i svg{stroke:#20232F}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board [aria-pressed=true] i{background:var(--line)}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board [aria-pressed=true] i svg{stroke:#fff}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .led i{box-shadow:0 0 0 1.5px #fff}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board-foot{background:var(--line);color:var(--on-line)}
+@media(hover:hover){:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board section button:hover:not(:disabled){background:#fff2}}
+:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board :focus-visible{outline-color:#8CC2FF}

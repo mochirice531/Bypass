@@ -19,7 +19,7 @@ export function LineList({ now, onPick, onCity }: { now: LineId; onPick: (id: Li
       return <button key={id} disabled={lack > 0} aria-current={id === now} onClick={() => onPick(id)}>
         <Badge id={id} /><b>{def.line.name}{id === now && <em>目前</em>}</b>
         {lack > 0 ? <small>其他路線的{FUND.name}再多 {money(lack)}就開放（共 {money(UNLOCK[id]!)}）</small>
-          : <small>{p ? <>目標 {p.best} / {all}　額度 {money(fundOf(def))}{p.sum && <>　預備車 {p.sum.reserve} {unitOf(def.line)}</>}</> : `還沒開始，${def.line.stations.length} 站`}</small>}
+          : <small>{p ? <>目標 {p.best} / {all}{!def.line.ring && `　額度 ${money(fundOf(def))}`}{p.sum && <>　預備車 {p.sum.reserve} {unitOf(def.line)}</>}</> : `還沒開始，${def.line.stations.length - (def.line.ring ? 1 : 0)} 站`}</small>}
         <strong className={p?.sum && !p.sum.ok ? 'warn' : ''}>{stateOf(def, p?.sum).value}</strong>
       </button>;
     })}

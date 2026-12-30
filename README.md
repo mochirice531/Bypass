@@ -60,12 +60,14 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 
 **倫敦大都會線：** 快車軌本來就有，中間六站卻沒有月台。誰可以走快車軌，誰要留下來停？
 
+**大阪環狀線：** 環上每 15 分鐘只有五格。車一直繞，還是飛出去開到郊外？
+
 ![阪急神戸線的運行系統](docs/images/readme-hankyu.png)
 
 ## 哪些是真的
 
 - 臺北捷運已通車路線的客流，取自 2026 年 11 月的公開資料，再依遊戲微調。
-- 萬大線、桃園機場捷運、阪急三條線、京急三條線、灣區跨灣線與倫敦大都會線的客流是推估的。
+- 萬大線、桃園機場捷運、阪急三條線、京急三條線、灣區跨灣線、倫敦大都會線與大阪環狀線的客流是推估的。
 - 軌道設備的位置、費用與疏運人數是遊戲的設計。現實中，遊戲裡的臺北路線都沒有快車。
 
 ## 目前的狀況
@@ -91,6 +93,7 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 | 阪急三條線的客流（推估） | 依阪急電鐵公布的 2025 年各站平日人數，以及[都市鉄道の混雑率調査結果（令和７年度実績）](https://www.mlit.go.jp/report/press/content/002015142.pdf)（国土交通省，已編輯加工）。它不是真實的每小時客流 |
 | 灣區跨灣線的客流（推估） | 依英文維基百科所列的[各站一天平均人數](https://en.wikipedia.org/wiki/List_of_Bay_Area_Rapid_Transit_stations)與[海底隧道](https://en.wikipedia.org/wiki/Transbay_Tube)最擠一小時的人數 |
 | 倫敦大都會線的客流（推估） | 依英文維基百科所列的 2024 年[各站進出站人數](https://en.wikipedia.org/wiki/List_of_London_Underground_stations)。市區取多少人、尖峰一小時多少人進城是假設值 |
+| 大阪環狀線的客流（推估） | 依 JR 西日本公布的 2025 年度[各站一天平均上車人數](https://www.westjr.co.jp/company/info/issue/data/pdf/data2026_11.pdf)，以及[日文維基百科](https://ja.wikipedia.org/wiki/大阪環状線)所列的其餘各站（2024 年度）與最擠一小時的人數。大阪站的分攤與旅行距離是假設值 |
 | 站名、里程與車站小知識（`src/data/stations/`） | 依中文、日文與英文維基百科整理並改寫，維基百科的文字採用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hant)。臺北的站距用 [© OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)的軌道長度核對 |
 | Noto Sans TC、Noto Sans JP | SIL Open Font License 1.1 |
 | React 等套件 | 各自的 MIT 授權。字型與套件的授權全文在 [public/licenses.txt](public/licenses.txt)，會隨遊戲一起發布 |
@@ -98,4 +101,4 @@ bypass 是一款鐵路排班遊戲。用真實的路線、真實的人潮，安�
 
 遊戲裡的同一份說明在主選單的「資料來源與授權」，內容寫在 `src/data/credits.ts`。新增資料、字型或套件時，兩邊要一起改。
 
-本專案不是臺北捷運、新北捷運、桃園捷運、阪急電鐵、京急電鐵、舊金山灣區捷運（BART）、倫敦交通局（TfL）或任何鐵路公司的官方作品，也沒有得到它們的贊助或認可。
+本專案不是臺北捷運、新北捷運、桃園捷運、阪急電鐵、京急電鐵、舊金山灣區捷運（BART）、倫敦交通局（TfL）、JR 西日本或任何鐵路公司的官方作品，也沒有得到它們的贊助或認可。

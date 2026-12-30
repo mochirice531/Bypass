@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { LineId } from './data/line.ts';
 import { LINES } from './data/lines/index.ts';
 import { STAR_PAY } from './core/trust.ts';
@@ -27,6 +27,7 @@ import './ui/themes.css';
 import { cityNow, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
 import { resettle } from './ui/useJunction.ts';
 
+const RingGame = lazy(() => import('./RingGame.tsx').then((m) => ({ default: m.RingGame })));
 type Page = { at: 'menu' | 'city' | 'system' | 'boxes' } | { at: 'shop'; id?: OwnId } | { at: 'tasks' } | { at: 'task'; id: string } | { at: 'box'; id: LineId; /** 從主線帶過去的班表 */ bring?: Plan } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
 /** 網址指定路線或檢視時直接進遊戲，供測試使用 */
@@ -63,6 +64,9 @@ export function App() {
   useEffect(() => { const { hash } = location; if (!isTaskLink(hash)) return; history.replaceState(null, '', location.pathname + location.search); void readLink(hash).then((r) => takeTask(r, got)); }, [got]);
   if (page.at === 'task') { const q = quest(page.id); if (q) return <Sandbox key={page.id} id={q.task.line} quest={q} onHome={menu} onLines={tasks} onShop={shop} onTask={task} />; }
   if (page.at === 'box') return <Sandbox key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} onShop={shop} onTask={task} />;
+  if (page.at === 'line' && LINES[page.id]!.line.ring) return <LineContext value={LINES[page.id]!}><Suspense fallback={null}>
+    <RingGame key={`${page.id}${page.round}`} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { dropLine(page.id); line(page.id); }} />
+  </Suspense></LineContext>;
   if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
     <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
   </LineContext>;

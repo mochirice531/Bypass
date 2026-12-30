@@ -427,7 +427,7 @@ export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, 
         if (r?.kind === 'platform') c = r;
       }
       // 在沒有待避線的站被超車
-      if (!c && b.at[i] && k > 0) {
+      if (!c && b.at[i] && k > 0 && !(tracks.bay(i) && (b.run[0].i === i || b.run.at(-1)!.i === i))) { // 停在專用折返月台的車不擋路
         const o = b.at[i]!, da = wrap(arr - o.arr), dd = da + (dep - arr) - (o.dep - o.arr), h = a.run[k - 1].i;
         const own = apart(a, b, h, i, tracks) && apart(a, b, i, j, tracks); // 各走各的軌道
         if (da * dd < 0 && !own && !tracks.lets(i, da > 0 ? a.run[k].stops : b.at[i]!.stops)) c = { kind: 'overtake', ahead: false, need: 0, short: p.headway, frac: 0 };

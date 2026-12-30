@@ -53,16 +53,20 @@ export function flatten(line: Loop, od: number[][]) {
 
 /** 環狀線要看的兩個數字，都是一小時的人數 */
 export interface RingResult {
-  /** 坐得到，卻要在剪開的那一站換車的郊外旅客 */ change: number;
+  /** 坐得到，卻要在剪開的那一站換車的郊外旅客，只算往環裡走的 */ change: number;
+  /** 同上，從環裡回郊外的人。晚上這個方向的人比較多 */ away: number;
   /** 想繼續繞，來的第一班車卻會先離開環或收班：[往站號遞增, 遞減] */ thrown: [number, number];
+  /** 每班車各把幾個人留在月台上，順序和 trains 相同 */ by: number[];
 }
-/** off 是往站號遞減方向各班車在各站的下車人數，順序和 trains 裡同方向的車相同 */
-export function ringResult(line: Line, plan: Plan, trains: Train[], od: number[][], off: number[][]): RingResult {
+/** off 是往站號遞減方向各班車在各站的下車人數，on 是往遞增方向的上車人數，順序和 trains 裡同方向的車相同 */
+export function ringResult(line: Line, plan: Plan, trains: Train[], od: number[][], off: number[][], on: number[][]): RingResult {
   const [, z] = line.ring!, { flat, trips } = reroute(line, od), beyond = (i: number) => ahead(line, z, i, 1), sum = (l: number[]) => l.reduce((x, y) => x + y, 0);
   // 本來就要在這裡下車的人：到這一站的、要換到另一邊的、要換到另一條支線的
   const here = sum(flat.flatMap((r, o) => (beyond(o) ? [r[z] + sum(r.filter((_, q) => beyond(q) && !linked(line, o, q)))] : [])));
   const change = Math.max(0, sum(trains.filter((t) => t.dir < 0).map((t, k) => (beyond(t.run[0].i) ? off[k][z] ?? 0 : 0))) - here);
-  const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR, thrown: [number, number] = [0, 0];
+  // 從這一站上車的人裡，本來就要在這裡上車的：起點就在這裡、從另一邊或另一條支線換來的
+  const away = Math.max(0, sum(trains.filter((t) => t.dir > 0).map((t, k) => (t.run[0].i === z && beyond(t.run.at(-1)!.i) ? on[k][z] ?? 0 : 0))) - sum(flat[z].filter((_, q) => beyond(q))));
+  const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR, thrown: [number, number] = [0, 0], by = new Map<Train, number>();
   /** 從 o 站往 dir 繼續走在環上的車：離開的時刻、和前一班隔幾秒 */
   const seen = new Map<string, { t: Train; gap: number }[]>(), at = (o: number, dir: Dir) => {
     const key = `${o}:${dir}`, old = seen.get(key);
@@ -75,7 +79,7 @@ export function ringResult(line: Line, plan: Plan, trains: Train[], od: number[]
   for (const { v, trip: { legs: [[o, q]], over, legs } } of trips) {
     if ((legs.length > 1 && !over) || o > z || q > z || !linked(line, o, q)) continue;
     const dir: Dir = over ?? (q > o ? 1 : -1);
-    for (const { t, gap } of at(o, dir)) if (over ? !circles(line, t) : !t.run.some((r) => r.i === q)) thrown[dir > 0 ? 0 : 1] += (v * gap) / HOUR;
+    for (const { t, gap } of at(o, dir)) if (over ? !circles(line, t) : !t.run.some((r) => r.i === q)) { const n = (v * gap) / HOUR; thrown[dir > 0 ? 0 : 1] += n; by.set(t, (by.get(t) ?? 0) + n); }
   }
-  return { change, thrown };
+  return { change, away, thrown, by: trains.map((t) => by.get(t) ?? 0) };
 }

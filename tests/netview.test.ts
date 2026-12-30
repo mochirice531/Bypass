@@ -42,7 +42,8 @@ describe('與路線平行的線', () => {
     expect(v.pointOf(g.runs[0], 112, -15)).toEqual({ x: 112, y: -15 });
   });
   it('每一條真實路線，兩股軌道與五條色帶都不打結、不貼到中線', () => {
-    for (const id of ALL) for (const run of v.geoOf(NETWORK[id]).runs) {
+    // 大阪環狀線繞回起點，一定會碰到自己。它用自己的主畫面（RingView），不會出現在這個檢視
+    for (const id of ALL.filter((x) => x !== 'JO')) for (const run of v.geoOf(NETWORK[id]).runs) {
       const [a, z] = whole(run), mid = v.traceOf(run, [[a, 0], [z, 0]]);
       for (const k of [0.3, 0.5, 0.9, 1.6, 4]) {
         const c = v.symbolOf(k) / k, five = (v.bandAt(4, 5) * v.pitchOf(k, 5)) / k;

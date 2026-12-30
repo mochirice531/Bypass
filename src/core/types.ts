@@ -107,6 +107,8 @@ export interface Plan {
   hardware: Hardware;
   /** 早尖峰以外的時段，每小時幾班；0 是停開，沒有寫就沿用早尖峰。[時段][車種 id] */
   times?: Partial<Record<'noon' | 'pm' | 'night', Record<string, number>>>;
+  /** 環狀線：一輪各格放哪種車，早上與晚上各一份；stop 是快車每站都停。services 由早上的五格算出來 */
+  slots?: { am: string; pm: string; stop?: true };
 }
 
 export interface Stop {

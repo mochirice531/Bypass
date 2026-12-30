@@ -10,12 +10,13 @@ import type { Tune } from '../core/box.ts';
 export type { LineId } from './network.ts';
 
 /** far：遠程旅客平均幾分內到達；wait：從別線轉來的人平均等幾分內的車；reserve：要留下幾組預備車 */
-export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number }
+export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; /** 只有環狀線才有：要換車的人、三個小站平均幾分、被甩出去的人 */ change?: number; small?: number; thrown?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number }
 /** 達成全部目標後的進階要求；順序不限，各給 1 億。都要先符合最後一級的混雜率與遠程時間，不要求預備車 */
-export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number; /** 從某一站上車的人，平均幾分內到。只能用在 line.slowOnly 的站 */ spot?: { i: number; max: number } }
+export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number; /** 只有環狀線才有：要換車的人 */ change?: number; /** 從某一站上車的人，平均幾分內到。只能用在 line.slowOnly 的站 */ spot?: { i: number; max: number } }
 export interface Level {
   start: Plan;
   fleet: number; // 車輛上限
+  home?: true; // 環狀線：要換車的人改看從環裡回郊外的方向
   spot?: boolean; // 預備車不夠時，直接指出哪一種車比較空
   goals: Goal[]; // 由易到難
   extras: Extra[];
@@ -55,6 +56,7 @@ export interface LineSpec {
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
   /** 號誌更新的說明；沒有就是不能更新。更新後的間隔寫在 params.quick */ signal?: string;
   /** 班次最先卡住的地方：第 i 站和下一站之間，一小時最多過幾班；quick 是號誌更新後 */ gate?: { i: number; name: string; max: number; quick: number };
+  /** 環狀線：開局有多少人要換車，寫在選擇路線的頁面。由測試檢查 */ change?: number;
   /** 月台畫面上的列車：幾節、每節一側幾個門。沒有寫就是臺北的 6 節 4 門 */ train?: { cars: number; doors: number };
 }
 export interface LineDef extends LineSpec {

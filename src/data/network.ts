@@ -1,10 +1,10 @@
 /** 一個鐵路系統一張路網圖、一份進度。各系統的路線代號不重複 */
-export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'london';
+export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'london' | 'osaka';
 /** 路網圖：自行繪製的示意座標，線條只走水平、垂直與 45 度，不照比例。
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
 /** 玩家在路線工坊做的路線：只給沙盒與題目用，沒有主線的進度與路網圖，不屬於任何系統 */
 export type OwnId = `u-${string}`;
-export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS' | 'TB' | 'ML';
+export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS' | 'TB' | 'ML' | 'JO';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -18,9 +18,9 @@ export interface NetLine {
   /** 不放路線標的端點：車開進別條線，不是這條線真正的終點 */
   bare?: number[];
 }
-export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 } };
+export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 }, osaka: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
 export const isOwn = (id: string): id is OwnId => id.startsWith('u-');
 
@@ -76,6 +76,9 @@ export const NETWORK: Record<LineId, NetLine> = {
   // 倫敦大都會線：市區在右下，往左上出城，往 Uxbridge 的支線往下
   ML: net('ML', "Aldgate Liverpool_Street Moorgate Barbican Farringdon King's_Cross Euston_Square Great_Portland_St Baker_Street Finchley_Road Wembley_Park Preston_Road Northwick_Park Harrow-on-the-Hill North_Harrow Pinner Northwood_Hills Northwood Moor_Park Rickmansworth Chorleywood Chalfont_&_Latimer Amersham Chesham Croxley Watford West_Harrow Rayners_Lane Eastcote Ruislip_Manor Ruislip Ickenham Hillingdon Uxbridge",
     '1180,860,s 1105,860,n 1030,860,s 955,860,n 880,860,s 805,860,n 730,860,s 655,860,n 580,860,s @550,860 510,820,ne 460,770,ne @440,750 440,690,e 440,630,e 440,570,e 440,515,e 440,460,e 440,405,e 440,350,e 440,295,w @440,275 385,220,sw 330,165,sw 275,110,sw @255,90 180,90,n >21 275,45,e >18 500,235,se 560,175,se >13 360,570,n @345,570 @320,595 320,635,w 320,687,w 320,739,w 320,791,w 320,843,w 320,895,w 320,947,w'),
+  // 大阪環狀線：從天王寺剪開，第 0 站與第 19 站在同一處。阪和線往下、大和路線往右、桜島線往左
+  JO: net('JO', '天王寺 寺田町 桃谷 鶴橋 玉造 森ノ宮 大阪城公園 京橋 桜ノ宮 天満 大阪 福島 野田 西九条 弁天町 大正 芦原橋 今宮 新今宮 天王寺 堺市 三国ヶ丘 鳳 和泉府中 日根野 和歌山 関西空港 久宝寺 王寺 奈良 ユニバーサルシティ 桜島',
+    '620,640,n 676,640,n @700,640 740,600,se @780,560 780,540,e 780,480,e 780,420,e 780,360,e 780,300,e @780,260 740,220,ne @700,180 660,180,n 580,180,n 500,180,n @460,180 420,220,nw @380,260 380,305,e 380,400,w 380,490,w @380,560 400,580,sw 440,620,sw @460,640 530,640,n 620,640,n 620,710,e 620,760,e 620,810,e 620,860,e 620,910,e 620,980,e >24 @590,940 530,940,s >19 @670,690 700,690,s 800,690,s 900,690,s >13 300,305,n 200,305,n', [0]),
   TB: net('TB', 'Daly_City Balboa_Park Glen_Park 24th_St 16th_St Civic_Center Powell_St Montgomery_St Embarcadero West_Oakland 12th_St 19th_St MacArthur Rockridge Orinda Lafayette Walnut_Creek Pleasant_Hill Concord North_Concord Pittsburg/Bay_Point Ashby Downtown_Berkeley North_Berkeley El_Cerrito_Plaza El_Cerrito_del_Norte Richmond Lake_Merritt Fruitvale Coliseum San_Leandro Bay_Fair Castro_Valley West_Dublin Dublin/Pleasanton Hayward South_Hayward Union_City Fremont Warm_Springs Milpitas Berryessa',
     '110,820,e 110,760,e 110,700,e 110,640,e 110,580,e @110,550 150,510,se 190,470,se 230,430,se 270,390,se @290,370 365,370,n @425,370 455,340,nw 491,304,nw 527,268,nw @547,248 610,248,s 685,248,n 760,248,s 835,248,n 910,248,s 985,248,n 1060,248,s 1135,248,n >12 527,216,e 527,170,e 527,124,e @527,100 497,70,ne @483,56 420,56,n 320,56,s >9 405,410,ne 445,450,ne 485,490,ne 525,530,ne 565,570,sw @585,590 660,590,n 750,590,s 850,590,n >31 565,620,e 565,672,e 565,724,e 565,776,e 565,828,e 565,880,e 565,932,e'),
 };

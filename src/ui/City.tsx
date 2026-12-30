@@ -65,10 +65,10 @@ function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: s
     <p>{def.question}{def.note && <small>{def.note}</small>}</p>
     <dl>
       <div><dt>難度</dt><dd><Hard n={HARD[pick]} /></dd></div>
-      <div><dt>車站</dt><dd>{def.line.stations.length} 站</dd></div>
+      <div><dt>車站</dt><dd>{def.line.stations.length - (def.line.ring ? 1 : 0)} 站</dd></div>
       <div><dt>{state.name || '現況'}</dt><dd className={state.bad ? 'warn' : ''}>{state.value}</dd></div>
       <div><dt>目標</dt><dd>{goals.best} / {goals.all}</dd></div>
-      <div><dt>{FUND.name}</dt><dd><Coin /> {money(fundOf(def))}</dd></div>
+      {!def.line.ring && <div><dt>{FUND.name}</dt><dd><Coin /> {money(fundOf(def))}</dd></div>}
       {def.events.length > 0 && <div><dt>疏運</dt><dd className="city-stars">{stars.map((n, k) => <Stars key={k} n={n} />)}</dd></div>}
       {j && (link?.built || junctionReady(j)) && <div><dt>跨線橫渡線<br /><small>{j.name}　{link?.through ? '直通車行駛中' : link?.built ? '已蓋好' : '可以蓋了'}</small></dt><dd><button className="txt" onClick={() => onLine(pick, j.name)}>{link?.built ? '看直通車' : '去看看'}</button></dd></div>}
     </dl>

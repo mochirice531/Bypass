@@ -266,7 +266,7 @@ const kept = new Map<LineId, View>(); // 切到別的畫面或別條線再回來
 const EDGE = 70; // 【拖到邊緣時，路網外面最多露出幾 px】
 /** 有畫東西的範圍，含路線代號牌 */
 const boundsOf = (sys: SystemId) => { const p = (Object.keys(NETWORK) as LineId[]).filter((o) => systemOf(o) === sys).flatMap((o) => NETWORK[o].stations), edge = sys === 'hankyu' || sys === 'keikyu' ? 62 : 40; /* 阪急的路線標上下還有線名 */ return { x: Math.min(...p.map((s) => s.x)) - 40, y: Math.min(...p.map((s) => s.y)) - edge, r: Math.max(...p.map((s) => s.x)) + 40, b: Math.max(...p.map((s) => s.y)) + edge }; };
-const BOUNDS = Object.fromEntries((['taipei', 'hankyu', 'taoyuan', 'keikyu', 'bart', 'london'] as SystemId[]).map((id) => [id, boundsOf(id)])) as Record<SystemId, ReturnType<typeof boundsOf>>;
+const BOUNDS = Object.fromEntries((['taipei', 'hankyu', 'taoyuan', 'keikyu', 'bart', 'london', 'osaka'] as SystemId[]).map((id) => [id, boundsOf(id)])) as Record<SystemId, ReturnType<typeof boundsOf>>;
 export const fitOf = (b: { x: number; y: number; r: number; b: number }, W: number, H: number, pad: number) => Math.min((W - 2 * pad) / (b.r - b.x), (H - 2 * pad) / (b.b - b.y));
 const wholeOf = (b: typeof BOUNDS.taipei, W: number, H: number): View => ({ k: fitOf(b, W, H, 14), x: (b.x + b.r) / 2, y: (b.y + b.b) / 2, fit: true });
 /** 整張放得下就置中，放不下時不能拖到看不見 */

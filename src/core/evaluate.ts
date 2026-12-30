@@ -166,7 +166,7 @@ export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: 
     need: plan.services.map((s, k) => Array.from({ length: n }, (_, i) =>
       i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / (p.doorRate * (line.cars ? Math.min(ratioAt(line, s, i, 1), ratioAt(line, s, i, -1)) : 1)) + (s.couple?.at === i ? line.cars?.time ?? 0 : 0) + (line.flip?.at === i && flips(line, s) ? line.flip.time : 0)) : null)),
     farMin: meanMinutes(od, (level.far.back ? down : up).time, level.far.from, level.far.to),
-    ...(line.ring && { ring: ringResult(line, plan, trains, od, (line.peakDir < 0 ? up : down).off) }),
+    ...(line.ring && { ring: ringResult(line, plan, trains, od, (line.peakDir < 0 ? up : down).off, (line.peakDir < 0 ? down : up).on) }),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
     ...(line.slowOnly && { spotMin: Object.fromEntries(line.slowOnly.flat().map((i) => [i, meanMinutes(od, up.time, [i], null)])) }),
   };

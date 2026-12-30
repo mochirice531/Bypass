@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react';
 import { rotate } from '../core/rotation.ts';
-import type { Line, Plan, Result } from '../core/types.ts';
+import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { calm } from './clock.ts';
 import { drawn, NARROW, type Spot } from './shape.ts';
 import { after, armPath, ARMS, dialAt, dialTo, LANE, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
+import { play } from './sound.ts';
+import { fmt } from './text.ts';
 import './ring.css';
 
 const SPEED = 60; // 【播放倍率】現實 1 秒等於遊戲 1 分鐘
@@ -11,6 +13,8 @@ const DRIFT = 0.35; // 【一打開自己轉多快】每秒幾站
 const SLOW = 3.2; // 【放開後多快停下】數字越大停得越快
 const SEEK = 5; // 【轉到指定的地方有多快】
 const PAGE = 3; // 【按一次箭頭轉幾站】
+const DROPS = 4, FOLK = 9; // 【同時最多幾處有人下車】【畫幾個人】
+const NEAR = 3; // 【跟車時，挑離開環之前至少還有幾站的車】
 const POOL = 90; // 【最多同時畫幾班車】
 
 type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is: 'seek'; to: number } | { is: 'follow'; id: string };
@@ -18,22 +22,40 @@ type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is
 const heat = (v: number) => (v > 130 ? 'var(--r3)' : v > 100 ? 'var(--r2)' : 'var(--r1)');
 
 /** 無盡的環：電腦左右拖，手機上下拖，往哪邊都沒有盡頭 */
-export function RingView({ line, plan, result, look, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
+export function RingView({ line, plan, result, look, chase, playing = true, tip, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), lap = lapOf(line);
   const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), arms = vert ? ARMS.tall : ARMS.wide;
   /** 帶子離左邊（直排）或上面（橫排）多遠 */
   const base = vert ? 104 : Math.max(76, (size.h - 270) / 2 + 20);
   const links = useMemo(() => rotate(line, plan, result.trains, line.params!), [line, plan, result]);
   const view = useRef(0), move = useRef<Move>({ is: calm ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
-  const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
+  const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), drops = useRef<{ g: SVGGElement | null; i: number }[]>(Array.from({ length: DROPS }, () => ({ g: null, i: 0 }))), turn = useRef(0), before = useRef(new Map<string, number>()), runs = useRef(playing), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
+  runs.current = playing;
+  /** 每班車在哪一站離開環。不離開、沒有人要下車的是 null */
+  const leave = useMemo(() => result.trains.map(({ run, dir }) => { const x = run.findIndex((r, i) => r.i <= lap && (run[i + 1]?.i ?? 0) > lap); return dir > 0 && x > 0 ? run[x].i : null; }), [result, lap]);
+  /** 有人被留在月台上：在那一站跳出人數，人從車上掉下來 */
+  const drop = (i: number, people: number) => {
+    const d = drops.current[turn.current++ % DROPS], { g } = d;
+    if (!g) return;
+    d.i = i % lap; g.querySelector('text')!.textContent = `${fmt(people)} 人還想繞，得下車`;
+    g.classList.remove('go'); void g.getBoundingClientRect(); g.classList.add('go');
+  };
   const go = (m: Move) => { move.current = m; setMoved(true); setFollow(m.is === 'follow' ? m.id : null); };
   const by = (n: number) => go({ is: 'seek', to: (move.current.is === 'seek' ? move.current.to : Math.round(view.current)) + n });
 
   useLayoutEffect(() => { const el = box.current!, fit = () => setSize({ w: el.clientWidth, h: el.clientHeight }), o = new ResizeObserver(fit); fit(); o.observe(el); return () => o.disconnect(); }, []);
   // 班表換了：原本那班車不一定還在，停止跟隨
   const last = useRef(result);
-  useEffect(() => { if (last.current !== result) { last.current = result; if (move.current.is === 'follow') go({ is: 'rest' }); } }, [result]);
+  useEffect(() => { if (last.current !== result) { last.current = result; before.current.clear(); if (move.current.is === 'follow') go({ is: 'rest' }); } }, [result]);
   useEffect(() => { if (look && size.w) { const half = long / step / 2 - 1; if (Math.abs(near(look.i - view.current, lap)) > half) go({ is: 'seek', to: toward(view.current, look.i % lap, lap) }); } }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hunt = useRef(0);
+  useEffect(() => {
+    if (!chase || !size.w || hunt.current === chase.n) return;
+    hunt.current = chase.n;
+    const l = seenAt(line, result, links, time.current).flatMap((s) => { const to = leave[s.k]; return to !== null && plan.services[result.trains[s.k].service].id === chase.id && s.v < to ? [{ id: s.id, left: to - s.v }] : []; }).sort((a, b) => a.left - b.left), car = l.find((x) => x.left >= NEAR) ?? l.at(-1);
+    if (car) go({ is: 'follow', id: car.id });
+  }, [chase, result, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 每一格都由 view 直接算出位置，不累加，拖幾圈都不會跑掉 */
   useEffect(() => {
@@ -41,8 +63,10 @@ export function RingView({ line, plan, result, look, pick, onPick }: { line: Lin
     let id = 0, old = performance.now();
     const draw = (now: number) => {
       const dt = Math.min(0.05, (now - old) / 1000), m = move.current;
-      old = now; time.current += dt * SPEED;
-      const seen = seenAt(line, result, links, time.current);
+      old = now; if (runs.current) time.current += dt * SPEED;
+      const seen = seenAt(line, result, links, time.current), was = before.current;
+      for (const s of seen) { const to = leave[s.k], people = result.ring?.by[s.k] ?? 0, old = was.get(s.id); if (to !== null && s.v === to && old !== undefined && old !== to && people >= 1) { drop(to, people); if (m.is === 'follow' && m.id === s.id) play('doors'); } }
+      was.clear(); for (const s of seen) was.set(s.id, s.v);
       if (m.is === 'drift') view.current += DRIFT * dt;
       if (m.is === 'glide') { view.current += m.v * dt; m.v *= Math.exp(-SLOW * dt); if (Math.abs(m.v) < 0.05) move.current = { is: 'rest' }; }
       if (m.is === 'seek') { const d = m.to - view.current; view.current += calm ? d : d * (1 - Math.exp(-SEEK * dt)); if (Math.abs(d) < 0.004) { view.current = m.to; move.current = { is: 'rest' }; } }
@@ -54,6 +78,7 @@ export function RingView({ line, plan, result, look, pick, onPick }: { line: Lin
       }
       const v = view.current, at = (x: number, y: number) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
       cells.current.forEach((g, i) => { if (!g) return; const d = near(i - v, lap) * step + long / 2; g.setAttribute('transform', vert ? at(base, d) : at(d, base)); });
+      drops.current.forEach(({ g, i }) => { const d = near(i - v, lap) * step + long / 2; g?.setAttribute('transform', vert ? at(base, d) : at(d, base)); });
       const on = move.current.is === 'follow' ? move.current.id : '';
       pool.current.forEach((g, k) => {
         if (!g) return;
@@ -71,7 +96,7 @@ export function RingView({ line, plan, result, look, pick, onPick }: { line: Lin
     };
     id = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(id);
-  }, [line, plan, result, links, size, step, long, vert, base, lap]);
+  }, [line, plan, result, links, leave, size, step, long, vert, base, lap]);
 
   // 滾輪要擋住整頁捲動，所以不能用被動的監聽
   useEffect(() => {
@@ -133,12 +158,16 @@ export function RingView({ line, plan, result, look, pick, onPick }: { line: Lin
           {station(i, 0, 0, vert ? [-20, 5, 'end'] : [0, -24, 'middle'], roots.includes(i))}
         </g>)}
         {Array.from({ length: POOL }, (_, k) => <g key={k} ref={(g) => { pool.current[k] = g; }} data-id="" className="car" style={{ display: 'none' }}><rect className="hit" x="-16" y="-9" width="32" height="18" /><path d="M-12-5H7L13 0L7 5H-12Z" /></g>)}
+        {Array.from({ length: DROPS }, (_, k) => <g key={k} ref={(g) => { drops.current[k].g = g; }} className="drop" aria-hidden="true">
+          {Array.from({ length: FOLK }, (_, j) => <circle key={j} r="3.6" style={{ '--x': `${(j - (FOLK - 1) / 2) * 8 + (vert ? 44 : 0)}px`, '--y': `${22 + ((j * 7) % 5) * 4}px`, animationDelay: `${j * 60}ms` } as React.CSSProperties} />)}
+          <g transform={vert ? 'translate(104 -24)' : 'translate(0 -62)'}><rect x="-86" y="-13" width="172" height="26" rx="2" /><text y="5" textAnchor="middle" /></g>
+        </g>)}
       </>}
     </svg>
     <Arrow n={-PAGE} /><Arrow n={PAGE} />
     <button type="button" className="dial" aria-label="小圓環：點哪裡就轉到哪裡" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) > 6) go({ is: 'seek', to: toward(view.current, dialTo(Math.atan2(y, x), lap), lap) }); }}>
       <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="27" />{roots.map((i) => { const a = dialAt(i, lap); return <path key={i} className="tick" d={`M${40 + 27 * Math.cos(a)} ${40 + 27 * Math.sin(a)}L${40 + 37 * Math.cos(a)} ${40 + 37 * Math.sin(a)}`} />; })}<path ref={arc} className="arc" />{Array.from({ length: lap }, (_, i) => (Math.max(crowd(i, 'up'), crowd(i, 'down')) > 130 ? <path key={`h${i}`} className="hot" d={`M${40 + 19 * Math.cos(dialAt(i, lap))} ${40 + 19 * Math.sin(dialAt(i, lap))}A19 19 0 0 0 ${40 + 19 * Math.cos(dialAt(i + 1, lap))} ${40 + 19 * Math.sin(dialAt(i + 1, lap))}`} /> : null))}<circle ref={dot} className="now" r="4.5" /></svg>
     </button>
-    {follow ? <div className="rtip">跟著{plan.services[result.trains[+follow.split(':')[0]].service].name}的車<button type="button" className="txt" onClick={() => go({ is: 'rest' })}>停止</button></div> : !moved && <div className="rtip">{vert ? '上下' : '左右'}拖，沒有盡頭。點一班車，跟著它繞</div>}
+    {follow ? <div className="rtip">跟著{plan.services[result.trains[+follow.split(':')[0]].service].name}的車{tip?.(plan.services[result.trains[+follow.split(':')[0]].service])}<button type="button" className="txt" onClick={() => go({ is: 'rest' })}>停止</button></div> : !moved && <div className="rtip">{vert ? '上下' : '左右'}拖，沒有盡頭。點一班車，跟著它繞</div>}
   </div>;
 }

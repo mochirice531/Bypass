@@ -23,7 +23,7 @@ export interface Progress {
   /** 給選擇路線的頁面看的現況 */ sum?: Summary;
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
-export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number }
+export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number; /** 要換車的人，只有環狀線才有 */ change?: number }
 /** 一處跨線橫渡線。直通車只存在這裡，路線自己的班表不含它 */
 export interface LinkSave { built: boolean; /** 停開是 null */ through: Through | null; /** 完成過聯合要求 */ done: boolean }
 export interface SyncSave { shift: number[]; done: boolean }
@@ -38,7 +38,7 @@ export interface CitySave {
   /** 出現過的一次性提醒 */ seen: string[];
 }
 /** 臺北沿用原本的位置，舊的進度才接得上 */
-const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu', taoyuan: 'bypass-city-taoyuan', keikyu: 'bypass-city-keikyu', bart: 'bypass-city-bart', london: 'bypass-city-london' };
+const KEY: Record<SystemId, string> = { taipei: 'bypass-city', hankyu: 'bypass-city-hankyu', taoyuan: 'bypass-city-taoyuan', keikyu: 'bypass-city-keikyu', bart: 'bypass-city-bart', london: 'bypass-city-london', osaka: 'bypass-city-osaka' };
 const LAST = 'bypass-system'; // 上次在哪個系統
 const PLAYED = 'bypass-played'; // 上次玩的路線，不分系統
 /** 只有一條路線時的進度（第 2 版），以及更早每種客流各存一份的第 1 版。只讀取，不刪除 */
@@ -56,7 +56,7 @@ export function readLine(def: LineDef, x: unknown, old = false): Progress | null
   if (!Object.values(x.records).every(record) || !Object.values(x.temps).every(services)) return null;
   const rest = { plan: awake(x.plan as Plan), temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true };
   if (old) return { best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, ...rest, moved: true };
-  const s = x.sum, sum = object(s) && typeof s.peak === 'number' && typeof s.reserve === 'number' && typeof s.ok === 'boolean' ? { peak: s.peak, reserve: s.reserve, ok: s.ok, ...(typeof s.wait === 'number' && { wait: s.wait }) } : undefined;
+  const s = x.sum, sum = object(s) && typeof s.peak === 'number' && typeof s.reserve === 'number' && typeof s.ok === 'boolean' ? { peak: s.peak, reserve: s.reserve, ok: s.ok, ...(typeof s.wait === 'number' && { wait: s.wait }), ...(typeof s.change === 'number' && { change: s.change }) } : undefined;
   return {
     best: x.best, lean: count(x.lean), fewest: count(x.fewest), extra: (x.extra as string[]).filter((id) => def.level.extras.some((e) => e.id === id)), duo: x.duo === true,
     records: x.records as Progress['records'], ...rest, ...(sum && { sum }),

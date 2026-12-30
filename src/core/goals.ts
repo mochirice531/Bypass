@@ -4,6 +4,7 @@ import { HOUR } from './params.ts';
 import { overlong, ratioAt, unitOf } from './cars.ts';
 import { poolUse } from './pools.ts';
 import { norm } from './timetable.ts';
+import { figuresOf, goalMet, ringGap } from './ringGoals.ts';
 import { above, ahead, flips, hops, leavesOf, parentOf, stopsAt } from './route.ts';
 import { turnSpots } from './hardware.ts';
 
@@ -72,6 +73,10 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
   // 和畫面上一樣取到小數一位，才不會寫著 29.0 分卻說超過 29 分
   const local = Math.round(r.localMin * 10) / 10;
   if (local > level.local.max) return no('local', `${level.local.label}平均要 ${local.toFixed(1)} 分，比上限 ${level.local.max} 分多 ${(local - level.local.max).toFixed(1)} 分。`);
+  if (line.ring) {
+    const f = figuresOf(line, level, r), first = level.goals.findIndex((g) => !goalMet(f, g)), achieved = first < 0 ? level.goals.length : first;
+    return { achieved, blocked: null, message: first < 0 ? '全部目標達成。' : ringGap(line, level, plan, r, level.goals[first]) };
+  }
   const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
   let achieved = 0;
   for (const g of level.goals) {

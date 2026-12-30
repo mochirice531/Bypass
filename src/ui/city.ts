@@ -6,6 +6,8 @@ import { SYNCS, type SyncTask } from '../data/sync.ts';
 import { JUNCTIONS, type Junction } from '../data/junctions.ts';
 import { mostTrust, spentOn } from '../core/trust.ts';
 import { waitOf } from '../core/goals.ts';
+import { figuresOf } from '../core/ringGoals.ts';
+import { fmt } from './text.ts';
 import type { Plan, Result } from '../core/types.ts';
 import { cityNow, fundOf, othersTrust, systemNow, type CitySave, type Summary } from './save.ts';
 
@@ -43,12 +45,13 @@ export const jointsDone = () => joints().filter((e) => cityNow().joint[e.id]).le
 export const cityDone = () => opening().every(lineDone) && jointsDone() >= systemNow().finale;
 
 /** 早尖峰的結果整理成現況 */
-export const sumOf = (def: LineDef, { result }: { plan: Plan; result: Result }, blocked: unknown): Summary => ({ peak: Math.round(result.peak?.value ?? 0), reserve: Math.max(0, def.level.fleet - result.fleet), ok: !blocked, ...(def.meets && { wait: Math.round(waitOf(def.line, result) * 10) / 10 }) });
+export const sumOf = (def: LineDef, { result }: { plan: Plan; result: Result }, blocked: unknown): Summary => ({ peak: Math.round(result.peak?.value ?? 0), reserve: Math.max(0, def.level.fleet - result.fleet), ok: !blocked, ...(def.meets && { wait: Math.round(waitOf(def.line, result) * 10) / 10 }), ...(result.ring && { peak: figuresOf(def.line, def.level, result).peak, change: Math.round(result.ring.change) }) });
 /** 一條線現在的狀況：多數路線看最擠多少，人少的路線看轉乘要等多久 */
 export function stateOf(def: LineDef, sum?: Summary): { name: string; value: string; bad: boolean } {
   if (sum && !sum.ok) return { name: '', value: '班表待修', bad: true };
   if (!sum && !def.level.start.services.length) return { name: '', value: '還沒有班表', bad: false };
   if (def.meets) return { name: '轉乘等', value: `${(sum?.wait ?? def.opening).toFixed(1)} 分`, bad: false };
+  if (def.change) return { name: '要換車', value: `${fmt(sum?.change ?? def.change)} 人`, bad: false };
   const peak = sum?.peak ?? def.opening;
   return { name: '最擠', value: `${peak}%`, bad: peak > 150 };
 }

@@ -26,6 +26,8 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   DS: { code: 'KK', name: '京急大師線', color: '#C2185B', ink: '#FFFFFF', ring: '大師' },
   // 現實中四條線各有顏色，這是代表整條幹線的顏色
   ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF' },
+  // 線色沒有找到官方數值，是近似值
+  JO: { code: 'O', name: '大阪環狀線', color: '#D93A25', ink: '#FFFFFF' },
   TB: { code: 'TB', name: '跨灣線', color: '#0E7FB8', ink: '#FFFFFF' },
 };
 

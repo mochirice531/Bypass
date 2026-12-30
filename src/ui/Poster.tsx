@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Plan } from '../core/types.ts';
 import { useLine, useTheme } from './line.ts';
 import { poster } from './poster.ts';
+import { ringPoster } from './ringPoster.ts';
 import { systemFor } from '../data/systems.ts';
 
 const SCALE = 2; // 【點陣圖放大幾倍】
@@ -10,7 +11,7 @@ const give = (href: string, name: string) => { const a = document.createElement(
 /** 停車案內圖：看自己的班表，存成圖片 */
 export function Poster({ plan, stamp, onClose }: { plan: Plan; /** 解開挑戰的印章 */ stamp?: string; onClose: () => void }) {
   const def = useLine(), theme = useTheme(), box = useRef<HTMLDialogElement>(null), [bad, setBad] = useState(false);
-  const { svg, w, h } = useMemo(() => poster(def, plan, theme, systemFor(def.id), stamp), [def, plan, theme, stamp]), src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, name = `${def.line.name}-停車案內圖`;
+  const { svg, w, h } = useMemo(() => (def.line.ring ? ringPoster : poster)(def, plan, theme, systemFor(def.id), stamp), [def, plan, theme, stamp]), src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, name = `${def.line.name}-停車案內圖`;
   useEffect(() => { box.current!.showModal(); }, []);
   const png = async () => {
     try {

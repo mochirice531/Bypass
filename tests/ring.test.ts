@@ -4,12 +4,13 @@ import { atStations, evaluate } from '../src/core/evaluate.ts';
 import { flatten, plain, reroute, tripOf } from '../src/core/ring.ts';
 import { rotate } from '../src/core/rotation.ts';
 import type { Result } from '../src/core/types.ts';
-import { AIRPORT, level, LIMITS, lineAt, NARA, NISHI, OSAKA, planOf, RING, SAKURAJIMA, SMALL, type Kind } from '../src/data/lines/JO.ts';
+import { AIRPORT, level, LIMITS, lineAt, NARA, NISHI, OSAKA, RING, SAKURAJIMA, SMALL, type Kind } from '../src/data/lines/JO.ts';
 import { LINES } from '../src/data/lines/index.ts';
+import { trialPlan } from './ringTrial.ts';
 import { after, dialAt, dialTo, lapOf, near, offset, poseAt, seenAt, SPILL, stationAt, STEP, stepOf, toward } from '../src/ui/ringShape.ts';
 
 const line = lineAt(8), [, Z] = RING, sum = (l: number[]) => l.reduce((a, b) => a + b, 0), kinds = (s: string) => [...s] as Kind[];
-const known = new Map<string, Result>(), solve = (s: string) => { if (!known.has(s)) known.set(s, evaluate(line, level, planOf(kinds(s), line), line.params!)); return known.get(s)!; };
+const known = new Map<string, Result>(), solve = (s: string) => { if (!known.has(s)) known.set(s, evaluate(line, level, trialPlan(kinds(s), line), line.params!)); return known.get(s)!; };
 const top = (r: Result) => Math.max(...[r.up, r.down].flatMap((x) => x.crowd.flatMap((c) => c.slice(0, Z).map((v) => v ?? 0))));
 
 describe('環的走法', () => {
@@ -30,7 +31,7 @@ describe('環的走法', () => {
 });
 
 describe('一直繞的車', () => {
-  const plan = planOf(kinds('LLLLL'), line), r = solve('LLLLL'), links = rotate(line, plan, r.trains, line.params!);
+  const plan = trialPlan(kinds('LLLLL'), line), r = solve('LLLLL'), links = rotate(line, plan, r.trains, line.params!);
   it('從一端離開，由另一端同方向繼續，不掉頭也不必有折返設備', () => {
     r.trains.forEach((t, k) => {
       if (plan.services[t.service].id !== 'L') return;
@@ -60,7 +61,7 @@ describe('題目', () => {
   /** 規劃時的算法：把繞過天王寺的人當成兩趟，被甩的人照班次比例估，門檻是 6,500、130%、10 分、4,000 */
   const flat = flatten(line, line.od!), old = { ...line, ring: undefined, od: flat }, R = Array.from({ length: Z + 1 }, (_, i) => i);
   const first = (s: string) => {
-    const r = evaluate(old, level, planOf(kinds(s), line), line.params!), n = (c: string) => [...s].filter((x) => x === c).length, down = r.trains.filter((t) => t.dir < 0);
+    const r = evaluate(old, level, trialPlan(kinds(s), line), line.params!), n = (c: string) => [...s].filter((x) => x === c).length, down = r.trains.filter((t) => t.dir < 0);
     let m = 0, w = 0;
     for (const a of SMALL) for (const b of R) for (const x of [r.up, r.down]) if (x.time[a][b] > 0) { m += flat[a][b] * x.time[a][b]; w += flat[a][b]; }
     const change = sum(down.map((t, k) => (t.run[0].i > Z && t.run[0].i <= NARA ? r.down.off[k][Z] ?? 0 : 0))) - sum(flat.slice(Z + 1, NARA + 1).map((l) => l[Z]));
@@ -75,7 +76,7 @@ describe('題目', () => {
 
 describe.each([['電腦', 1440, false], ['手機', 600, true], ['很寬的螢幕', 3840, false]] as const)('無盡拖曳：%s', (_, size, vert) => {
   const lap = lapOf(line), step = stepOf(size, vert, lap), M = size / 2 + SPILL;
-  const plan = planOf(kinds('LLLNW'), line), r = solve('LLLNW'), links = rotate(line, plan, r.trains, line.params!);
+  const plan = trialPlan(kinds('LLLNW'), line), r = solve('LLLNW'), links = rotate(line, plan, r.trains, line.params!);
   it('一圈比畫面寬，站距不小於設定', () => { expect(step).toBeGreaterThanOrEqual(vert ? STEP.tall : STEP.wide); expect(lap * step).toBeGreaterThanOrEqual(size + 2 * SPILL); });
   it.each([1, -1])('往同一個方向（%i）拖三圈：車站接得上、不會跳、點到的是看到的那一站', (way) => {
     const start = 4.3, moves = 3 * lap * 40, seen = new Set<number>();
@@ -125,4 +126,4 @@ it('小圓環點哪裡就是哪裡：天王寺在下、京橋在右上、大阪�
   for (const u of [0, 3.5, 7, 13, 18.9]) expect(dialTo(dialAt(u, 19), 19)).toBeCloseTo(u, 6);
   expect(Math.sin(dialAt(0, 19))).toBeCloseTo(1); expect(Math.cos(dialAt(7, 19))).toBeGreaterThan(0.5); expect(Math.sin(dialAt(OSAKA, 19))).toBeLessThan(-0.9); expect(plain(line, Z)).toBe(0); expect(SAKURAJIMA).toBe(31);
 });
-it('現有的路線都沒有環，也沒有專用折返月台', () => { for (const d of Object.values(LINES)) { expect(d.line.ring).toBeUndefined(); expect(d.line.bay).toBeUndefined(); expect(d.line.stations.length).toBeGreaterThan(1); } });
+it('除了大阪，其他路線都沒有環，也沒有專用折返月台', () => { for (const d of Object.values(LINES).filter((x) => x.id !== 'JO')) { expect(d.line.ring).toBeUndefined(); expect(d.line.bay).toBeUndefined(); expect(d.line.stations.length).toBeGreaterThan(1); } });

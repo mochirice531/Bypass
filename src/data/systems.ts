@@ -1,4 +1,4 @@
-import { bart, hankyu, keikyu, london, own, taipeiMetro, taoyuan, type Theme } from '../theme.ts';
+import { bart, hankyu, jrOsaka, keikyu, london, own, taipeiMetro, taoyuan, type Theme } from '../theme.ts';
 import { ORDER } from './lines/index.ts';
 import { isOwn, systemOf, type LineId, type SystemId } from './network.ts';
 
@@ -52,6 +52,12 @@ export const SYSTEMS: Record<SystemId, System> = {
     order: ORDER.london, draw: ['ML'], first: 'ML', finale: 0,
     done: '四個終點的人都準時進城，球場散場也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非倫敦交通局（TfL）官方作品。', theme: london,
+  },
+  osaka: {
+    id: 'osaka', name: 'JR 大阪', short: '大阪', en: 'JR Osaka', about: '環上每 15 分鐘只放得下五班車。一直繞，還是開去郊外？',
+    order: ORDER.osaka, draw: ['JO'], first: 'JO', finale: 0,
+    done: '郊外的人直接進城，想繞圈的人也不會被甩出去。',
+    foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非 JR 西日本官方作品。', theme: jrOsaka,
   },
 };
 export const SYSTEM_IDS = Object.keys(SYSTEMS) as SystemId[];
