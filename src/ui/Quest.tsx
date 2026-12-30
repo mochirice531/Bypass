@@ -78,7 +78,7 @@ export function MakeTask({ def, base, slots, at, tune, now, resultOf, onMake, on
     if (!on.length) { setNote('至少要有一項要求。'); return; }
     const draft = isOwn(def.id) ? ownItem(def.id)?.draft : undefined;
     if (isOwn(def.id) && !draft) { setNote('這條路線是完整的路線檔，不能做成題目。'); return; }
-    const own = draft && taskDraft(draft), t: Task = { id: `t-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => (v % 36).toString(36)).join('')}`, title: title.trim(), text: text.trim(), author: author.trim(), line: own?.id ?? def.id, ...(own && { draft: own }), tune: { ...tune, fleet }, start, period, limits: { fund, passing, services }, needs: on.map((kind): Need => ({ kind, max: needs[kind]! })) };
+    const own = draft && taskDraft(draft), t: Task = { id: `t-${Array.from(crypto.getRandomValues(new Uint8Array(8)), (v) => (v % 36).toString(36)).join('')}`, title: title.trim(), text: text.trim(), author: author.trim(), line: own?.id ?? def.id, ...(own && { draft: own }), ...(base.early && { joined: true as const }), tune: { ...tune, fleet }, start, period, limits: { fund, passing, services }, needs: on.map((kind): Need => ({ kind, max: needs[kind]! })) };
     setBusy(true); setNote(''); const ready = taskLine(base, t);
     stop.current = tryLine(ready, start, 20000, (e) => { setBusy(false); if (!e) { setNote('開局的班表算不出來，換一份試試。'); return; } if (mark(ready, t, start, e).passed) { setNote('開局就已經做到要求了。把要求設得難一點。'); return; } onMake(t); }, period);
   };

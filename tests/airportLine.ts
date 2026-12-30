@@ -1,9 +1,37 @@
-import { perHour } from '../../core/timetable.ts';
-import type { SurgeEvent } from '../events.ts';
-import { FLOWS } from '../flow/HA.ts';
-import { defineLine, type Level, type LineSpec } from '../line.ts';
-import { HA_BRANCH, HA_FACTS, HA_FORK, HA_KANA, HA_LINKS, HA_STATIONS } from '../stations/HA.ts';
+import { perHour } from '../src/core/timetable.ts';
+import type { SurgeEvent } from '../src/data/events.ts';
+import { FLOWS } from '../src/data/flow/HA.ts';
+import { defineLine, type Level, type LineId, type LineSpec } from '../src/data/line.ts';
+import { stations } from '../src/data/stations/stations.ts';
+import type { Run, Way } from './ways.ts';
 
+/**
+ * 併進京急本線以前的空港線：以機場為起點，兩個方向的車在京急蒲田分開。遊戲裡已經沒有這條路線，
+ * 留在這裡測試「開進支線要換方向」的計算，横浜往羽田的直達車會再用到。
+ */
+/** 分岔站是京急蒲田；往横浜的第一站接在後面 */
+const HA_FORK = 6, HA_BRANCH = 10;
+/**
+ * 空港線，以及開往品川、横浜的一段本線。機場當起點，兩個方向的車才會都在前方分開。
+ * 站名、英文、里程（公里）：依維基百科整理。兩座航廈的站名省略「ターミナル」。本線只列空港線的快車會停的站。[站號, 站名, 英文, 與前站距離]
+ */
+const HA_STATIONS = stations([
+  ['17', '羽田空港第1・第2', 'Haneda Airport Terminal 1・2', 0],
+  ['16', '羽田空港第3', 'Haneda Airport Terminal 3', 2],
+  ['15', '天空橋', 'Tenkubashi', 1.2],
+  ['14', '穴守稲荷', 'Anamori-inari', 0.7],
+  ['13', '大鳥居', 'Otorii', 0.7],
+  ['12', '糀谷', 'Kojiya', 1],
+  ['11', '京急蒲田', 'Keikyu Kamata', 0.9],
+  ['08', '平和島', 'Heiwajima', 2.3],
+  ['04', '青物横丁', 'Aomono-yokocho', 3.5],
+  ['01', '品川', 'Shinagawa', 2.2],
+  ['20', '京急川崎', 'Keikyu Kawasaki', 3.8],
+  ['29', '京急鶴見', 'Keikyu Tsurumi', 3.5],
+  ['34', '神奈川新町', 'Kanagawa-shimmachi', 4.7],
+  ['35', '京急東神奈川', 'Keikyu Higashi-kanagawa', 0.5],
+  ['37', '横浜', 'Yokohama', 1.7],
+], { [HA_BRANCH]: HA_FORK });
 const M = 60, T3 = 1, KAMATA = HA_FORK, SHINAGAWA = 9, SHIMMACHI = 12, YOKOHAMA = 14;
 /** 停車站依維基百科「京急空港線」（2026-12-29 查閱）。「蒲田接續車」是遊戲的稱呼：現實中這段由京急本線的車載 */
 const templates: LineSpec['templates'] = {
@@ -40,7 +68,7 @@ const late: SurgeEvent = {
   shift: { from: -4, to: 4, over: 60000 },
 };
 export const HA = defineLine({
-  id: 'HA', base: { id: 'keikyu-ha', code: 'KK', name: '京急空港線', name2: 'Keikyu Airport Line', peakDir: -1, stations: HA_STATIONS, under: [0, T3, 2, 3, 4], parent: HA_STATIONS.map((_, i) => (i === HA_BRANCH ? HA_FORK : i - 1)),
+  id: 'HA' as LineId, base: { id: 'keikyu-ha', code: 'KK', name: '京急空港線', name2: 'Keikyu Airport Line', peakDir: -1, stations: HA_STATIONS, under: [0, T3, 2, 3, 4], parent: HA_STATIONS.map((_, i) => (i === HA_BRANCH ? HA_FORK : i - 1)),
     // 【掉頭多停幾秒】換駕駛室要走過整列車，120 秒是推估的
     flip: { at: KAMATA, to: HA_BRANCH, time: 120 }, cars: { base: 8, sizes: [4, 6, 8], spare: 8, couple: [], add: 4, time: 60, platforms: HA_STATIONS.map(() => 8) } },
   color: '#0E8F8A', ink: '#fff', flows: FLOWS, dirs: { am: -1, noon: -1, pm: 1, night: 1 },
@@ -49,7 +77,21 @@ export const HA = defineLine({
   train: { cars: 8, doors: 3 },
   question: '横浜來的車要在京急蒲田換方向，才進得了機場。直接開進去，還是請旅客換車？', note: '客流是推估的。', opening: 180, ways: ['往品川、横浜', '往羽田空港'],
   level, evening: { goals: [{ peak: 150, far: 24, reserve: 54, trust: 2, teach: '傍晚離開機場的人分得比較散。哪一種車可以少開？' }], far: { label: '第1・第2航廈到品川、横浜', from: [0], to: [SHINAGAWA, YOKOHAMA] }, local: level.local },
-  templates, extraColors: ['#7F1083', '#00A0A0', '#C74A10'], surges: [late], links: HA_LINKS, facts: HA_FACTS, kana: HA_KANA,
+  templates, extraColors: ['#7F1083', '#00A0A0', '#C74A10'], surges: [late], links: {}, facts: {},
   fiction: '軌道設備的位置是示意，京急蒲田沒有車庫，畫成車庫是代表可以在那裡折返。本線只列出空港線列車會停的站，其他小站的人算在京急蒲田換車。京急各線的標誌都是淺藍色，這條線的顏色是遊戲用來分辨的。',
   terms: { 特急: '開往品川，每一站都停', 快特: '開往品川，空港線只停兩座航廈與京急蒲田', エアポート快特: '開往品川，航廈以外一站都不停，連京急蒲田也不停', '急行（往横浜）': '在京急蒲田換方向，直接開到横浜', 蒲田接續車: '只在京急蒲田和横浜之間跑，去機場的人要換車', 空港線普通: '每站都停，只開到京急蒲田' },
 });
+export const HA_WAYS: Way[][] = (() => {
+  const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+  /** 横浜來的車直接開進機場 */
+  const direct = of(['full', 4], ['express-k', 4], ['express-y', 4]), dense = of(['full', 10], ['express-y', 5]);
+  /** 在京急蒲田換車 */
+  const change = of(['full', 5], ['express-k', 3], ['express-m', 5], ['short', 6]), fast = of(['full', 8], ['express-k', 4], ['express-m', 4]);
+  return [
+    [of(['full', 6], ['express-y', 4])(), of(['full', 4], ['express-k', 6], ['express-m', 4], ['short', 4])(), of(['full', 6], ['express-k', 4], ['express-m', 4])()],
+    [direct(), dense(), change(), fast()],
+    [direct(), dense(), change(), fast()],
+    [direct(), dense(), change(), fast()],
+    [direct({ full: 2 }), dense({ full: 6, 'express-y': 4 }), change({ full: 2, 'express-m': 4, short: 5 }), fast({ full: 4, 'express-m': 3 })],
+  ];
+})();

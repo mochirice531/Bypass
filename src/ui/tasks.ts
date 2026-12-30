@@ -2,7 +2,7 @@ import { checks, object, whole } from '../core/check.ts';
 import type { Task } from '../core/task.ts';
 import type { Plan } from '../core/types.ts';
 import type { LineDef, LineId } from '../data/line.ts';
-import { LINES } from '../data/lines/index.ts';
+import { baseOf, LINES } from '../data/lines/index.ts';
 import { isOwn, systemOf } from '../data/network.ts';
 import { ownLine } from '../data/own.ts';
 import { openTask, packTask } from '../data/taskFile.ts';
@@ -21,7 +21,7 @@ export interface Quest {
 const KEY = 'bypass-tasks', begin = (task: Task, mine = false): Quest => ({ task, slots: [task.start, null, null], at: 0, tries: 0, seen: 0, won: null, mine, cold: false });
 let list: Quest[] | null = null;
 /** 題目裡的自製路線只登錄，不放進「我的路線」 */
-const lineFor = (t: Task): LineDef => { if (t.draft && !LINES[t.line]) register(t.line as `u-${string}`, ownLine(t.draft)); return LINES[t.line]!; };
+export const lineFor = (t: Task): LineDef => { if (t.draft && !LINES[t.line]) register(t.line as `u-${string}`, ownLine(t.draft)); return baseOf(t.line, t.joined); };
 function progress(task: Task, x: Record<string, unknown>): Quest {
   const { plan } = checks(lineFor(task)), first = begin(task, x.mine === true), slots = Array.isArray(x.slots) ? SLOTS.map((_, k) => { const p = (x.slots as unknown[])[k]; return plan(p) ? (p as Plan) : null; }) : first.slots, w = x.won;
   if (!slots.some(Boolean)) slots[0] = task.start;

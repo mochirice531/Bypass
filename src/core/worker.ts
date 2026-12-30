@@ -9,18 +9,18 @@ import { periodAt, type PeriodId } from '../data/periods.ts';
 import { defineLine, type LineDef, type LineId } from '../data/line.ts';
 import { tuned, tuneKey, type Tune } from './box.ts';
 import { JUNCTIONS } from '../data/junctions.ts';
-import { LINES } from '../data/lines/index.ts';
+import { baseOf, LINES } from '../data/lines/index.ts';
 
 /**
  * 計算班表與尋找建議用同一份程式，各開一個背景程序，互不等待。
  * line 是哪一條路線。slot：一整天的班表算其中一格；沒有 slot 時單獨算一份班表，例如疏運的臨時班表。
  */
-export type Job = { id: number; line: LineId; plan: Plan; /** 沙盒調整過的條件；主線沒有 */ box?: Tune; /** 自製路線的資料 */ own?: LineDef['own'] } & ({ slot: Slot; /** 有直通車時，兩條線一起算 */ link?: LinkJob } | { period: PeriodId } | { period: PeriodId; advise: Result; points: number; hint: number[] } | { period: PeriodId; stagger: Result }) | { id: number; surge: SurgeBase };
+export type Job = { id: number; line: LineId; plan: Plan; /** 沙盒調整過的條件；主線沒有 */ box?: Tune; /** 自製路線的資料 */ own?: LineDef['own']; /** 支線還沒接進來 */ part?: true } & ({ slot: Slot; /** 有直通車時，兩條線一起算 */ link?: LinkJob } | { period: PeriodId } | { period: PeriodId; advise: Result; points: number; hint: number[] } | { period: PeriodId; stagger: Result }) | { id: number; surge: SurgeBase };
 
 /** 其他時段要從早尖峰的結果接著算，所以留著最近幾份 */
 const kept = new Map<string, Result>();
 function period(def: LineDef, p: Plan, id: PeriodId): Result {
-  const key = def.id + (def.own?.rev ?? '') + tuneKey(def.box) + slotKey(p, id), old = kept.get(key);
+  const key = def.id + (def.part ? '~' : '') + (def.own?.rev ?? '') + tuneKey(def.box) + slotKey(p, id), old = kept.get(key);
   if (old) return old;
   const r = evaluatePeriod(def, p, id, id === 'am' ? undefined : period(def, p, 'am'));
   kept.set(key, r);
@@ -30,9 +30,9 @@ function period(def: LineDef, p: Plan, id: PeriodId): Result {
 
 /** 沙盒最近一次的條件。拉動拖桿時每一步都不同，只留最後一份 */
 let last: { key: string; def: LineDef } | null = null;
-function boxed(id: LineId, box: Tune): LineDef {
-  const key = `${id}${LINES[id]!.own?.rev ?? ''}${tuneKey(box)}`;
-  if (last?.key !== key) last = { key, def: tuned(LINES[id]!, box) };
+function boxed(id: LineId, box: Tune, part = false): LineDef {
+  const key = `${id}${part ? '~' : ''}${LINES[id]!.own?.rev ?? ''}${tuneKey(box)}`;
+  if (last?.key !== key) last = { key, def: tuned(baseOf(id, !part), box) };
   return last.def;
 }
 
@@ -55,7 +55,7 @@ self.onmessage = (e: MessageEvent<Job>) => {
   const m = e.data;
   if ('surge' in m) { self.postMessage({ id: m.id, found: suggest(m.surge) }); return; }
   if (m.own && LINES[m.line]?.own?.rev !== m.own.rev) LINES[m.line] = { ...defineLine(m.own.spec), own: m.own };
-  const def = m.box ? boxed(m.line, m.box) : LINES[m.line]!;
+  const def = m.box ? boxed(m.line, m.box, m.part) : baseOf(m.line, !m.part);
   if ('slot' in m) {
     const { slot, plan } = m;
     if (m.link) { self.postMessage({ id: m.id, ...linked(m.line, plan, slot, m.link) }); return; }

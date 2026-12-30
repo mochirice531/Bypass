@@ -3,7 +3,8 @@ import { checks, list, object, whole } from '../core/check.ts';
 import { earned, STAR_PAY } from '../core/trust.ts';
 import { JOINTS_EVENTS } from '../data/joint.ts';
 import type { LineDef, LineId } from '../data/line.ts';
-import { LINES, ORDER } from '../data/lines/index.ts';
+import { joinAt, refit } from '../core/join.ts';
+import { baseOf, LINES, ORDER } from '../data/lines/index.ts';
 import { SYNCS } from '../data/sync.ts';
 import { systemOf, type SystemId } from '../data/network.ts';
 import { SYSTEMS, SYSTEM_IDS } from '../data/systems.ts';
@@ -22,6 +23,8 @@ export interface Progress {
   records: Record<string, Record1>; temps: Record<string, Service[]>;
   told: string[]; guide: boolean; all: boolean;
   /** 給選擇路線的頁面看的現況 */ sum?: Summary;
+  /** 支線接進來了沒。只有分成兩份的路線才有 */ open?: true;
+  /** 下次打開這條線時說明一次：支線剛接進來，或兩條線併成一條（舊版的進度，星星與目標保留，班表換成新的） */ news?: 'joined' | 'merged';
   /** 從舊版帶過來的進度：只有班表與設施，成績要依新的客流重新判定。不寫進檔案 */ moved?: true;
 }
 export interface Summary { peak: number; reserve: number; /** 班表能不能成立 */ ok: boolean; /** 轉乘平均等幾分，只有看轉乘時間的路線才有 */ wait?: number; /** 要換車的人，只有環狀線才有 */ change?: number }
@@ -50,12 +53,15 @@ const record = (r: unknown) => object(r) && whole(r.grade, 0, 3) && whole(r.used
 
 /** 內容可能來自別的版本或被改過，格式不對就不採用。old 是客流和目標都不同的第 1 版，成績不能直接沿用 */
 export function readLine(def: LineDef, x: unknown, old = false): Progress | null {
-  const { services, plan } = checks(def);
-  if (!object(x) || !plan(x.plan) || !whole(x.best, 0, def.course.goals.length)) return null;
+  if (!object(x)) return null;
+  // 班表裡已經有開進支線的車，就算沒有記號也當作接上了
+  const last = def.early?.base.stations.length ?? 0, open = !!def.early && (x.open === true || (object(x.plan) && Array.isArray(x.plan.services) && x.plan.services.some((s) => object(s) && typeof s.to === 'number' && s.to >= last)));
+  const { services, plan } = checks(def.early && !open ? def.early : def);
+  if (!plan(x.plan) || !whole(x.best, 0, def.course.goals.length)) return null;
   const count = (v: unknown) => (whole(v, 0, 999) ? v : null);
   if (!list(x.extra, text1) || !list(x.told, text1) || !object(x.records) || !object(x.temps)) return null;
   if (!Object.values(x.records).every(record) || !Object.values(x.temps).every(services)) return null;
-  const rest = { plan: awake(x.plan as Plan), temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true };
+  const rest = { plan: refit(def, awake(x.plan as Plan)), temps: x.temps as Progress['temps'], told: x.told as string[], guide: x.guide !== false, all: x.all === true, ...(open && { open: true as const }), ...((x.news === 'joined' || x.news === 'merged') && { news: x.news as Progress['news'] }) };
   if (old) return { best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, ...rest, moved: true };
   const s = x.sum, sum = object(s) && typeof s.peak === 'number' && typeof s.reserve === 'number' && typeof s.ok === 'boolean' ? { peak: s.peak, reserve: s.reserve, ok: s.ok, ...(typeof s.wait === 'number' && { wait: s.wait }), ...(typeof s.change === 'number' && { change: s.change }) } : undefined;
   return {
@@ -88,6 +94,19 @@ function readSync(x: unknown, sys: SystemId): Pick<CitySave, 'sync'> {
   return l.length ? { sync: Object.fromEntries(l) } : {};
 }
 
+/**
+ * 空港線併進京急本線以前（0.34 以前）的進度：本線與空港線各一份，本線少一級目標。
+ * 做到的級數與兩邊的星星保留；兩份班表放在一起會撞，所以換成新的起始班表，額度也空出來。
+ */
+function mergeAirport(from: Record<string, unknown>): Record<string, unknown> {
+  const { HA: air, ...lines } = from, def = LINES.KK!, at = joinAt(def)!, main = object(lines.KK) ? lines.KK : null, side = object(air) && whole(air.best, 0, 9) ? air : null;
+  const best = main && whole(main.best, 0, def.course.goals.length) ? main.best : 0, old = !!main && main.open !== true && best > at;
+  if (!side && !old) return lines;
+  const stars = side && object(side.records) && record(side.records['late-flights']) ? { 'late-flights': side.records['late-flights'] } : {}, own = main ?? { extra: [], told: [], temps: {}, guide: false, all: false, plan: def.early!.level.start };
+  const done = side && (side.best as number) > at ? Math.max(best, at) : best, open = best > at;
+  return { ...lines, KK: { ...own, best: open ? best + 1 : done, records: { ...(object(own.records) && own.records), ...stars }, sum: undefined, news: 'merged', ...(open && { open: true, plan: def.level.start, temps: {} }) } };
+}
+
 export const EMPTY: CitySave = { v: 3, city: 'taipei', last: null, lines: {}, joint: {}, links: {}, seen: [] };
 const isSystem = (x: unknown): x is SystemId => SYSTEM_IDS.includes(x as SystemId);
 /** 整座城市的檔案，或只有淡水信義線的舊檔。壞掉的路線略過，其他照常讀進來；全部讀不到才回傳 null */
@@ -99,11 +118,11 @@ export function parse(text: string): CitySave | null {
   // 別的系統的檔案（可能來自更新的版本）不能當成臺北的讀
   if (x.v !== 3 || !object(x.lines) || (x.city !== undefined && !isSystem(x.city))) return null;
   const sys = x.city ?? 'taipei', own = (id: unknown): id is LineId => typeof id === 'string' && !!LINES[id as LineId] && systemOf(id as LineId) === sys;
-  const lines: CitySave['lines'] = {}, asked = Object.entries(x.lines);
+  const lines: CitySave['lines'] = {}, asked = Object.entries(sys === 'keikyu' ? mergeAirport(x.lines) : x.lines);
   for (const [id, v] of asked) { const p = own(id) && readLine(LINES[id]!, v); if (p) lines[id as LineId] = p; }
   if (asked.length && !Object.keys(lines).length) return null;
   return {
-    ...EMPTY, city: sys, lines, last: own(x.last) ? x.last : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
+    ...EMPTY, city: sys, lines, last: own(x.last) ? x.last : x.last === 'HA' && lines.KK ? 'KK' : null, seen: list(x.seen, text1) ? (x.seen as string[]) : [],
     joint: object(x.joint) && Object.values(x.joint).every(record) ? (x.joint as CitySave['joint']) : {}, links: sys === 'taipei' ? readLinks(x.links) : {}, ...readSync(x.sync, sys),
   };
 }
@@ -136,6 +155,8 @@ export function enterSystem(id: SystemId) {
 }
 /** 檔案會取代它所屬系統的進度。那個系統已經有進度時先問 */
 export const mayAdopt = (s: CitySave) => !Object.keys(saveOf(s.city).lines).length || confirm(`要用檔案裡的進度取代${SYSTEMS[s.city].name}全部路線的進度嗎？其他系統不變。`);
+/** 這條路線現在玩的是哪一份：支線還沒接進來以前，只有本線 */
+export const defOf = (id: LineId, save = city): LineDef => baseOf(id, save.lines[id]?.open);
 /** 換成檔案裡的進度，並換到那個系統 */
 export function adopt(s: CitySave) { enterSystem(s.city); if (s.last) note(s.last); return keep(s); }
 /** 改一部分並存檔；存不進去時回傳 false */

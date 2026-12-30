@@ -55,7 +55,7 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .mini.ways button{display:grid;height:38px;text-align:left;line-height:1.25}.mini.ways small{font-size:12px;font-weight:400}
 .mini button[aria-pressed=true]{background:var(--ink);color:#fff}
 .st,.hit{cursor:pointer}
-.hit{fill:transparent}
+.hit{fill:transparent}@media(hover:hover){.hit:hover{fill:#1111111F}}
 .panel{padding:6px 28px 0;position:sticky;left:0;width:var(--w)}
 /* 班表與設定固定在路線圖下面，和路線圖各自捲動 */
 .deck{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -158,8 +158,9 @@ summary{display:list-item;width:max-content;max-width:100%;min-height:30px;paddi
 .fresh{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 .status.blocked .pulse{background:#fff;color:var(--ink)}
 @keyframes pulse{50%{box-shadow:0 0 0 5px #E3002C55}}
+@keyframes ripple{from{box-shadow:0 0 0 0 var(--on-line)}to{box-shadow:0 0 0 16px transparent}}.goals .fresh i{animation:ripple .9s ease-out .2s 2}
 @keyframes pop{from{transform:scale(.7);opacity:0}}
-@media(prefers-reduced-motion:reduce){.pulse,.fresh,.win strong,.pay,.win strong .stars svg.on,.spotlight,.beam,.train{animation:none}.arrow,.bound svg,.beam{transition:none}.cell{transition:none}}
+@media(prefers-reduced-motion:reduce){.pulse,.fresh,.jam .ring,.burst,.goals .fresh i,.win strong,.pay,.win strong .stars svg.on,.spotlight,.beam,.train{animation:none}.arrow,.bound svg,.beam{transition:none}.cell{transition:none}}
 .status.blocked{background:var(--ink)}.status.blocked .txt.quiet:not(.on):not(.pulse){color:#fff}
 /* 超車播放：字幕壓在畫面下方，整個畫面都能點來跳過 */
 .film{position:fixed;inset:0;z-index:20;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding:0 16px}
@@ -202,6 +203,8 @@ footer{flex:none;background:var(--line);color:var(--on-line);display:flex;align-
 .bound svg.right{transform:rotate(180deg)}
 .bound b{display:grid;place-items:center;width:34px;height:34px;border-radius:4px;background:var(--on-line);color:var(--line);font-size:19px;font-weight:800}
 .bound small{display:block;font-size:12px;font-weight:400}
+/* 四條支線的終點排在一起很長：縮短它，右邊的數字才不會被擠出畫面 */
+.bound{min-width:0;flex:0 1 auto}.bound>:not(span){flex:none}.bound span,.bound small{min-width:0;overflow:hidden;text-overflow:ellipsis}footer dl,footer .goals{flex:none}
 /* 目標畫成一條路線：走過的站是實心，下一站是黃色 */
 .goals{display:flex;margin-left:auto}
 .goals>span{position:relative;display:grid;justify-items:center;gap:5px;min-width:78px;padding:0 6px;font-size:var(--t-note);line-height:1.3;white-space:nowrap}
@@ -309,6 +312,16 @@ dd button::after{content:"";position:absolute;inset:-7px -4px}
 .opt{display:block;width:100%;text-align:left;padding:7px 8px}
 .pop .opt{width:calc(100% + 16px);margin:0 -8px}
 .mark{cursor:pointer}
+/* 這一級卡住的地方：框住路段，旁邊的牌子可以點 */
+.jam{cursor:pointer}.jam rect,.jam path{fill:#C8102E}.jam text{fill:#fff;font-size:13px;font-weight:700}.jam .halo{fill:none;stroke:#fff;stroke-width:7}.jam .ring{fill:none;stroke:#C8102E;stroke-width:3.5;animation:jam 1.6s ease-in-out infinite}
+@keyframes jam{50%{stroke-opacity:.35}}
+/* 剛解開的地方 */
+.burst{fill:none;stroke:var(--ink);stroke-width:5;transform-box:fill-box;transform-origin:center;opacity:0;animation:burst .8s ease-out}
+@keyframes burst{from{transform:scale(.35);opacity:1}to{transform:scale(1.7);opacity:0}}
+.past{fill:#F9D616;pointer-events:none}
+/* 軌道檢視：點得到的車站 */
+.plate{fill:#F1EEE8;stroke:#B9B2A7;stroke-width:1.5}
+.named{font-size:var(--t-body);font-weight:600}@media(max-width:1180px){.named{padding:0 6px}.named span{display:none}}
 .mark text{font-size:12px;font-weight:700}
 .mark circle{fill:var(--board);transition:r .12s ease-out}
 .event-icon{fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.event-icon .solid{fill:#111;stroke:none}

@@ -92,7 +92,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
         <g key={m} fontSize={12} fill="#5C5C5C" textAnchor="middle"><line x1={X(m * 60)} x2={X(m * 60)} y1={y0} y2={y0 + h} stroke="#DDD" />
           <text x={X(m * 60)} y={y0 - 9}>{m} 分</text><text x={X(m * 60)} y={y0 + h + 18}>{m} 分</text></g>
       ))}
-      <text x={x0 - 24} y={y0 - 9} textAnchor="end" fontSize={12} fontWeight={700}>每小時重複</text>
+      <text x={x0 - 24} y={12} textAnchor="end" fontSize={12} fontWeight={700}>每小時重複</text>
       <clipPath id="plot"><rect x={x0} y={y0 - 3} width={x1 - x0} height={h + 6} /></clipPath>
       <g clipPath="url(#plot)" fill="none" strokeLinejoin="round">
         {trains.map((t, k) => {

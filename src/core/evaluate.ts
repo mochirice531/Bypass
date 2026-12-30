@@ -166,7 +166,7 @@ export const atStations = (trains: Train[]) => trains.map((t) => ({ ...t, run: t
 export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: Params, od: number[][], [up, down]: [Assignment, Assignment]) {
   const n = line.stations.length;
   let peak: Result['peak'] = null;
-  up.crowd.forEach((r, service) => r.forEach((v, section) => { if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
+  up.crowd.forEach((r, service) => r.forEach((w, section) => { const v = line.against?.includes(section) ? down.crowd[service][section] : w; if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
   const nth = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
   return {
     riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),

@@ -6,16 +6,17 @@ import { judge } from '../src/core/goals.ts';
 import { flips } from '../src/core/route.ts';
 import type { Plan } from '../src/core/types.ts';
 import { LINES } from '../src/data/lines/index.ts';
-import { make, WAYS, type Way } from './ways.ts';
+import { HA, HA_WAYS } from './airportLine.ts';
+import { make, type Way } from './ways.ts';
 
-const H = LINES.HA!, D = LINES.DS!, KAMATA = 6, YOKOHAMA = 14, of = (...run: Way['run']) => make(H, { run });
+const H = HA, D = LINES.DS!, KAMATA = 6, YOKOHAMA = 14, of = (...run: Way['run']) => make(H, { run });
 const am = (p: Plan) => { const r = evaluatePeriod(H, p, 'am'); return { r, v: judge(H.line, H.level, p, r) }; };
 
 describe('在京急蒲田換方向', () => {
   it('只有從空港線開進横浜那一側的車要換方向', () => {
     const t = H.templates, yes = Object.entries(t).filter(([, s]) => flips(H.line, s)).map(([k]) => k);
     expect(yes).toEqual(['express-y']);
-    for (const d of Object.values(LINES)) if (d!.id !== 'HA') expect(d!.line.flip, d!.id).toBeUndefined();
+    for (const d of Object.values(LINES)) expect(d!.line.flip, d!.id).toBeUndefined();
   });
   it('換方向的車在那一站多停兩分鐘以上，去品川的車不用', () => {
     const p = of(['full', 6], ['express-y', 4]), { r } = am(p), stay = (id: string) => r.trains.filter((x) => p.services[x.service].id === id).map((x) => { const c = x.run.find((q) => q.i === KAMATA)!; return c.dep - c.arr; });
@@ -26,7 +27,7 @@ describe('在京急蒲田換方向', () => {
     expect(v.blocked).toBe('stops'); expect(v.message).toContain('掉頭');
   });
   it('直通與在蒲田換車，兩種都做得完早上的全部目標', () => {
-    const last = WAYS.HA![H.level.goals.length - 1], direct = last.filter((w) => w.run.some(([t]) => t === 'express-y')), change = last.filter((w) => !w.run.some(([t]) => t === 'express-y'));
+    const last = HA_WAYS[H.level.goals.length - 1], direct = last.filter((w) => w.run.some(([t]) => t === 'express-y')), change = last.filter((w) => !w.run.some(([t]) => t === 'express-y'));
     expect(direct.length).toBeGreaterThanOrEqual(2); expect(change.length).toBeGreaterThanOrEqual(2);
     for (const w of [...direct, ...change]) expect(am(make(H, w)).v.achieved, JSON.stringify(w.run)).toBe(H.level.goals.length);
   }, 30000);

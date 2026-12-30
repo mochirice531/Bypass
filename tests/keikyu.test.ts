@@ -14,9 +14,10 @@ import type { Plan, Service } from '../src/core/types.ts';
 import type { Template } from '../src/data/line.ts';
 import { LINES, ORDER } from '../src/data/lines/index.ts';
 import { readLine } from '../src/ui/save.ts';
-import { make, WAYS, type Way } from './ways.ts';
+import { KK_MAIN, make, type Way } from './ways.ts';
 
-const K = LINES.KK!, P = K.line.params!, KAWASAKI = 13, SHIMMACHI = 21, LAST = 36;
+/** 空港線接進來以前，只有本線的那一份 */
+const K = LINES.KK!.early!, P = K.line.params!, KAWASAKI = 13, SHIMMACHI = 21, LAST = 36;
 const of = (...run: Way['run']) => make(K, { run }), at = (p: Plan, t: 'am' | 'pm' = 'am') => evaluate(K.lineOf(t), K.levelOf(t), p, P), am = (p: Plan) => { const r = at(p); return { r, v: judge(K.line, K.level, p, r) }; };
 const join: Partial<Service> = { couple: { at: SHIMMACHI, cars: 4, side: 'to' } };
 const whole = of(['express', 10, { cars: 12 }], ['full', 6]), part = of(['express', 10, join], ['full', 6]), plain = of(['express', 10], ['full', 6]);
@@ -42,7 +43,7 @@ describe('列車長度', () => {
   it('普通接長到 8 節，小站的月台停不下，不能開', () => {
     const p = of(['express', 10], ['full', 6, { cars: 8 }]);
     expect(overlong(K.line, p).length).toBeGreaterThan(0); expect(am(p).v.blocked).not.toBeNull(); expect(am(p).v.achieved).toBe(0);
-    for (const w of WAYS.KK!.flat()) expect(overlong(K.line, make(K, w))).toEqual([]);
+    for (const w of KK_MAIN.flat()) expect(overlong(K.line, make(K, w))).toEqual([]);
   });
   it('改掉停靠站後，不再停的站不能加掛，也不能讓路', () => {
     const s = part.services.find((v) => v.couple)!, cut = withStops(s, [0, 7, 10, 13, 24, 31, 36], K.line);
@@ -94,7 +95,7 @@ describe('讓路與時刻', () => {
 });
 
 describe('京急的事件', () => {
-  const plans = [K.level.start, ...WAYS.KK!.slice(1, 3).flat().map((w) => make(K, w))];
+  const plans = [K.level.start, ...KK_MAIN.slice(1, 3).flat().map((w) => make(K, w))];
   it('河邊煙火：預備車是 6 節的普通，停得進六郷土手', () => {
     expect(K.line.cars!.spare).toBeLessThanOrEqual(K.line.cars!.platforms[K.events[0].place]);
     const e = K.events.find((v) => v.id === 'fireworks')!, t = eventPeriod(e);

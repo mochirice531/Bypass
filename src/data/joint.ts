@@ -98,7 +98,7 @@ export const JOINTS_EVENTS: JointEvent[] = [
     story: '元旦早上五點多，天還沒亮。要去三浦海岸看日出的人，擠在横浜，都要坐到金沢文庫再往南。在川崎大師參拜了一整晚的人，也正要回家。',
     tip: '京急本線一組要接成 8 節，大師線一組只有 4 節。同樣 8 節車，要給看日出的人，還是參拜的人？',
     source: '元旦有開往三浦海岸的加班車，大師線也有新年的班次，這些是真的。兩邊同時擠滿、共用同一批車與人數，都是遊戲的設計。',
-    split: { size: 4, cost: [2, 1] }, per: 9, best: 5, good: 7,
+    split: { size: 4, cost: [2, 1] }, per: 8, best: 5, good: 7,
     sides: {
       KK: {
         ...RULE, hour: 5, grace: 240, cars: 8, keep: true, id: 'sunrise-city-KK', name: '元旦清晨', place: 24, dirs: [1], park: {}, to: 36, rest: 200,

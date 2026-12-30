@@ -20,11 +20,11 @@ import { Systems } from './ui/Systems.tsx';
 import { Workshop } from './ui/Workshop.tsx';
 import { owns } from './ui/own.ts';
 import { openAny, Quests, takeTask, type Got } from './ui/Quests.tsx';
-import { quest } from './ui/tasks.ts';
+import { lineFor, quest } from './ui/tasks.ts';
 import { isTaskLink, readLink } from './data/taskFile.ts';
 import './ui/shell.css';
 import './ui/themes.css';
-import { cityNow, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
+import { cityNow, defOf, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
 import { resettle } from './ui/useJunction.ts';
 
 const RingGame = lazy(() => import('./RingGame.tsx').then((m) => ({ default: m.RingGame })));
@@ -45,7 +45,7 @@ const first = (): Page => {
   if (joint) return { at: 'joint', id: joint.id };
   if (query.get('page') === 'menu' || !(query.has('line') || query.has('view') || query.has('tools') || query.has('fresh'))) return { at: 'menu' };
   const id = asked && LINES[asked] ? asked : systemNow().first;
-  openLine(LINES[id]!.line.stations.length);
+  openLine(defOf(id).line.stations.length);
   return { at: 'line', id, round: 0 };
 };
 
@@ -54,11 +54,11 @@ export function App() {
   const [page, setPage] = useState<Page>(first);
   const menu = useCallback(() => setPage({ at: 'menu' }), []), city = useCallback(() => setPage({ at: 'city' }), []);
   const systems = useCallback(() => setPage({ at: 'system' }), []), enter = useCallback((id: SystemId) => { enterSystem(id); setPage({ at: 'city' }); }, []);
-  const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(LINES[id]!.line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
+  const line = useCallback((id: LineId, focus?: string) => { enterSystem(systemOf(id)); openLine(defOf(id).line.stations.length); setPage((p) => ({ at: 'line', id, focus, round: p.at === 'line' ? p.round + 1 : 0 })); }, []);
   /** 沙盒不換主線所在的系統 */
   const boxes = useCallback(() => setPage({ at: 'boxes' }), []), box = useCallback((id: LineId, bring?: Plan) => { openLine(LINES[id]!.line.stations.length); setPage({ at: 'box', id, bring }); }, []);
   const shop = useCallback((id?: OwnId) => setPage({ at: 'shop', id }), []);
-  const tasks = useCallback(() => setPage({ at: 'tasks' }), []), task = useCallback((id: string) => { openLine(LINES[quest(id)!.task.line]!.line.stations.length); setPage({ at: 'task', id }); }, []), [bad, setBad] = useState('');
+  const tasks = useCallback(() => setPage({ at: 'tasks' }), []), task = useCallback((id: string) => { openLine(lineFor(quest(id)!.task).line.stations.length); setPage({ at: 'task', id }); }, []), [bad, setBad] = useState('');
   const got = useCallback((g: Got) => { if ('error' in g) setBad(g.error); else { setBad(''); if ('task' in g) task(g.task); else box(g.line); } }, [task, box]);
   // 題目的連結：收下之後把網址清乾淨，重新整理才不會又跳回來
   useEffect(() => { const { hash } = location; if (!isTaskLink(hash)) return; history.replaceState(null, '', location.pathname + location.search); void readLink(hash).then((r) => takeTask(r, got)); }, [got]);
@@ -67,7 +67,7 @@ export function App() {
   if (page.at === 'line' && LINES[page.id]!.line.ring) return <LineContext value={LINES[page.id]!}><Suspense fallback={null}>
     <RingGame key={`${page.id}${page.round}`} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { dropLine(page.id); line(page.id); }} />
   </Suspense></LineContext>;
-  if (page.at === 'line') return <LineContext value={LINES[page.id]!}>
+  if (page.at === 'line') return <LineContext value={defOf(page.id)}>
     <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }

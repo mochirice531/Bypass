@@ -53,6 +53,8 @@ export interface Line {
   oneway?: Record<number, Dir>;
   /** 增建軌道上沒有月台的站，依大站分段；整段都不停的車走快車軌，停任何一站就走慢車軌；快車軌加蓋月台（hardware.platform）的站可以停。沒有寫就是有通過站的車都走快車軌 */
   slowOnly?: number[][];
+  /** 尖峰的人往反方向走的區間：從市區開往機場的支線，早上是進機場的人多。那幾段的「最擠」看另一個方向 */
+  against?: number[];
   /** 在地下的車站，施工較貴 */
   under?: number[];
 }

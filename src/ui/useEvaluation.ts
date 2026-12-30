@@ -43,7 +43,7 @@ const storeOf = (id: string) => { let s = stores.get(id); if (!s) for (const k o
 /** 在背景計算一整天。一次送一格，途中改了班表就放棄舊的、改算新的；算過的結果會留著。link 是直通車與另一條線的班表，沒有直通車時不給 */
 export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
   // 沙盒算過的結果另外放，才不會和主線混在一起
-  const { id: line, box, own: own1 } = useLine(), { results, shown, last, plans, keys } = storeOf(line + (own1?.rev ?? '') + (box ? '~box' : '')), tag = tuneKey(box);
+  const { id: line, box, own: own1, part } = useLine(), { results, shown, last, plans, keys } = storeOf(line + (part ? '~part' : '') + (own1?.rev ?? '') + (box ? '~box' : '')), tag = tuneKey(box);
   const [, bump] = useState(0), [error, setError] = useState(false);
   const worker = useRef<Worker | null>(null), busy = useRef<string | null>(null), pair = useMemo(() => (link ? pairOf(line, own, link) : null), [line, own, link]), plan = pair?.own ?? own, want = useRef({ plan, hour, own, link, box, tag });
   want.current = { plan, hour, own, link, box, tag };
@@ -55,7 +55,7 @@ export function useDay(own: Plan, hour: number, link?: LinkJob): Day {
     const { plan: p, hour: h, own: o, link: l, box: b } = want.current, slot = order(h).find((x) => !results.has(keyOf(p, x)));
     if (slot === undefined) return;
     busy.current = keyOf(p, slot); heavy.current = !!l; since.current = performance.now();
-    worker.current.postMessage({ id: 0, line, plan: o, slot, ...(l && { link: l }), ...(b && { box: b }), ...(own1 && { own: own1 }) });
+    worker.current.postMessage({ id: 0, line, plan: o, slot, ...(l && { link: l }), ...(b && { box: b }), ...(own1 && { own: own1 }), ...(part && { part }) });
   };
   /** 正在算的是兩條線一起的工作，比較久，過期了就不等 */ const heavy = useRef(false), /** 這一格什麼時候開始算 */ since = useRef(0);
   const wait = useRef<ReturnType<typeof setTimeout> | null>(null), redraw = () => { if (wait.current) clearTimeout(wait.current); wait.current = null; bump((v) => v + 1); };
@@ -111,8 +111,8 @@ export function useEvaluation(plan: Plan | null, period: PeriodId) {
   const [state, setState] = useState<(Evaluated & { period: PeriodId; tag: string }) | null>(null);
   const [error, setError] = useState(false);
   type Want = { plan: Plan; period: PeriodId; box?: Tune };
-  const { id: line, box, own } = useLine(), tag = tuneKey(box), worker = useRef<Worker | null>(null), busy = useRef(false), queued = useRef<Want | null>(null), sent = useRef<Want | null>(null);
-  const send = (v: Want) => { worker.current ??= start(); busy.current = true; sent.current = v; worker.current.postMessage({ id: 0, line, ...v, ...(own && { own }) }); };
+  const { id: line, box, own, part } = useLine(), tag = tuneKey(box), worker = useRef<Worker | null>(null), busy = useRef(false), queued = useRef<Want | null>(null), sent = useRef<Want | null>(null);
+  const send = (v: Want) => { worker.current ??= start(); busy.current = true; sent.current = v; worker.current.postMessage({ id: 0, line, ...v, ...(own && { own }), ...(part && { part }) }); };
   const start = () => {
     const w = open();
     w.onmessage = (e: MessageEvent<{ result: Result }>) => {
@@ -136,13 +136,13 @@ export function useEvaluation(plan: Plan | null, period: PeriodId) {
 
 /** 有追撞時，在另一個背景程序找適合加待避線的站。回傳 undefined 表示還在找 */
 export function useAdvice(shown: Evaluated | null, period: PeriodId, wanted: boolean, points: number): Advice | null | undefined {
-  const { id: line, box, own } = useLine(), [found, setFound] = useState<{ for: Result; advice: Advice | null } | null>(null), hint = useRef<number[]>([]), result = shown?.result;
+  const { id: line, box, own, part } = useLine(), [found, setFound] = useState<{ for: Result; advice: Advice | null } | null>(null), hint = useRef<number[]>([]), result = shown?.result;
   useEffect(() => {
     if (!shown || !wanted) return;
     const w = open();
     w.onmessage = (e: MessageEvent<{ advice: Advice | null }>) => { hint.current = e.data.advice?.stations.slice(1) ?? []; setFound({ for: shown.result, advice: e.data.advice }); w.terminate(); };
     w.onerror = () => { setFound({ for: shown.result, advice: null }); w.terminate(); };
-    w.postMessage({ id: 0, line, plan: shown.src, period, advise: shown.result, points, hint: hint.current, box, own });
+    w.postMessage({ id: 0, line, plan: shown.src, period, advise: shown.result, points, hint: hint.current, box, own, part });
     return () => w.terminate();
   }, [result, wanted, points]); // eslint-disable-line react-hooks/exhaustive-deps
   return !wanted ? null : found && found.for === result ? found.advice : undefined;
@@ -150,14 +150,14 @@ export function useAdvice(shown: Evaluated | null, period: PeriodId, wanted: boo
 
 /** 自動錯開：按下後在背景找，找到就交給 done；null 表示錯不開。找到一半改了班表就作廢 */
 export function useStagger(shown: Evaluated | null, period: PeriodId, done: (v: Staggered | null) => void): { busy: boolean; start: () => void } {
-  const { id: line, box, own } = useLine(), [wanted, setWanted] = useState<Plan | null>(null), src = shown?.src ?? null, latest = useRef(done), busy = !!wanted && wanted === src;
+  const { id: line, box, own, part } = useLine(), [wanted, setWanted] = useState<Plan | null>(null), src = shown?.src ?? null, latest = useRef(done), busy = !!wanted && wanted === src;
   latest.current = done;
   useEffect(() => {
     if (!busy || !shown) return;
     const w = open(), end = (v: Staggered | null) => { w.terminate(); setWanted(null); latest.current(v); };
     w.onmessage = (e: MessageEvent<{ staggered: Staggered | null }>) => end(e.data.staggered);
     w.onerror = () => end(null);
-    w.postMessage({ id: 0, line, plan: shown.src, period, stagger: shown.result, box, own });
+    w.postMessage({ id: 0, line, plan: shown.src, period, stagger: shown.result, box, own, part });
     return () => w.terminate();
   }, [busy]); // eslint-disable-line react-hooks/exhaustive-deps
   return { busy, start: () => setWanted(src) };
@@ -182,6 +182,6 @@ export function tryLine(def: LineDef, plan: Plan, limit: number, done: (e: Evalu
   const w = open(), end = (e: Evaluated | null) => { clearTimeout(t); w.terminate(); done(e); }, t = setTimeout(() => end(null), limit);
   w.onmessage = (e: MessageEvent<{ result: Result }>) => end(evaluated(planAt(plan, period), e.data.result));
   w.onerror = () => end(null);
-  w.postMessage({ id: 0, line: def.id, plan, slot: period, ...(def.own && { own: def.own }), ...(def.box && { box: def.box }) });
+  w.postMessage({ id: 0, line: def.id, plan, slot: period, ...(def.own && { own: def.own }), ...(def.box && { box: def.box }), ...(def.part && { part: def.part }) });
   return () => { clearTimeout(t); w.terminate(); };
 }

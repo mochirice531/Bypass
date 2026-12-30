@@ -9,7 +9,7 @@ import { waitOf } from '../core/goals.ts';
 import { figuresOf } from '../core/ringGoals.ts';
 import { fmt } from './text.ts';
 import type { Plan, Result } from '../core/types.ts';
-import { cityNow, fundOf, othersTrust, systemNow, type CitySave, type Summary } from './save.ts';
+import { cityNow, defOf, fundOf, othersTrust, systemNow, type CitySave, type Summary } from './save.ts';
 
 /** 這個系統做好的路線，由上到下 */
 export const built = () => systemNow().order.filter((id) => LINES[id]);
@@ -36,7 +36,7 @@ export const junctions = () => JUNCTIONS.filter((j) => j.lines.every((id) => bui
 export const junctionReady = (j: Junction, save = cityNow()) => j.lines.every((id) => (save.lines[id]?.best ?? 0) >= LINES[id]!.course.goals.length);
 /** 一條線還能用幾億，已扣掉跨線橫渡線佔的。free：全部開放時給滿 */
 export function roomOf(id: LineId, free = false, save: CitySave = cityNow()): number {
-  const def = LINES[id]!, p = save.lines[id], dues = JUNCTIONS.reduce((a, j) => a + (j.lines.includes(id) && save.links[j.id]?.built ? j.cost[j.lines.indexOf(id)] : 0), 0);
+  const def = defOf(id, save), p = save.lines[id], dues = JUNCTIONS.reduce((a, j) => a + (j.lines.includes(id) && save.links[j.id]?.built ? j.cost[j.lines.indexOf(id)] : 0), 0);
   return (free || p?.all ? mostTrust(def.course, def.events.length) : fundOf(def, save)) - (p ? spentOn(def.line, def.level.start.hardware, p.plan.hardware) : 0) - dues;
 }
 /** 開局的路線與城市事件都完成，就是完成這個系統 */
@@ -55,7 +55,7 @@ export function stateOf(def: LineDef, sum?: Summary): { name: string; value: str
   const peak = sum?.peak ?? def.opening;
   return { name: '最擠', value: `${peak}%`, bad: peak > 150 };
 }
-const now = (id: LineId) => { const s = stateOf(LINES[id]!, cityNow().lines[id]?.sum); return s.name ? `現在${s.name} ${s.value}` : s.value; };
+const now = (id: LineId) => { const s = stateOf(defOf(id), cityNow().lines[id]?.sum); return s.name ? `現在${s.name} ${s.value}` : s.value; };
 /** 這條線增加 pay 億、又（done）剛完成全部目標後，會多開放什麼。要在存檔之前呼叫 */
 export function opens(id: LineId, pay: number, done: boolean): string[] {
   const lines = built().filter((x) => x !== id && lacks(x) > 0 && lacks(x) <= pay).map((x) => `新路線：${LINES[x]!.line.name}開放了。`);
@@ -66,7 +66,7 @@ export function opens(id: LineId, pay: number, done: boolean): string[] {
 }
 /** 只推薦一條線，並說明理由：第一次玩、離城市事件最近的、還沒玩過的、最擠的 */
 export function recommend(): { id: LineId; why: string } | null {
-  const { lines } = cityNow(), open = playable(), left = open.filter((id) => (lines[id]?.best ?? 0) < LINES[id]!.course.goals.length), peak = (id: LineId) => LINES[id]!.meets ? 0 : lines[id]?.sum?.peak ?? LINES[id]!.opening;
+  const { lines } = cityNow(), open = playable(), left = open.filter((id) => (lines[id]?.best ?? 0) < LINES[id]!.course.goals.length), peak = (id: LineId) => LINES[id]!.meets ? 0 : lines[id]?.sum?.peak ?? defOf(id).opening;
   const { first, tutorial } = systemNow();
   if (tutorial && !Object.keys(lines).length && open.includes(first)) return { id: first, why: '第一次玩，從這條開始。' };
   const near = joints().filter((e) => !cityNow().joint[e.id]).flatMap((e) => e.lines.filter((id) => left.includes(id) && e.lines.every((x) => x === id || lineDone(x))).map((id) => ({ id, why: `再完成這條，就能挑戰城市事件「${e.name}」。` })))[0];

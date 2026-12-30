@@ -1,10 +1,10 @@
-import type { LineId } from '../data/line.ts';
+import type { LineDef, LineId } from '../data/line.ts';
 import type { Plan, Result } from '../core/types.ts';
 import { onRoute } from '../core/route.ts';
-import { LINES, UNLOCK } from '../data/lines/index.ts';
+import { UNLOCK } from '../data/lines/index.ts';
 import { FUND, money } from '../core/trust.ts';
 import { built, lacks, stateOf } from './city.ts';
-import { cityNow, fundOf } from './save.ts';
+import { cityNow, defOf, fundOf, type Summary } from './save.ts';
 import { unitOf } from '../core/cars.ts';
 import { LINE_INFO } from './NetMap.tsx';
 import { TrainMark } from './icons.tsx';
@@ -21,13 +21,13 @@ export function loadOf({ line }: { line: Parameters<typeof onRoute>[0] }, end: n
   return { n, peak: n && peak ? Math.round(peak) : null };
 }
 /** 共用軌道的線各一列。選了只是照亮，班表還是同一份 */
-function Routes({ now, look }: { now: LineId; look: Looking }) {
-  const def = LINES[now]!, { focus, onFocus, plan, result } = look, p = cityNow().lines[now];
+export function Routes({ def, look, own }: { def: LineDef; look: Looking; /** 主線的進度；沙盒沒有 */ own?: { best: number; sum?: Summary } | null }) {
+  const { focus, onFocus, plan, result } = look;
   return <>
     <h2>看哪一條線</h2>
     <p className="mute">這幾條線走同一段軌道，排在同一份班表裡。選一條只是照亮它的車，其他車照樣在跑。</p>
     <button aria-pressed={focus === null} onClick={() => onFocus(null)}>
-      <Badge id={now} /><b>全部一起看</b><small>目標 {p?.best ?? 0} / {def.course.goals.length}　額度 {money(fundOf(def))}</small><strong className={p?.sum && !p.sum.ok ? 'warn' : ''}>{stateOf(def, p?.sum).value}</strong>
+      <Badge id={def.id} /><b>全部一起看</b>{own && <><small>目標 {own.best} / {def.course.goals.length}　額度 {money(fundOf(def))}</small><strong className={own.sum && !own.sum.ok ? 'warn' : ''}>{stateOf(def, own.sum).value}</strong></>}
     </button>
     {def.routes!.map((r) => { const { n, peak } = loadOf(def, r.end, plan, result); return <button key={r.end} aria-pressed={focus === r.end} onClick={() => onFocus(focus === r.end ? null : r.end)}>
       <i className="code" style={{ background: r.color, color: r.ink }}>{r.code}</i><b>{r.name}</b><small>往 {def.line.stations[r.end].name}　每小時 {n} 班</small><strong>{peak === null ? '' : `${peak}%`}</strong>
@@ -39,10 +39,10 @@ function Routes({ now, look }: { now: LineId; look: Looking }) {
 export function LineList({ now, onPick, onCity, look }: { now: LineId; onPick: (id: LineId) => void; onCity: () => void; /** 目前的線和別的線共用軌道時才有 */ look?: Looking }) {
   const city = cityNow(), list = built().filter((id) => !look || id !== now);
   return <div className="lines">
-    {look && <Routes {...{ now, look }} />}
+    {look && <Routes def={defOf(now)} look={look} own={city.lines[now] ?? { best: 0 }} />}
     {list.length > 0 && <h2>換一條路線</h2>}
     {list.map((id) => {
-      const def = LINES[id]!, p = city.lines[id], lack = lacks(id), all = def.course.goals.length;
+      const def = defOf(id), p = city.lines[id], lack = lacks(id), all = def.course.goals.length;
       return <button key={id} disabled={lack > 0} aria-current={id === now} onClick={() => onPick(id)}>
         <Badge id={id} /><b>{def.line.name}{id === now && <em>目前</em>}</b>
         {lack > 0 ? <small>其他路線的{FUND.name}再多 {money(lack)}就開放（共 {money(UNLOCK[id]!)}）</small>

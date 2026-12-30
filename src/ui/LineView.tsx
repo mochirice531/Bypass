@@ -1,3 +1,4 @@
+import type { Burst } from './Chrome.tsx';
 import { Info } from './Info.tsx';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Dir, Line, Plan, Result, Train } from '../core/types.ts';
@@ -38,6 +39,9 @@ interface Props {
   airy?: boolean;
   /** 可以接的疏運標記 */
   marks?: { i: number; text: string; /** 任務的圖示 */ icon?: string; /** 已完成時的星數 */ stars?: number; /** 待避線的候選站 */ site?: boolean; /** 提示要照亮的那一個候選站 */ lit?: boolean; onOpen: (el: Element) => void }[];
+  /** 這一級卡在哪一段：標在路線上，點了直接去改 */ jam?: { i: number; text: string; label: string; onOpen: () => void } | null;
+  /** 這一級的混雜率上限：超過的格子畫黃線 */ cap?: number;
+  /** 剛解開的地方，閃一次光圈 */ burst?: Burst | null;
   /** 平行排列：上下相鄰的路線 */
   up?: LineId; down?: LineId; onLine?: (id: LineId) => void;
   /** 跨線橫渡線：可以蓋或已經蓋好才有 */ junction?: JunctionProp;
@@ -584,6 +588,8 @@ export const LineView = memo(function LineView(props: Props) {
     /** 增建的軌道接到同一段的哪個區間，沒有是 -1 */
     const before = (k: number) => (parentOf(line, k + 1) > p.a ? parentOf(line, k + 1) - 1 : -1), after = (k: number) => (k + 1 < p.z ? k + 1 : -1);
     return <>
+      {/* 點得到的車站墊一塊底，看得出是按鈕 */}
+      {!surge && l.map((i) => <rect key={`plate${i}`} className="plate" x={X(i) - 14} y={mid - d - 12} width={28} height={2 * d + 24} rx={7} />)}
       {rail(a0, mid - d, z0, mid - d, rails, 7)}{rail(a0, mid + d, z0, mid + d, rails, 7)}
       {/* 端點站後方的尾軌：掉頭，也停預備車 */}
       {[...(p.fork < 0 ? [[a0, -1]] : []), ...(isLeaf(line, p.z) ? [[z0, 1]] : [])].map(([a, m]) => <path key={a} d={`M${a} ${mid - d}L${a + m * 12} ${mid}H${a + m * (vert ? 30 : 37)}M${a} ${mid + d}L${a + m * 12} ${mid}`} fill="none" stroke="#000" strokeWidth={3} />)}
@@ -631,6 +637,7 @@ export const LineView = memo(function LineView(props: Props) {
     const { fill, text } = crowdShade(c.v);
     return <g key={k} className="st" aria-label={`${name} ${line.stations[parentOf(line, k + 1)].name}到${line.stations[k + 1].name} ${Math.round(c.v)}%`} {...activate((el) => onPick({ kind: 'section', i: k, service: c.service }, el))}>
       <title>{`${Math.round(c.v)}%`}</title><rect className="cell" x={b.x} y={b.y} width={b.w} height={b.h} rx={b.rim ? 2.5 : 0} stroke={b.rim ? '#fff' : undefined} style={{ fill, transitionDelay: `${(line.peakDir > 0 ? k : n - 2 - k) * 28}ms` }} />
+      {props.cap !== undefined && c.v >= props.cap + 0.5 && !!line.against?.includes(k) === (dir !== line.peakDir) && <rect className="past" x={b.x + (b.rim ? 1 : 0)} y={b.y + b.h - 3} width={b.w - (b.rim ? 2 : 0)} height={3} />}
       {!route && <text x={b.x + b.w / 2} y={b.y + b.h / 2 + 4.3} textAnchor="middle" fontSize={b.size ?? 12} fontWeight={b.rim ? 700 : 500} fill={text}>{Math.round(c.v)}</text>}
     </g>;
   };
@@ -699,11 +706,16 @@ export const LineView = memo(function LineView(props: Props) {
           : <><circle r={17} /><EventIcon id={mark.icon!} /></>}</g>)}
       {cross && crossP && (() => { const [x, y] = shot(crossP, linkX, linkC); return <LinkMark info={cross} at={`translate(${vert && cross.built ? x + cross.w / 2 : x},${y})`} onOpen={junction.onOpen} />; })()}
       {[...hits].map(([v, c]) => { const p = pieceAt(Math.ceil(v)), [x, y] = shot(p, X(v), M(p).mid); return <g key={v} className="clash" pointerEvents="none" transform={`translate(${x},${y})`}><circle r={22} /><rect x={-24} y={-43} width={48} height={18} rx={9} /><text y={-30} textAnchor="middle">撞線 {c}</text></g>; })}
+      {props.burst && <g key={props.burst.n} pointerEvents="none">{props.burst.at.map((v) => { const p = pieceAt(Math.ceil(v)), [x, y] = shot(p, X(v), M(p).mid); return <g key={v} transform={`translate(${x},${y})`}><circle className="burst" r={26} /></g>; })}</g>}
+      {props.jam && (() => {
+        const { i, text, label, onOpen } = props.jam, v = midOf(line, parentOf(line, i + 1), i + 1), p = pieceAt(i + 1), [x, y] = shot(p, X(v), M(p).mid), w = 24 + text.length * 8.4, r = L[row.get(p.a)!], [bx, by] = vert ? [W - cellW - w / 2 - 12, y] : [Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, x)), r.top + r.crowdY + RH / 2];
+        return <g className="jam" data-pop aria-label={label} {...activate(onOpen)}><title>{label}</title>{['halo', 'ring'].map((c) => <rect key={c} className={c} x={x - (vert ? 13 : step / 2)} y={y - (vert ? step / 2 : 13)} width={vert ? 26 : step} height={vert ? step : 26} rx={8} />)}<path d={vert ? `M${bx + w / 2 - 1} ${by - 6}l8 6l-8 6z` : `M${x - 6} ${by - 10}l6 -8l6 8z`} /><rect x={bx - w / 2} y={by - 11} width={w} height={22} rx={5} /><text x={bx} y={by + 4.5} textAnchor="middle">{text}</text></g>;
+      })()}
     </svg>
     {!vert && (zoomable || (showCrowd && (!tight || tools.has('dwell')))) && <div className="stripbar" style={{ top: (tree ? H - barH - 2 : surge ? L[0].plat + high + 22 : L[0].barY) * z }}><div>
       {minis}
       {showCrowd && strip === 'dwell' && <><span className="mute">單位：秒{lacking ? '。黑底是不夠上下車的站' : ''}</span>{!lacking && !inline && <Info>加號表示有列車在此待避，會停更久。</Info>}{refill}</>}
-      {showCrowd && strip === 'crowd' && <><span className="mute dots"><i />上不了車的人</span><Info label="圖上的圓點與顏色">一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，黑點是上不了車的人。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : inline ? '色帶上的數字是那一段的混雜率 %。' : '格子裡是混雜率 %。'}</Info></>}
+      {showCrowd && strip === 'crowd' && <><span className="mute dots"><i />上不了車的人</span><Info label="圖上的圓點與顏色">{props.cap !== undefined && '格子下緣有黃線，表示超過這一級的目標。'}一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，黑點是上不了車的人。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : inline ? '色帶上的數字是那一段的混雜率 %。' : '格子裡是混雜率 %。'}</Info></>}
       {zoomable && <span className="zoom" role="group" aria-label="縮放路線" title="按住 Ctrl 滾動滑鼠也能縮放，拖曳可以左右移動">
         {spreadBy > 1 && <><span className="mute">拖曳可以移動</span><button className="txt" onClick={() => zoomBy(1 / spreadBy)}>還原</button></>}
         <button className="txt" aria-label="縮小" disabled={spreadBy <= 1} onClick={() => zoomBy(1 / 1.3)}>−</button>

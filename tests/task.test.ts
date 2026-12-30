@@ -3,20 +3,20 @@ import { evaluatePeriod, planAt } from '../src/core/day.ts';
 import { breaks, mark, TASK, taskLine, type Task } from '../src/core/task.ts';
 import type { Plan } from '../src/core/types.ts';
 import { SAMPLES } from '../src/data/drafts.ts';
-import { LINES } from '../src/data/lines/index.ts';
+import { baseOf, LINES } from '../src/data/lines/index.ts';
 import { ownLine } from '../src/data/own.ts';
 import { isTaskLink, linkOf, openTask, packTask, readLink, readTaskFile, taskDraft } from '../src/data/taskFile.ts';
 import { TASKS } from '../src/data/tasks.ts';
 import { mix } from './day.ts';
-import { make, WAYS } from './ways.ts';
+import { KK_MAIN, make, WAYS } from './ways.ts';
 
-const run = (t: Task, p: Plan, base = LINES[t.line]!) => { const def = taskLine(base, t), am = evaluatePeriod(def, p, 'am'), r = t.period === 'am' ? am : evaluatePeriod(def, p, t.period, am); return mark(def, t, p, { plan: planAt(p, t.period), result: r }); };
+const run = (t: Task, p: Plan, base = baseOf(t.line, t.joined)) => { const def = taskLine(base, t), am = evaluatePeriod(def, p, 'am'), r = t.period === 'am' ? am : evaluatePeriod(def, p, t.period, am); return mark(def, t, p, { plan: planAt(p, t.period), result: r }); };
 describe('官方挑戰', () => {
   it.each(TASKS.map((t) => [t.title, t] as const))('%s：解法過得了，開局過不了，主線的解法也過不了', (_, t) => {
     expect([...t.text].length).toBeLessThanOrEqual(TASK.text); expect([...t.title].length).toBeLessThanOrEqual(TASK.title); expect('error' in openTask(JSON.parse(JSON.stringify(t)))).toBe(false);
     const a = run(t, t.answer!); expect(a.passed, JSON.stringify([a.blocked, a.values])).toBe(true);
     const s = run(t, t.start); expect(s.passed).toBe(false); expect(s.blocked).toBeNull();
-    const def = LINES[t.line]!, ways = WAYS[t.line]; if (ways) for (const w of ways.at(-1)!) expect(run(t, make(def, w)).passed, JSON.stringify(w)).toBe(false);
+    const def = baseOf(t.line, t.joined), ways = def.part ? KK_MAIN : WAYS[t.line]; if (ways) for (const w of ways.at(-1)!) expect(run(t, make(def, w)).passed, JSON.stringify(w)).toBe(false);
   }, 60000);
   /* R 的主線解法寫在 level.test.ts，不在 WAYS。拿掉蓋好的設施再試一次，才不是只因為多蓋而被擋 */
   it('淡水信義線主線最後一級的解法，過不了兩題', () => {

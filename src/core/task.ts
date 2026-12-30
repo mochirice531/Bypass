@@ -20,7 +20,7 @@ export interface Need { kind: NeedKind; max: number }
 export interface Limits { /** 比開局多用幾億；null 是不限 */ fund: number | null; /** 不能新蓋待避線與增建軌道 */ passing: boolean; /** 不能加新的車種 */ services: boolean }
 export interface Task {
   id: string; title: string; text: string; author: string;
-  line: LineId; draft?: Draft;
+  line: LineId; draft?: Draft; /** 有支線要接的路線：這一題用接進來以後的。沒有寫就是只有本線 */ joined?: true;
   /** 人數與車輛上限 */ tune: Tune; start: Plan;
   /** 看哪個時段的成績 */ period: PeriodId;
   limits: Limits; needs: Need[];

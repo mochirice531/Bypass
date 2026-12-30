@@ -21,13 +21,18 @@ const surge = (def: LineDef, e: SurgeEvent, p: Plan): SurgeBase => {
 };
 
 // 淡水信義線的事件另外有更仔細的測試（surge.*.test.ts）
-for (const id of Object.values(ORDER).flat().filter((x) => x !== 'R')) for (const event of LINES[id]?.surges ?? []) {
-  const def = LINES[id]!, ways = WAYS[id]!;
-  describe(`${def.line.name}：${event.name}`, () => {
-    /** 開局、第 2 級的每一種、最後一級的班表 */
-    const plans = [def.level.start.services.length ? def.level.start : make(def, ways[0][1]), ...ways[1].map((w) => make(def, w)), make(def, ways.at(-1)![0])];
+// 半路接上支線的路線（京急）有兩份：接上以前配只有本線的班表，接上以後配有支線的班表，和遊戲裡一樣。from 是那一份從第幾級的解法開始用
+const cases = Object.values(ORDER).flat().filter((x) => x !== 'R').flatMap((id) => {
+  const def = LINES[id], ways = WAYS[id]!, joined = def?.level.goals.findIndex((g) => g.joined) ?? -1;
+  if (!def) return [];
+  return def.early ? [{ def: def.early, ways: ways.slice(0, joined), from: 1, tag: '（接上支線前）' }, { def, ways, from: joined, tag: '' }] : [{ def, ways, from: 1, tag: '' }];
+});
+for (const { def, ways, from, tag } of cases) for (const event of def.surges ?? []) {
+  describe(`${def.line.name}：${event.name}${tag}`, () => {
+    /** 開局、第 2 級（或剛接上支線那一級）的每一種、最後一級的班表 */
+    const plans = [def.level.start.services.length ? def.level.start : make(def, ways[0][1]), ...ways[from].map((w) => make(def, w)), make(def, ways.at(-1)![0])];
     let bases: SurgeBase[], tips: ReturnType<typeof suggest>[], late: SurgeBase[];
-    beforeAll(() => { bases = plans.map((p) => surge(def, event, p)); tips = bases.map((b) => suggest(b)); late = ways.slice(2).flat().map((w) => surge(def, event, make(def, w))); }, 60000);
+    beforeAll(() => { bases = plans.map((p) => surge(def, event, p)); tips = bases.map((b) => suggest(b)); late = ways.slice(from + 1).flat().map((w) => surge(def, event, make(def, w))); }, 60000);
 
     it('人潮全部發生在事件時間內，車站與時段都在路線上', () => {
       expect(people(event)).toBeGreaterThan(1000);

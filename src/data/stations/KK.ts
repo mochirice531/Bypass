@@ -2,7 +2,7 @@ import type { Link } from '../links.ts';
 import { stations } from './stations.ts';
 
 /** 京急本線，品川到金沢文庫。站名、英文、里程（公里）：依維基百科整理。[站號, 站名, 英文, 與前站距離] */
-export const KK_STATIONS = stations([
+const MAIN: Parameters<typeof stations>[0] = [
   ['01', '品川', 'Shinagawa', 0],
   ['02', '北品川', 'Kita-shinagawa', 0.7],
   ['03', '新馬場', 'Shimbamba', 0.7],
@@ -40,7 +40,20 @@ export const KK_STATIONS = stations([
   ['47', '京急富岡', 'Keikyu Tomioka', 2.4],
   ['48', '能見台', 'Nokendai', 0.7],
   ['49', '金沢文庫', 'Kanazawa-bunko', 2.1],
-]);
+];
+/** 空港線，從京急蒲田往外排。兩座航廈的站名省略「ターミナル」 */
+const AIR: typeof MAIN = [
+  ['12', '糀谷', 'Kojiya', 0.9],
+  ['13', '大鳥居', 'Otorii', 1],
+  ['14', '穴守稲荷', 'Anamori-inari', 0.7],
+  ['15', '天空橋', 'Tenkubashi', 0.7],
+  ['16', '羽田空港第3', 'Haneda Airport Terminal 3', 1.2],
+  ['17', '羽田空港第1・第2', 'Haneda Airport Terminal 1・2', 2],
+];
+/** 分岔站是京急蒲田；空港線的第一站接在本線後面編號 */
+export const KK_FORK = 10, KK_BRANCH = MAIN.length;
+/** 只有本線，以及空港線接進來以後 */
+export const KK_STATIONS = stations(MAIN), KK_ALL = stations([...MAIN, ...AIR], { [KK_BRANCH]: KK_FORK });
 /** 平假名讀音，寫在站名牌上 */
 export const KK_KANA: Record<string, string> = {
   品川: 'しながわ', 北品川: 'きたしながわ', 新馬場: 'しんばんば', 青物横丁: 'あおものよこちょう', 鮫洲: 'さめず', 立会川: 'たちあいがわ', 大森海岸: 'おおもりかいがん',
@@ -49,11 +62,13 @@ export const KK_KANA: Record<string, string> = {
   神奈川新町: 'かながわしんまち', 京急東神奈川: 'けいきゅうひがしかながわ', 神奈川: 'かながわ', 横浜: 'よこはま', 戸部: 'とべ', 日ノ出町: 'ひのでちょう', 黄金町: 'こがねちょう',
   南太田: 'みなみおおた', 井土ヶ谷: 'いどがや', 弘明寺: 'ぐみょうじ', 上大岡: 'かみおおおか', 屏風浦: 'びょうぶがうら', 杉田: 'すぎた', 京急富岡: 'けいきゅうとみおか',
   能見台: 'のうけんだい', 金沢文庫: 'かなざわぶんこ',
+  糀谷: 'こうじや', 大鳥居: 'おおとりい', 穴守稲荷: 'あなもりいなり', 天空橋: 'てんくうばし', '羽田空港第3': 'はねだくうこうだいさん', '羽田空港第1・第2': 'はねだくうこうだいいち・だいに',
 };
-const JR: Link = { code: 'JR', name: 'JR 線', color: '#5C5C5C', ink: '#fff' }, KK = (name: string): Link => ({ code: 'KK', name, color: '#4FA8DC', ink: '#fff', ring: true }), SUB: Link = { code: '地下鐵', name: '横浜市營地下鐵藍線', color: '#5C5C5C', ink: '#fff' };
+const JR: Link = { code: 'JR', name: 'JR 線', color: '#5C5C5C', ink: '#fff' }, KK = (name: string): Link => ({ code: 'KK', name, color: '#4FA8DC', ink: '#fff', ring: true }), SUB: Link = { code: '地下鐵', name: '横浜市營地下鐵藍線', color: '#5C5C5C', ink: '#fff' }, MONO: Link = { code: 'MO', name: '東京單軌電車', color: '#5C5C5C', ink: '#fff' };
 /** 站名 → 可轉乘的路線 */
 export const KK_LINKS: Record<string, Link[]> = {
   品川: [JR], 京急蒲田: [KK('空港線')], 京急川崎: [KK('大師線'), JR], 八丁畷: [JR], 京急東神奈川: [JR], 横浜: [JR, SUB], 上大岡: [SUB], 金沢文庫: [KK('逗子線、久里浜線方向')],
+  天空橋: [MONO], '羽田空港第3': [MONO], '羽田空港第1・第2': [MONO],
 };
 /** 車站小知識：依維基百科改寫，只寫確定的內容 */
 export const KK_FACTS: Record<string, string> = {
@@ -69,4 +84,8 @@ export const KK_FACTS: Record<string, string> = {
   南太田: '慢車可以停到旁邊，讓快車先走。',
   上大岡: '可以轉乘地下鐵，快車和慢車在這裡同時靠站。',
   金沢文庫: '車庫在附近。4 節的車在這裡接上 8 節的車，變成 12 節。',
+  穴守稲荷: '站名來自附近的穴守稲荷神社。',
+  天空橋: '可以轉乘東京單軌電車。',
+  '羽田空港第3': '全名是「羽田空港第3ターミナル」，國際線多半在這座航廈。',
+  '羽田空港第1・第2': '全名是「羽田空港第1・第2ターミナル」，空港線的終點，也是空港線最多人的車站。',
 };

@@ -1,6 +1,7 @@
 import { Info } from './Info.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HOUR } from '../core/params.ts';
+import { play } from './sound.ts';
 import { setPlaying, setRate, setTime, useClock, usePlaying, useRate, useSkim, useTime } from './clock.ts';
 import { PauseIcon, PlayIcon } from './icons.tsx';
 
@@ -24,6 +25,21 @@ export function ClockPanel({ when }: { when: string }) {
     <label className="row">現在是平日{when}<input type="range" min={0} max={HOUR - 1} step={30} value={time} onChange={(e) => setTime(+e.target.value)} /></label>
     <div className="row"><small>換時段，拖動下方的曲線。</small><Info>路線檢視從早走到晚，走完從清晨重來；編排班表時，停在這個時段的一小時裡循環。</Info></div>
   </>;
+}
+
+/** 在路線圖上閃一次的光圈。n 換了才會再閃 */
+export interface Burst { n: string; at: number[] }
+/** 撞線出現時提醒一聲；全部解開時響一聲，並回傳原本撞線的地方。id 換了（換時段、進疏運）就重新開始比 */
+export function useClash(id: string, at: number[] | null): Burst | null {
+  const old = useRef<{ id: string; at: number[] } | null>(null), [burst, setBurst] = useState<Burst | null>(null), key = at?.join();
+  useEffect(() => {
+    if (!at) return;
+    const was = old.current; old.current = { id, at };
+    if (!was || was.id !== id) { setBurst(null); return; }
+    if (was.at.length && !at.length) { play('fixed'); setBurst((b) => ({ n: `${id}${+(b?.n.slice(id.length) ?? 0) + 1}`, at: was.at })); }
+    else if (at.length) { setBurst(null); if (!was.at.length) play('warn'); }
+  }, [id, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return burst;
 }
 
 /** 混雜率跟著月台上的人一起降下來，到慶祝時才停 */

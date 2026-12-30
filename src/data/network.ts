@@ -4,7 +4,7 @@ export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'lo
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
 /** 玩家在路線工坊做的路線：只給沙盒與題目用，沒有主線的進度與路網圖，不屬於任何系統 */
 export type OwnId = `u-${string}`;
-export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'HA' | 'DS' | 'TB' | 'ML' | 'JO';
+export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'DS' | 'TB' | 'ML' | 'JO';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -20,7 +20,7 @@ export interface NetLine {
 }
 export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 }, osaka: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', HA: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
 export const isOwn = (id: string): id is OwnId => id.startsWith('u-');
 
@@ -63,15 +63,12 @@ export const NETWORK: Record<LineId, NetLine> = {
   // 桃園機場捷運：台北在右上，中壢在左下
   A: net('A', '台北車站 三重 新北產業園區 新莊副都心 泰山 泰山貴和 體育大學 長庚醫院 林口 山鼻 坑口 機場第一航廈 機場第二航廈 機場旅館 大園 橫山 領航 高鐵桃園站 桃園體育園區 興南 環北 老街溪',
     '1140,130,n 1064,130,s 988,130,n 912,130,s 836,130,n 760,130,s @730,130 690,170,se 640,220,se 590,270,se 540,320,se 490,370,se 440,420,se 390,470,se 340,520,se @320,540 320,580,e 320,632,e 320,684,e 320,736,e 320,788,e 320,840,e @320,870 280,910,se 220,910,s'),
-  // 京急本線：品川在右上，往下經過川崎、横浜，金沢文庫在左下
-  KK: net('KK', '品川 北品川 新馬場 青物横丁 鮫洲 立会川 大森海岸 平和島 大森町 梅屋敷 京急蒲田 雑色 六郷土手 京急川崎 八丁畷 鶴見市場 京急鶴見 花月総持寺 生麦 京急新子安 子安 神奈川新町 京急東神奈川 神奈川 横浜 戸部 日ノ出町 黄金町 南太田 井土ヶ谷 弘明寺 上大岡 屏風浦 杉田 京急富岡 能見台 金沢文庫',
-    '900,60,w 900,96,w 900,132,w 900,168,w 900,204,w 900,240,w 900,276,w 900,312,w 900,348,w 900,384,w 900,420,w @900,436 866,470,nw 832,504,nw 798,538,nw 764,572,nw 730,606,nw 696,640,nw @676,660 642,660,n 588,660,n 534,660,n 484,660,n 430,660,n 330,660,n 266,660,n 200,660,n @170,660 @140,690 140,712,e 140,740,e 140,768,e 140,796,e 140,824,e 140,852,e 140,880,e 140,908,e 140,936,e 140,964,e 140,992,e 140,1020,e'),
-  // 空港線：機場在右下，往上到品川、往左下到横浜的一段和本線並排
-  HA: net('HA', '羽田空港第1・第2 羽田空港第3 天空橋 穴守稲荷 大鳥居 糀谷 京急蒲田 平和島 青物横丁 品川 京急川崎 京急鶴見 神奈川新町 京急東神奈川 横浜',
-    '1060,620,e 1060,576,e 1060,532,e @1060,510 1026,476,ne 998,448,ne @970,420 958,420,n 914,420,e 914,312,e 914,168,e 914,60,e >6 @914,442 808,548,se 706,650,se @682,674 430,674,s 330,674,s 200,674,s', [9, 14]),
+  // 京急本線：品川在右上，往下經過川崎、横浜，金沢文庫在左下；空港線從京急蒲田往右下，機場在右邊
+  KK: net('KK', '品川 北品川 新馬場 青物横丁 鮫洲 立会川 大森海岸 平和島 大森町 梅屋敷 京急蒲田 雑色 六郷土手 京急川崎 八丁畷 鶴見市場 京急鶴見 花月総持寺 生麦 京急新子安 子安 神奈川新町 京急東神奈川 神奈川 横浜 戸部 日ノ出町 黄金町 南太田 井土ヶ谷 弘明寺 上大岡 屏風浦 杉田 京急富岡 能見台 金沢文庫 糀谷 大鳥居 穴守稲荷 天空橋 羽田空港第3 羽田空港第1・第2',
+    '900,78,w 900,111,w 900,144,w 900,177,w 900,210,w 900,243,w 900,276,w 900,312,w 900,348,w 900,384,w 900,420,w @900,436 866,470,nw 832,504,nw 798,538,nw 764,572,nw 730,606,nw 696,640,se @676,660 642,660,n 588,660,n 534,660,n 484,660,n 430,660,n 330,660,n 266,660,n 200,660,n @170,660 @140,690 140,712,e 140,740,e 140,768,e 140,796,e 140,824,e 140,852,e 140,880,e 140,908,e 140,936,e 140,964,e 140,992,e 140,1020,e >10 @920,420 948,448,ne 976,476,ne 1004,504,ne @1020,520 1020,560,e 1020,604,e 1020,648,e'),
   // 大師線：從京急川崎往右下
   DS: net('DS', '京急川崎 港町 鈴木町 川崎大師 東門前 大師橋 小島新田',
-    '818,558,s 850,590,ne 882,622,ne 914,654,ne 946,686,ne 978,718,ne 1010,750,ne'),
+    '808,548,s 850,590,ne 882,622,ne 914,654,ne 946,686,ne 978,718,ne 1010,750,ne', [0]),
   // 舊金山灣區捷運：舊金山在左下，過了海灣往右上、右下分開
   // 倫敦大都會線：市區在右下，往左上出城，往 Uxbridge 的支線往下
   ML: net('ML', "Aldgate Liverpool_Street Moorgate Barbican Farringdon King's_Cross Euston_Square Great_Portland_St Baker_Street Finchley_Road Wembley_Park Preston_Road Northwick_Park Harrow-on-the-Hill North_Harrow Pinner Northwood_Hills Northwood Moor_Park Rickmansworth Chorleywood Chalfont_&_Latimer Amersham Chesham Croxley Watford West_Harrow Rayners_Lane Eastcote Ruislip_Manor Ruislip Ickenham Hillingdon Uxbridge",

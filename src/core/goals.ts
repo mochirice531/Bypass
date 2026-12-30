@@ -80,7 +80,7 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
   const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
   let achieved = 0;
   for (const g of level.goals) {
-    if (peak > g.peak || (g.far && far > g.far) || (g.wait && wait > g.wait) || (g.reserve && reserve < g.reserve)) break;
+    if ((g.joined && !line.parent) || peak > g.peak || (g.far && far > g.far) || (g.wait && wait > g.wait) || (g.reserve && reserve < g.reserve)) break;
     achieved++;
   }
   const next = level.goals[achieved];
@@ -89,8 +89,9 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
 /** 離目標 g 還差什麼 */
 export function gapText(line: Line, level: Level, plan: Plan, r: Result, g: Goal): string {
   const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
+  if (g.joined && !line.parent) return '這一段排好了，支線可以接進來了。';
   if (peak > g.peak && r.peak) {
-    const s = r.peak.section, u = parentOf(line, s + 1), [a, b] = line.peakDir > 0 ? [u, s + 1] : [s + 1, u];
+    const s = r.peak.section, u = parentOf(line, s + 1), [a, b] = line.peakDir > 0 !== !!line.against?.includes(s) ? [u, s + 1] : [s + 1, u];
     return `最擠的是${plan.services[r.peak.service].name}，${line.stations[a].name}到${line.stations[b].name} ${peak}%。目標是 ${g.peak}%。`;
   }
   if (g.far && far > g.far) return `不擠了，但${level.far.label}平均要 ${far.toFixed(1)} 分，目標是 ${g.far} 分。`;

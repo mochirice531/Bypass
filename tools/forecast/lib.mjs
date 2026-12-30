@@ -6,8 +6,11 @@ export { EARLY, SHAPE };
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 /** 欄位的意思見 src/core/forecast.ts；id、title、notes 寫進產生的檔案 */
-export function forecast({ id, title, notes, ...rest }) {
-  const { rows } = rest, n = rows.length, { hours, back, ahead } = run(rest);
+export function forecast({ id, title, notes, ...rest }) { write({ id, title, notes, rows: rest.rows }, run(rest)); }
+export { run };
+/** 把算好的各小時寫成檔案。合併好幾份推估時直接用它 */
+export function write({ id, title, notes, rows }, { hours, back, ahead }) {
+  const n = rows.length;
   fs.writeFileSync(new URL(`../../src/data/flow/${id}.ts`, import.meta.url), `/**
  * ${title}的客流，是推估的：沒有公開從哪一站到哪一站的人數。
  * 編號從 0 開始，共 ${n} 站。

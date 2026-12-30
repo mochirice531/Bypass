@@ -11,7 +11,7 @@ import { Badge } from './LineList.tsx';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
 import { NetTrains } from './NetTrains.tsx';
 import type { SyncTask } from '../data/sync.ts';
-import { cityNow, fundOf, saw, systemNow } from './save.ts';
+import { cityNow, defOf, fundOf, saw, systemNow } from './save.ts';
 import { SyncCard } from './Sync.tsx';
 import { play } from './sound.ts';
 
@@ -58,7 +58,7 @@ export function City({ onLine, onJoint, onSystems }: { /** 回到選擇鐵路系
 }
 
 function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: string; fresh: boolean; ask: boolean; go: (id: LineId) => void; onLine: (id: LineId, station?: string) => void }) {
-  const def = LINES[pick]!, p = cityNow().lines[pick], state = stateOf(def, p?.sum), lack = lacks(pick), info = LINE_INFO[pick], stars = def.events.map((e) => p?.records[e.id]?.grade ?? 0), goals = goalsOf(pick);
+  const def = defOf(pick), p = cityNow().lines[pick], state = stateOf(def, p?.sum), lack = lacks(pick), info = LINE_INFO[pick], stars = def.events.map((e) => p?.records[e.id]?.grade ?? 0), goals = goalsOf(pick);
   /** 跨線橫渡線：兩條線都完成後才出現 */ const j = junctions().find((x) => x.lines.includes(pick)), link = j && cityNow().links[j.id];
   return <aside className="city-card" aria-live="polite" style={{ '--line': info.color, '--on-line': info.ink } as React.CSSProperties}>
     <div className="city-name"><Badge id={pick} /><h2>{def.line.name}<small>{def.line.name2}</small></h2></div>
@@ -106,7 +106,7 @@ function Whole({ onLook }: { onLook: (l: Look) => void }) {
   const more = done ? joints().find((e) => (city.joint[e.id]?.grade ?? 0) < 3) : undefined, line = done && !more ? playable().find((id) => !lineDone(id)) : undefined;
   return <aside className="city-card" aria-live="polite" style={{ '--line': done ? '#FFD400' : '#333', '--on-line': done ? '#111' : '#fff' } as React.CSSProperties}>
     <div className="city-name"><h2>{done ? `${sys.short}完成` : `完成${sys.short}`}<small>{done ? sys.done : `${opening().length} 條路線達成全部目標${sys.finale ? `，再完成 ${sys.finale} 件城市事件` : ''}`}</small></h2></div>
-    <dl className="city-lines">{opening().map((id) => { const def = LINES[id]!, p = city.lines[id], g = goalsOf(id); return <div key={id}><dt><button onClick={() => onLook({ line: id })}><Badge id={id} />{def.line.name}</button></dt><dd>{p?.sum?.ok && !def.meets ? <><small>最擠</small> {def.opening} → <b>{p.sum.peak}%</b></> : <small>還沒改善</small>}<small className={g.best >= g.all ? 'ok' : ''}>目標 {g.best} / {g.all}</small></dd></div>; })}
+    <dl className="city-lines">{opening().map((id) => { const def = defOf(id), p = city.lines[id], g = goalsOf(id); return <div key={id}><dt><button onClick={() => onLook({ line: id })}><Badge id={id} />{def.line.name}</button></dt><dd>{p?.sum?.ok && !def.meets ? <><small>最擠</small> {def.opening} → <b>{p.sum.peak}%</b></> : <small>還沒改善</small>}<small className={g.best >= g.all ? 'ok' : ''}>目標 {g.best} / {g.all}</small></dd></div>; })}
       {joints().map((e) => <div key={e.id}><dt><button onClick={() => onLook({ joint: e })}>{e.lines.map((id) => <Badge key={id} id={id} />)}{e.name}</button></dt><dd><Stars n={city.joint[e.id]?.grade ?? 0} /></dd></div>)}
       {syncs().map((t) => <div key={t.id}><dt><button onClick={() => onLook({ sync: t })}>{t.lines.map((id) => <Badge key={id} id={id} />)}{t.name}</button></dt><dd><small className={city.sync?.[t.id]?.done ? 'ok' : ''}>{city.sync?.[t.id]?.done ? '完成' : '還沒完成'}</small></dd></div>)}</dl>
     {done && sys.finale > 0 && <p>其他路線、更高的星數與進階要求都還可以繼續。</p>}

@@ -7,7 +7,7 @@ import { stopsAt } from './core/route.ts';
 import type { Goal, LineId } from './data/line.ts';
 import { AIRPORT, GAP_AT, isSlots, KINDS, NARA, OPEN, planFrom, planOf, readSlots, SAKURAJIMA, STOP_AT, WAKAYAMA, type Kind, type Slot } from './data/lines/JO.ts';
 import { Board, PICT } from './ui/Board.tsx';
-import { Popover } from './ui/Chrome.tsx';
+import { Popover, useClash } from './ui/Chrome.tsx';
 import { opens, sumOf } from './ui/city.ts';
 import { calm } from './ui/clock.ts';
 import { conflictSummary, Diagram, LineKey } from './ui/Diagram.tsx';
@@ -148,6 +148,12 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     return { text: best >= ALL ? '晚上也做到了。' : `${verdict.v.message}${goal.teach}。` };
   })();
 
+  useClash(`${def.id}${when}`, shown && !pending ? shown.result.conflicts.map((c) => c.at) : null);
+  /** 完成整條線的獎勵：自己排出來的停車案內圖 */
+  const [trophy, setTrophy] = useState(false), finished = !!win && win.to >= ALL && win.from < ALL;
+  useEffect(() => { if (!finished) return; const id = setTimeout(() => setTrophy(true), 2200); return () => clearTimeout(id); }, [finished]);
+  /** 頁尾平常的四個數字裡沒有、這一級卻要看的：先寫沒做到的那一項 */
+  const pin = items.filter(([k]) => k === 'far' || k === 'small').sort(([a], [b]) => +lacks.includes(b) - +lacks.includes(a))[0], narrow = width < 700;
   const problems = shown && diagram ? conflictSummary(shape, shown.plan, shown.result, dir) : [], hits = shown?.result.conflicts.filter((c) => c.dir === dir).length ?? 0;
   const pick = pop?.kind === 'station' ? pop.i : null, name = (i: number) => line.stations[i].name, peak = shown && ringPeak(shape, shown.result);
   const Ends = () => <div className="away"><h3>從環上直達郊外</h3>{ENDS.map(([k, to, hub]) => {
@@ -160,7 +166,7 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
       <button className="badge" data-pop aria-label={`${line.name}，換一條路線`} title="換一條路線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => show({ kind: 'lines' }, e.currentTarget)}><span className="logo" aria-hidden="true">{line.code}</span><span className="names"><h1>{line.name}</h1><small lang="ja">{line.name2}</small></span></button>
       <div className="sign" role="group" aria-label="時段">{([['am', '早上', 'Morning'], ['pm', '晚上', 'Evening']] as const).map(([id, text, en]) => <button key={id} aria-label={text} aria-pressed={when === id} disabled={id === 'pm' && best < MORNING} title={id === 'pm' && best < MORNING ? `達成早上${num(MORNING)}級後開放` : undefined} onClick={() => turn(id)}><span>{text}<small>{en}</small></span><ArrowIcon /></button>)}</div>
       <div className="tools">
-        <button className="ico" aria-label="運行圖" title="運行圖" aria-pressed={diagram} onClick={() => { setDiagram(!diagram); setPop(null); }}><DiagramIcon /></button>
+        <button className="ico wide named" aria-label="運行圖" title="運行圖" aria-pressed={diagram} onClick={() => { setDiagram(!diagram); setPop(null); }}><DiagramIcon /><span>運行圖</span></button>
         <button className="ico" aria-label={running ? '暫停列車' : '繼續行駛'} title={running ? '暫停列車' : '繼續行駛'} onClick={() => setRunning(!running)}>{running ? <PauseIcon /> : <PlayIcon />}</button>
         <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={pop?.kind === 'menu'} onClick={(e) => show({ kind: 'menu' }, e.currentTarget)}><MenuIcon /></button>
       </div>
@@ -197,11 +203,12 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
         <div className="big" title={when === 'am' ? '從郊外來、要去環上的人，一小時有多少人得在天王寺換車' : '從環上回郊外的人，一小時有多少人得在天王寺換車'}><dt>要換車</dt><dd className={over('change')}>{f ? fmt(f.change) : '—'}<small> 人</small></dd></div>
         <div className="big" title="想繼續繞，搭的車卻離開了環，一小時有多少人"><dt>被甩出去</dt><dd className={over('thrown')}>{f ? fmt(f.thrown) : '—'}<small> 人</small></dd></div>
         <div><dt>最擠</dt><dd className={over('peak')}><button title={peak ? `${name(peak.section)}到${name(peak.section + 1)}，按一下轉過去` : undefined} onClick={() => { if (peak) { setDiagram(false); setLook((l) => ({ i: peak.section, n: l.n + 1 })); } }}>{f ? f.peak : '—'}%</button></dd></div>
-        <div><dt>列車</dt><dd className={over('reserve')}>{shown?.result.fleet ?? '—'}<small> / {level.fleet}</small></dd></div>
+        {pin && f && <div title={pin[1]}><dt>{pin[0] === 'far' ? '空港到大阪' : '三個小站'}</dt><dd className={over(pin[0])}>{fmt1(f[pin[0]])}<small> / {fmt1(goal[pin[0]]!)} 分</small></dd></div>}
+        {!(narrow && pin && !lacks.includes('reserve')) && <div><dt>列車</dt><dd className={over('reserve')}>{shown?.result.fleet ?? '—'}<small> / {level.fleet}</small></dd></div>}
       </dl>
     </footer>
 
-    {poster && <Poster plan={planAm} onClose={() => setPoster(false)} />}
+    {(poster || trophy) && <Poster plan={planAm} won={trophy} onClose={() => { setPoster(false); setTrophy(false); }} />}
     {tour >= 0 && ready && shown && !pop && !win && !diagram && !tuning && (() => { const l = tourOf(fmt(Math.round((f?.change ?? 0) / 100) * 100), fmt(course.goals[0].change!)); return <Spotlight key={tour} hint={l[tour]} step={[tour + 1, l.length]} onSkip={endTour} onClose={() => (tour + 1 < l.length ? setTour(tour + 1) : endTour())} />; })()}
     {pop && <Popover rect={pop.rect} onClose={() => setPop(null)} board={pop.kind === 'menu'} label={{ menu: '選單', goals: '目標', lines: '換一條路線', cell: '換一格', station: '車站' }[pop.kind]}>
       {pop.kind === 'lines' && <LineList now={def.id} onPick={(id) => { setPop(null); if (id !== def.id) onSwitch(id); }} onCity={onCity} />}

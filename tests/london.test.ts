@@ -9,6 +9,8 @@ import { turnAt } from '../src/core/hardware.ts';
 import { spentOn } from '../src/core/trust.ts';
 import type { Service } from '../src/core/types.ts';
 import { LINES } from '../src/data/lines/index.ts';
+import { refit } from '../src/core/join.ts';
+import { turnSpots } from '../src/core/hardware.ts';
 import { make, WAYS, type Way } from './ways.ts';
 
 const D = LINES.ML!, S = [11, 12], N = [14, 15, 16, 17], ALL = [...S, ...N];
@@ -58,6 +60,20 @@ describe('快車軌', () => {
     expect(setLane(w, N, true, D.line, [15]).skip).toEqual([14, 16, 17]); expect(laneParts(setLane(w, N, true, D.line, [15]), D.line, [15])[1].fast).toBe(true); expect(setLane(w, N, true, D.line, N).skip).toEqual(N);
   });
   it('別的路線沒有這條規則', () => { for (const d of Object.values(LINES)) if (d.id !== 'ML') expect(d.line.slowOnly, d.id).toBeUndefined(); });
+});
+describe('照真實軌道圖的道岔', () => {
+  const hw = D.level.start.hardware, turn = (i: number, side: 'from' | 'to') => turnAt(D.line, hw, i, side)?.kind;
+  it('開局就能在 Moorgate、Baker Street、Harrow、Rayners Lane 折返；Wembley Park 靠旁邊的機廠', () => {
+    expect([turn(2, 'from'), turn(8, 'from'), turn(13, 'to'), turn(27, 'to')]).toEqual(['loop', 'loop', 'siding', 'siding']); expect(turnSpots(D.line, hw, 'from')).toEqual(expect.arrayContaining([2, 8, 10])); expect(turnSpots(D.line, hw, 'to')).toEqual(expect.arrayContaining([10, 13, 19, 27]));
+    for (const i of [1, 3, 5, 9, 11]) expect([turn(i, 'from'), turn(i, 'to')], D.line.stations[i].name).toEqual([undefined, undefined]);
+  });
+  it('只開到 Rayners Lane 的區間車，不蓋東西就能開', () => { const { v } = am({ run: [['full', 6], ['short', 4], ['express-w', 4], ['express-a', 4], ['express-c', 2]] }); expect(v.blocked).not.toBe('turn'); }, 30000);
+  it('全部目標都不必蓋東西', () => { for (const l of WAYS.ML!) for (const w of l) expect(w.hw).toBeUndefined(); });
+  it('舊進度換成新的軌道，玩家自己蓋的留著，額度不多不少；換過的不再動', () => {
+    const old = { ...hw, points: { ...D.was!, 5: 'siding' as const }, passing: [4], platform: [15] }, p = refit(D, { ...D.level.start, hardware: old });
+    expect(p.hardware.points).toEqual({ ...hw.points, 5: 'siding' }); expect(p.hardware.passing).toEqual([2, 4, 8]); expect(p.hardware.platform).toEqual([2, 8, 15]); expect(refit(D, p)).toBe(p);
+    expect(spentOn(D.line, hw, p.hardware)).toBe(spentOn(D.line, { ...old, points: D.was!, passing: [], platform: [] }, old));
+  });
 });
 describe('球場散場', () => {
   const e = D.events[0], t = eventPeriod(e), l = D.lineOf(t);

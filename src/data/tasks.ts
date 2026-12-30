@@ -3,12 +3,12 @@ import type { Task } from '../core/task.ts';
 import { perHour } from '../core/timetable.ts';
 import type { Plan, Service } from '../core/types.ts';
 import type { Template } from './line.ts';
-import { LINES } from './lines/index.ts';
+import { baseOf } from './lines/index.ts';
 
 type Own = 'R' | 'BL' | 'KK';
 /** 開局的軌道不動，只換車種與班次 */
-const plan = (id: Own, ...run: [Template, number, Partial<Service>?][]): Plan => { const def = LINES[id]!; return { hardware: def.level.start.hardware, services: run.map(([t, n, o]) => ({ ...def.templates[t], id: t, ...o, departs: perHour(n) })) }; };
-const make = (id: string, line: Own, title: string, text: string, tune: Partial<Task['tune']>, more: Pick<Task, 'needs' | 'limits' | 'answer'> & Partial<Task>): Task => ({ id, line, title, text, author: 'bypass', tune: { ...plainTune(LINES[line]!), ...tune }, start: LINES[line]!.level.start, period: 'am', ...more });
+const plan = (id: Own, ...run: [Template, number, Partial<Service>?][]): Plan => { const def = baseOf(id); return { hardware: def.level.start.hardware, services: run.map(([t, n, o]) => ({ ...def.templates[t], id: t, ...o, departs: perHour(n) })) }; };
+const make = (id: string, line: Own, title: string, text: string, tune: Partial<Task['tune']>, more: Pick<Task, 'needs' | 'limits' | 'answer'> & Partial<Task>): Task => ({ id, line, title, text, author: 'bypass', tune: { ...plainTune(baseOf(line)), ...tune }, start: baseOf(line).level.start, period: 'am', ...more });
 const bare = { fund: 0, passing: true, services: false };
 /**
  * 官方挑戰：和玩家出的題目用同一套格式。數字由試算訂出，主線最後一級的解法都過不了（tests/task.test.ts），要重新想。

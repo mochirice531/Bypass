@@ -25,8 +25,7 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   A: { code: 'A', name: '機場捷運', color: '#7B3F98', ink: '#FFFFFF' },
   // 京急的站號不分路線都是淺藍圈，圈的顏色是近似值，為了看得清楚調深一點
   KK: { code: 'KK', name: '京急本線', color: '#1C7FB6', ink: '#FFFFFF', ring: '本線' },
-  // 空港線與大師線的標誌現實中也是淺藍圈，這兩個顏色是遊戲用來分辨的
-  HA: { code: 'KK', name: '京急空港線', color: '#0E8F8A', ink: '#FFFFFF', ring: '空港' },
+  // 大師線的標誌現實中也是淺藍圈，這個顏色是遊戲用來分辨的
   DS: { code: 'KK', name: '京急大師線', color: '#C2185B', ink: '#FFFFFF', ring: '大師' },
   // 現實中四條線各有顏色，這是代表整條幹線的顏色
   ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF', plain: true },
@@ -154,7 +153,7 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
               <g key={t.i} className={`net-tag ${m}`} transform={`translate(${t.x} ${t.y}) scale(${tagScale})`}>
                 {info.ring ? <><circle className="net-ring" r={TAG / 2 - 1.75} stroke={m === 'dim' ? info.color : color(id)} />
                   <text className="hk" y="3.8" fill={m === 'pale' ? '#6B675F' : m === 'locked' ? '#333' : info.color}>{info.code}</text>
-                  <text className="net-short" lang="ja" y={nameOver(id, t) ? -TAG / 2 - 4 : TAG / 2 + 12} fill={m === 'pale' ? '#6B675F' : '#111'}>{info.ring}</text></>
+                  <text className="net-short" lang="ja" y={nameOver(id, t) ? -TAG / 2 - 4 : TAG / 2 + 12} fill={m === 'pale' ? '#6B675F' : '#111'}>{LINES[id]?.routes?.find((r) => r.end === t.i)?.name.replace('京急', '') ?? info.ring}</text></>
                   : own ? <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={own.color} /><text y="5" fill={own.ink}>{own.code}</text></>
                   : <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={m === 'dim' ? info.color : color(id)} />
                     {info.plain ? <path d={TRAIN} fillRule="evenodd" transform="scale(.75) translate(-12 -12)" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink} /> : <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text>}</>}

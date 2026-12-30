@@ -3,6 +3,7 @@ import { checks, object, whole } from '../core/check.ts';
 import { awake } from '../core/day.ts';
 import type { Plan } from '../core/types.ts';
 import type { LineDef, LineId } from '../data/line.ts';
+import { joinPlan, refit } from '../core/join.ts';
 import { LINES } from '../data/lines/index.ts';
 import { isOwn, systemOf } from '../data/network.ts';
 import { DAY } from '../data/periods.ts';
@@ -24,7 +25,7 @@ const PINS: Pin[] = ['crowd', 'far', 'wait', 'fleet', 'fund'];
 /** 壞掉的班表換成空的一格，壞掉的條件改回原本；其他照常讀進來 */
 function readLine(def: LineDef, x: unknown): BoxLine | null {
   if (!object(x) || !Array.isArray(x.slots)) return null;
-  const { plan } = checks(def), n = def.line.stations.length, plainOne = newLine(def), slots = SLOTS.map((_, k) => { const p = (x.slots as unknown[])[k]; return plan(p) ? awake(p as Plan) : null; });
+  const { plan } = checks(def), n = def.line.stations.length, plainOne = newLine(def), slots = SLOTS.map((_, k) => { const p = (x.slots as unknown[])[k]; return plan(p) ? refit(def, joinPlan(def, awake(p as Plan))) : null; });
   const first = slots.findIndex((p) => p), at = whole(x.at, 0, SLOTS.length - 1) && slots[x.at] ? x.at : first, t = x.tune, e = x.event;
   const tune: Tune = object(t) && within(t.people, BOX.people) && whole(t.fleet, fleetRange(def).min, fleetRange(def).max) && object(t.stations) && Object.entries(t.stations).every(([i, v]) => whole(+i, 0, n - 1) && within(v, BOX.station)) ? { people: t.people, fleet: t.fleet, stations: t.stations as Tune['stations'] } : plainOne.tune;
   const event = object(e) && whole(e.i, 0, n - 1) && within(e.people, BOX.crowd) && whole(e.hour, DAY.from, DAY.to - 1) && within(e.minutes, BOX.minutes) ? { i: e.i, people: e.people, hour: e.hour, minutes: e.minutes } : null;
@@ -56,7 +57,7 @@ export const BOX_AT = 3;
 /** 目標比較少的路線，全部做完也算；已經開放全部工具的人本來就能自由玩 */
 export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lines).some(([id, p]) => !!p && (p.all || p.best >= Math.min(BOX_AT, LINES[id as LineId]!.course.goals.length))));
 /** 主線目前的班表，只讀取。還沒玩過就沒有 */
-export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? p : null; };
+export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; return p?.services.length ? joinPlan(LINES[id]!, p) : null; };
 
 /** 【提議】一次一句，沒有獎懲。pin 是順便釘選的數字 */
 export const IDEAS: { text: string; pin: Pin }[] = [

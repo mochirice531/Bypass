@@ -37,18 +37,18 @@ export const SYSTEMS: Record<SystemId, System> = {
   },
   keikyu: {
     id: 'keikyu', name: '京急電鐵', short: '京急', en: 'Keikyu', about: '車可以接長，也能在半路加掛。要多開一班，還是把車接長？',
-    order: ORDER.keikyu, draw: ['HA', 'DS', 'KK'], first: 'KK', finale: 1,
+    order: ORDER.keikyu, draw: ['DS', 'KK'], first: 'KK', finale: 1,
     done: '三條線都排好了。往機場的車接得上，元旦清晨也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非京急電鐵官方作品。', theme: keikyu,
   },
   bart: {
-    id: 'bart', name: '舊金山灣區捷運', short: '灣區', en: 'San Francisco Bay Area', about: '四條支線擠進一條海底隧道。多給一邊，另一邊就要少。',
+    id: 'bart', name: '舊金山灣區捷運', short: '灣區', en: 'San Francisco Bay Area', about: '四條路線擠進同一條隧道。該怎麼分配？',
     order: ORDER.bart, draw: ['TB'], first: 'TB', finale: 0,
     done: '四條支線的人都過了海，球賽散場也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非灣區捷運（BART）官方作品。', theme: bart,
   },
   london: {
-    id: 'london', name: '倫敦地鐵', short: '倫敦', en: 'London', about: '1863 年開業，世界最早的地鐵。快車軌已經有了，誰可以走？',
+    id: 'london', name: '倫敦地鐵', short: '倫敦', en: 'London', about: '世界最早的地下鐵。快車軌已經有了，誰可以走？',
     order: ORDER.london, draw: ['ML'], first: 'ML', finale: 0,
     done: '四個終點的人都準時進城，球場散場也撐過去了。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非倫敦交通局（TfL）官方作品。', theme: london,

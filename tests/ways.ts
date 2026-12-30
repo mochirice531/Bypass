@@ -5,12 +5,26 @@ import type { Hardware, Plan, Service } from '../src/core/types.ts';
 import type { LineDef, LineId, Template } from '../src/data/line.ts';
 
 /** 車種、每小時幾班、起訖站、兩個方向的第一班在幾分（有寫就不自動錯開） */
-type Run = [Template, number, Partial<Service>?, [number, number]?];
+export type Run = [Template, number, Partial<Service>?, [number, number]?];
 export interface Way { run: Run[]; hw?: Partial<Hardware>; pm?: Record<string, number> }
 export const make = (def: LineDef, { run, hw, pm }: Way): Plan => {
   const old = def.level.start.hardware, p: Plan = { services: run.map(([t, n, o, at], k) => ({ ...def.templates[t], id: `${t}${run.slice(0, k).filter((r) => r[0] === t).length || ''}`, ...o, departs: at ? at.map((m) => every(HOUR / n, m * 60)) as Service['departs'] : perHour(n), ...(at && { auto: false }) })), hardware: { ...old, ...hw, points: { ...old.points, ...hw?.points } }, /* 日間與夜間的班次照開局 */ ...(def.level.start.times && { times: def.level.start.times }) };
   return Object.entries(pm ?? {}).reduce((q, [id, n]) => setRate(q, 'pm', id, n), p);
 };
+/** 空港線接進來以前，只有京急本線的解法 */
+export const KK_MAIN: Way[][] = (() => {
+  const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+  /** 接長到 12 節、只在横浜那一側掛 12 節、兩種快車都開。車廂不夠特急全程掛 12 節又維持普通的班次 */
+  const long: Partial<Service> = { cars: 12 }, join: Partial<Service> = { couple: { at: 21, cars: 4, side: 'to' } }, far: Partial<Service> = { couple: { at: 13, cars: 4, side: 'to' } };
+  const part = of(['express', 10, join], ['full', 6]), fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), hook = of(['express-k', 8, far], ['full', 8]), mix = of(['express', 4], ['express-k', 6, far], ['full', 6]);
+  return [
+    [of(['express', 8, long], ['full', 8])(), of(['express', 8, join], ['full', 8])(), of(['express', 6, long], ['express-r', 4], ['full', 8])()],
+    [part(), fast(), two(), hook()],
+    [fast(), two(), hook(), mix()],
+    [fast(), two(), hook(), mix()],
+    [fast({ 'express-k': 6 }), two({ express: 4 }), hook({ 'express-k': 6 })],
+  ];
+})();
 /** 每一級的解法，彼此的車種比例、折返地點或設備不同 */
 export const WAYS: Partial<Record<LineId, Way[][]>> = {
   KB: (() => {
@@ -49,30 +63,17 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
     ];
   })(),
   KK: (() => {
-    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
-    /** 接長到 12 節、只在横浜那一側掛 12 節、兩種快車都開。車廂不夠特急全程掛 12 節又維持普通的班次 */
+    const of = (...run: Run[]) => (...air: Run[]) => (pm?: Record<string, number>): Way => ({ run: [...run, ...air], pm });
     const long: Partial<Service> = { cars: 12 }, join: Partial<Service> = { couple: { at: 21, cars: 4, side: 'to' } }, far: Partial<Service> = { couple: { at: 13, cars: 4, side: 'to' } };
-    const part = of(['express', 10, join], ['full', 6]), fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), hook = of(['express-k', 8, far], ['full', 8]), mix = of(['express', 4], ['express-k', 6, far], ['full', 6]);
+    const fast = of(['express-k', 8, long], ['full', 8]), two = of(['express', 6, join], ['express-k', 4], ['full', 6]), hook = of(['express-k', 8, far], ['full', 8]), mix = of(['express', 4], ['express-k', 6, far], ['full', 6]);
+    /** 往機場：全部從品川直達、直達與接駁各半、多半在京急蒲田換車 */
+    const direct: Run[] = [['express-h', 8]], half: Run[] = [['express-h', 6], ['express-s', 4]], change: Run[] = [['express-h', 4], ['express-s', 8]];
     return [
-      [of(['express', 8, long], ['full', 8])(), of(['express', 8, join], ['full', 8])(), of(['express', 6, long], ['express-r', 4], ['full', 8])()],
-      [part(), fast(), two(), hook()],
-      [fast(), two(), hook(), mix()],
-      [fast(), two(), hook(), mix()],
-      [fast({ 'express-k': 6 }), two({ express: 4 }), hook({ 'express-k': 6 })],
-    ];
-  })(),
-  HA: (() => {
-    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
-    /** 横浜來的車直接開進機場 */
-    const direct = of(['full', 4], ['express-k', 4], ['express-y', 4]), dense = of(['full', 10], ['express-y', 5]);
-    /** 在京急蒲田換車 */
-    const change = of(['full', 5], ['express-k', 3], ['express-m', 5], ['short', 6]), fast = of(['full', 8], ['express-k', 4], ['express-m', 4]);
-    return [
-      [of(['full', 6], ['express-y', 4])(), of(['full', 4], ['express-k', 6], ['express-m', 4], ['short', 4])(), of(['full', 6], ['express-k', 4], ['express-m', 4])()],
-      [direct(), dense(), change(), fast()],
-      [direct(), dense(), change(), fast()],
-      [direct(), dense(), change(), fast()],
-      [direct({ full: 2 }), dense({ full: 6, 'express-y': 4 }), change({ full: 2, 'express-m': 4, short: 5 }), fast({ full: 4, 'express-m': 3 })],
+      ...KK_MAIN.slice(0, 2),
+      [fast(...direct)(), hook(...half)(), two(...change)(), mix(...direct)()],
+      [fast(...direct)(), hook(...half)(), two(...change)(), mix(...direct)()],
+      [fast(...change)(), hook(...half)(), two(...half)(), mix(...direct)()],
+      [fast(...change)({ 'express-k': 6, full: 6, 'express-s': 5 }), hook(...change)({ 'express-k': 6, 'express-s': 5 }), two(...change)({ express: 4, 'express-s': 5 }), hook(...half)({ 'express-k': 6, full: 6 })],
     ];
   })(),
   DS: (() => {

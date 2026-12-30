@@ -1,5 +1,5 @@
 import { PARAMS, type Params } from '../core/params.ts';
-import type { Dir, Line, Meet, Plan, Service } from '../core/types.ts';
+import type { Dir, Hardware, Line, Meet, Plan, Service } from '../core/types.ts';
 import type { SurgeEvent } from './events.ts';
 import { DAY, periodAt, periodOf, PERIODS, type PeriodId } from './periods.ts';
 import { MONTH, type RealFlow } from './realFlow.ts';
@@ -10,7 +10,7 @@ import type { Tune } from '../core/box.ts';
 export type { LineId } from './network.ts';
 
 /** far：遠程旅客平均幾分內到達；wait：從別線轉來的人平均等幾分內的車；reserve：要留下幾組預備車 */
-export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; /** 只有環狀線才有：要換車的人、三個小站平均幾分、被甩出去的人 */ change?: number; small?: number; thrown?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number }
+export interface Goal { peak: number; far?: number; wait?: number; reserve?: number; /** 只有環狀線才有：要換車的人、三個小站平均幾分、被甩出去的人 */ change?: number; small?: number; thrown?: number; teach: string; /** 達成後增加多少額度（億） */ trust: number; /** 支線接進來以後才開始算 */ joined?: true }
 /** 達成全部目標後的進階要求；順序不限，各給 1 億。都要先符合最後一級的混雜率與遠程時間，不要求預備車 */
 export interface Extra { id: string; name: string; who: string; teach: string; peak?: number; far?: number; local?: number; /** 只有環狀線才有：要換車的人 */ change?: number; /** 從某一站上車的人，平均幾分內到。只能用在 line.slowOnly 的站 */ spot?: { i: number; max: number } }
 export interface Level {
@@ -73,6 +73,11 @@ export interface LineDef extends LineSpec {
   /** 整條路線的全部目標，依達成的順序 */ course: Level;
   /** 全部事件，依出現順序 */ events: SurgeEvent[];
   /** 不是內建的路線：背景程序沒有它的資料，計算時要一起送過去。內容不同，rev 就不同 */ own?: { rev: string; spec: LineSpec };
+  /** 支線還沒接進來時的路線：前幾級目標只排它。站號、班表與設施都和接進來以後相通 */ early?: LineDef;
+  /** 這是支線還沒接進來的那一份 */ part?: true;
+  /** 以前的開局道岔：開局的軌道改過以後，讀舊進度時照它換新 */ was?: Hardware['points'];
+  /** 要接進來的支線叫什麼 */ branch?: string;
+  /** 支線和主線的人潮反方向時：曲線旁兩個方向的說法（順序同 ways），以及早尖峰的目標看哪裡 */ heads?: [string, string]; aim?: string;
   /** 沙盒：玩家調整的條件。主線沒有 */ box?: Tune;
   /** 這條線的疏運用什麼規模的月台；沙盒自己放的人潮照它 */ like?: Pick<SurgeEvent, 'limit' | 'dwell' | 'perDot' | 'rest'>;
 }

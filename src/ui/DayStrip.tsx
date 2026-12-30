@@ -35,7 +35,7 @@ function gaps(l: { x: number; a: number; b: number }[]) {
 
 /** 一整天的擁擠曲線：看得到傍晚人潮反向，也用來切換時段 */
 export const DayStrip = memo(function DayStrip({ crowds, hour, dir, whole, bad, goal, onPick }: Props) {
-  const { ways } = useLine(), box = useRef<HTMLDivElement>(null), now = periodAt(hour);
+  const def = useLine(), ways = def.heads ?? def.ways, box = useRef<HTMLDivElement>(null), now = periodAt(hour);
   const pick = (x: number) => { const b = box.current!.getBoundingClientRect(), h = Math.max(DAY.from, Math.min(DAY.to - 1, DAY.from + Math.floor(((x - b.left) / b.width) * SPAN))); onPick(whole ? periodAt(h).hour : h); };
   const grab = (e: React.PointerEvent) => {
     if (e.button) return;
