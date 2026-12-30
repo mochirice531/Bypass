@@ -17,7 +17,7 @@ export const LIMITS = { bytes: 1e6, stations: 45, text: 600, number: 1e7, depth:
 /** 檔案裡有哪些欄位；true 是一定要有。LineSpec 加了欄位，這裡沒加就編譯不過 */
 const FIELDS: { [K in keyof Required<LineSpec>]: boolean } = {
   id: true, base: true, color: true, ink: true, flows: true, source: true, dirs: true, question: true, opening: true, ways: true, level: true, evening: true, templates: true, extraColors: true, surges: true, links: true, facts: true,
-  scale: false, params: false, note: false, emergency: false, tutorial: false, kana: false, terms: false, fiction: false, meets: false, longer: false, signal: false, gate: false, ends: false, hubs: false, change: false, train: false,
+  scale: false, params: false, note: false, emergency: false, tutorial: false, kana: false, terms: false, fiction: false, meets: false, longer: false, signal: false, gate: false, routes: false, hubs: false, change: false, train: false,
 };
 const KEYS = Object.keys(FIELDS) as (keyof LineSpec)[];
 
@@ -56,7 +56,7 @@ function shape(x: Record<string, unknown>): string | null {
   if (!object(evening) || !goals(evening.goals) || !trip(evening.far, false) || !trip(evening.local, true)) return 'evening';
   if (!object(templates) || !(['full', 'express', 'short'] as const).every((k) => object(templates[k])) || !Object.keys(templates).every((k) => /^(full|short|express(-[\w-]+)?)$/.test(k))) return 'templates';
   if (!list(x.surges, (e) => object(e) && text(e.id) && station(e.place) && whole(e.hour, 0, 23) && list(e.waves, (w) => object(w) && station(w.i)))) return 'surges';
-  if (x.ends !== undefined && !list(x.ends, (e) => Array.isArray(e) && e.length === 4 && station(e[0]) && text(e[1]) && e[1].length <= 2 && colour(e[2]) && colour(e[3]))) return 'ends';
+  if (x.routes !== undefined && !(list(x.routes, (r) => object(r) && station(r.end) && text(r.code) && r.code.length <= 2 && text(r.name) && colour(r.color) && colour(r.ink)) && (x.routes as unknown[]).length)) return 'routes';
   if (x.hubs !== undefined && !list(x.hubs, station)) return 'hubs';
   if (x.meets !== undefined && !list(x.meets, (m) => object(m) && station(m.i) && count(m.at) && typeof m.every === 'number' && m.every >= 60)) return 'meets';
   return null;

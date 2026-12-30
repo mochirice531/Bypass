@@ -26,6 +26,9 @@ export interface Level {
 /** 車種的樣板。full、short、express 每條線都有；其他快車的代號以 express- 開頭 */
 export type Template = 'full' | 'express' | 'short' | `express-${string}`;
 
+/** 走同一段軌道的其中一條線。軌道、班表與計算都是同一份，這裡只寫畫面怎麼分辨它們 */
+export interface Route { /** 從起點開到哪一站 */ end: number; /** 終點放的字母牌 */ code: string; name: string; color: string; ink: string }
+
 /** 一條路線要準備的內容。計算規則全部共用，不寫在這裡 */
 export interface LineSpec {
   id: LineId;
@@ -56,7 +59,7 @@ export interface LineSpec {
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
   /** 號誌更新的說明；沒有就是不能更新。更新後的間隔寫在 params.quick */ signal?: string;
   /** 班次最先卡住的地方：第 i 站和下一站之間，一小時最多過幾班；quick 是號誌更新後 */ gate?: { i: number; name: string; max: number; quick: number };
-  /** 支線終點放的字母牌：[站的編號, 字母, 底色, 字色]。車種各有字母的系統才需要 */ ends?: [number, string, string, string][];
+  /** 好幾條線共用軌道時，各是哪些線；左上角可以選看哪一條。越早分開的寫在越後面，並排的顏色才不會互相跨過 */ routes?: Route[];
   /** 沒有站號的系統：哪幾站畫成大圈。沒有寫就是端點、分岔站與能轉乘的站 */ hubs?: number[];
   /** 環狀線：開局有多少人要換車，寫在選擇路線的頁面。由測試檢查 */ change?: number;
   /** 月台畫面上的列車：幾節、每節一側幾個門。沒有寫就是臺北的 6 節 4 門 */ train?: { cars: number; doors: number };

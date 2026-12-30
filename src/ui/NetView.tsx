@@ -2,14 +2,16 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { Dir, Plan, Result } from '../core/types.ts';
 import { carPos, type Car } from '../core/live.ts';
 import { carPose, linePoses, TRACK, turnPose, type Pose, halfOf } from '../core/pose.ts';
-import { leavesOf, linked, parentOf as before, pathOf, stopsAt } from '../core/route.ts';
+import { above, leavesOf, linked, onRoute, parentOf as before, pathOf, stopsAt } from '../core/route.ts';
 import type { Tool } from '../core/unlock.ts';
-import { jointAt, nameOver, NETWORK, parentOf, sectionPath, SHORT, SIZE, systemOf, TAG, tagsOf, type LineId, type NetLine, type SystemId } from '../data/network.ts';
+import { jointAt, nameOver, NETWORK, parentOf, sectionPath, SHORT, SIZE, systemOf, TAG, tagsOf, type LineId, type SystemId } from '../data/network.ts';
 import { calm, current, live as daily, subscribe } from './clock.ts';
 import { EventIcon, STAR } from './icons.tsx';
 import { useLine, useTheme } from './line.ts';
-import { bandOrder, crowdShade, handOver, linkInfo, LinkMark, laneLabel, laneSpots, midOf, passOn, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
+import { bandOrder, crowdShade, handOver, linkInfo, LinkMark, laneLabel, laneSpots, midOf, PALE, passOn, SHARED, trainPos, type LineView, type Mode, type Pick } from './LineView.tsx';
+import { N, pointOf, posAt, geoOf, rangeOf, spotAt, trace, type Geo, type Spot } from './geo.ts';
 import { LINE_INFO, NetMap } from './NetMap.tsx';
+export { geoOf, pointOf, posAt, rangeOf, spotAt, traceOf, type Geo, type Spot, type Vertex } from './geo.ts';
 import { LINES } from '../data/lines/index.ts';
 import { CROWD } from '../core/live.ts';
 import { THRU } from '../core/through.ts';
@@ -19,102 +21,7 @@ import './netview.css';
 const NEAR = 34; // 【兩站相距幾 px 以上，才能點車站】
 const FOCUS = 64; // 【點路線放大時，最近的兩站相距幾 px】
 const MOST = 4; // 【最多放大到路網圖座標的幾倍】
-const ROUND = 12; // 【轉彎從轉折點前多遠開始】路網圖的單位
 const FONT = 13, FONT_NEAR = 14; // 站名的大小，不隨縮放改變
-
-// ───── 幾何：沿著路線走多遠（s）、離路線多遠（o），換算成座標 ─────
-
-/** 路線上的一點。往旁邊移 o 就是加上 o 倍的 (nx,ny)；o 為正是行進方向的右側（畫面 y 向下） */
-export interface Vertex {
-  x: number; y: number; s: number; nx: number; ny: number;
-  /** 圓弧上的點：往內側移超過半徑時，全部收到尖角上，線才不會自己打結 */
-  arc?: { side: 1 | -1; r: number; qx: number; qy: number; mx: number; my: number };
-}
-export interface Spot { run: number; s: number }
-/** runs 是連續的線段，支線自成一段；secs 是各區間，at 是各站的位置 */
-export interface Geo { runs: Vertex[][]; secs: { run: number; a: number; z: number }[]; at: Spot[] }
-
-/** 前 count 個車站的路線形狀 */
-export function geoOf(l: NetLine, count = l.stations.length): Geo {
-  type P = { x: number; y: number; /** 停在這一點的車站 */ st?: number };
-  const lists: P[][] = [];
-  for (let k = 0; k < count - 1; k++) {
-    const p: P[] = sectionPath(l, k).map(([x, y]) => ({ x, y }));
-    p[p.length - 1].st = k + 1;
-    if (k && parentOf(l, k + 1) === k) lists[lists.length - 1].push(...p.slice(1));
-    else { if (!k) p[0].st = 0; else p[0].st = -1; lists.push(p); }
-  }
-  const geo: Geo = { runs: [], secs: [], at: [] };
-  lists.forEach((p, run) => {
-    const d = p.slice(1).map((q, i) => { const len = Math.hypot(q.x - p[i].x, q.y - p[i].y); return { x: (q.x - p[i].x) / len, y: (q.y - p[i].y) / len, len }; });
-    const bend = (i: number) => i > 0 && i < d.length && p[i].st === undefined && Math.abs(d[i - 1].x * d[i].y - d[i - 1].y * d[i].x) > 1e-6;
-    const out: Vertex[] = [];
-    let s = 0, from = 0;
-    p.forEach((q, i) => {
-      const a = d[Math.max(0, i - 1)], b = d[Math.min(d.length - 1, i)], dot = a.x * b.x + a.y * b.y;
-      const mx = (-a.y - b.y) / (1 + dot), my = (a.x + b.x) / (1 + dot); // 斜接
-      if (i) s += d[i - 1].len;
-      if (bend(i)) {
-        const room = (j: number, len: number) => len * (bend(j) ? 0.5 : 0.9), t = Math.min(ROUND, room(i - 1, a.len), room(i + 1, b.len));
-        const side = a.x * b.y - a.y * b.x > 0 ? 1 : -1, turn = Math.acos(Math.min(1, Math.max(-1, dot))), r = t / Math.tan(turn / 2);
-        const cx = q.x - a.x * t - a.y * side * r, cy = q.y - a.y * t + a.x * side * r;
-        for (let m = 0; m <= 6; m++) {
-          const f = (turn * m) / 6, tx = a.x * Math.cos(f) - a.y * side * Math.sin(f), ty = a.y * Math.cos(f) + a.x * side * Math.sin(f);
-          out.push({ x: cx + ty * side * r, y: cy - tx * side * r, s: s - t + r * f, nx: -ty, ny: tx, arc: { side, r, qx: q.x, qy: q.y, mx, my } });
-        }
-        s += r * turn - 2 * t; // 走圓弧比走尖角短
-      } else out.push({ x: q.x, y: q.y, s, nx: mx, ny: my });
-      if (q.st === undefined) return;
-      if (q.st >= 0) geo.at[q.st] = { run, s };
-      if (q.st > 0) geo.secs[q.st - 1] = { run, a: from, z: s };
-      from = s;
-    });
-    geo.runs.push(out);
-  });
-  return geo;
-}
-const move = (v: Vertex, o: number) => v.arc && o * v.arc.side > v.arc.r ? { x: v.arc.qx + o * v.arc.mx, y: v.arc.qy + o * v.arc.my } : { x: v.x + o * v.nx, y: v.y + o * v.ny };
-/** 沿著路線走 s、往旁邊移 o 的座標；超出兩端就照端點的方向延伸 */
-export function pointOf(run: Vertex[], s: number, o = 0) {
-  let i = 1;
-  while (i < run.length - 1 && run[i].s < s) i++;
-  const a = run[i - 1], b = run[i], f = b.s > a.s ? (s - a.s) / (b.s - a.s) : 0, p = move(a, o), q = move(b, o);
-  if (f < 0 || f > 1) { // 延伸段不受內側縮短的影響
-    const e = f < 0 ? a : b, w = f < 0 ? p : q, len = b.s - a.s, over = s - e.s;
-    return { x: w.x + ((b.x - a.x) / len) * over, y: w.y + ((b.y - a.y) / len) * over };
-  }
-  return { x: p.x + f * (q.x - p.x), y: p.y + f * (q.y - p.y) };
-}
-/** 車站（整數）或兩站之間（小數）在路線上的哪裡；第 i 與 i+1 之間是區間 i */
-export function spotAt(g: Geo, p: number): Spot {
-  const k = Math.floor(p), f = p - k;
-  if (f < 1e-9 || k >= g.secs.length) return g.at[Math.max(0, Math.min(g.at.length - 1, k))];
-  const c = g.secs[Math.max(0, k)];
-  return { run: c.run, s: c.a + (p < 0 ? 0 : f) * (c.z - c.a) };
-}
-/** 列車的位置與角度。角度取前後 half 遠兩點的連線，過彎時會慢慢轉 */
-export function posAt(g: Geo, p: number, o = 0, half = 4, along = 0) {
-  const { run, s } = spotAt(g, p), r = g.runs[run], c = pointOf(r, s + along, o), a = pointOf(r, s + along - half, o), b = pointOf(r, s + along + half, o);
-  return { ...c, angle: Math.atan2(b.y - a.y, b.x - a.x) };
-}
-/** 依序經過 [s, o] 各點的線；o 相同的兩點之間與路線平行，不同時斜著過去 */
-export function traceOf(run: Vertex[], points: [number, number][]) {
-  const out = [pointOf(run, ...points[0])];
-  for (let i = 1; i < points.length; i++) {
-    const [a, u] = points[i - 1], [b, v] = points[i], mid = run.filter((q) => q.s > Math.min(a, b) + 1e-6 && q.s < Math.max(a, b) - 1e-6);
-    for (const q of a > b ? mid.reverse() : mid) out.push(move(q, u + ((q.s - a) / (b - a)) * (v - u)));
-    out.push(pointOf(run, b, v));
-  }
-  return out;
-}
-const N = (v: number) => +v.toFixed(2);
-const trace = (run: Vertex[], points: [number, number][]) => 'M' + traceOf(run, points).map((p) => `${N(p.x)} ${N(p.y)}`).join('L');
-/** 從 from 站到 to 站經過路線的哪幾段；同一條線段上的相鄰區間合併 */
-export function rangeOf(g: Geo, from: number, to: number, /** 有支線時，經過的區間 */ secs = g.secs.slice(from, to)) {
-  const out: { run: number; a: number; z: number }[] = [];
-  for (const c of secs) { const l = out.at(-1); if (l && l.run === c.run && Math.abs(l.z - c.a) < 1e-6) l.z = c.z; else out.push({ ...c }); }
-  return out;
-}
 
 // ───── 大小：放大時符號跟著變大，到一定程度就停；縮小時留最小的尺寸 ─────
 
@@ -330,13 +237,14 @@ interface Props {
   tools: Set<Tool>; marks?: Marks;
   /** 其他可以玩的路線，點了就換過去 */ others: LineId[]; pale: LineId[]; locked: LineId[];
   /** 跨線橫渡線：可以蓋或已經蓋好才有 */ junction?: JunctionProp;
+  /** 共用軌道的線，正在看開往哪一站的那一條 */ focus?: number | null;
   onLine: (id: LineId) => void; /** 用滾輪縮放時，貼著車站的面板要收起來 */ onMove?: () => void; onPick: (p: Pick, el: Element, rect?: DOMRect) => void; onToggleStop: (service: number, i: number) => void; /** 換快車軌或慢車軌 */ onLane?: (service: number, stations: number[], fast: boolean) => void;
 }
 
 /** 路網圖：在整座城市的路網裡編輯目前的路線 */
 export const NetView = memo(function NetView(props: Props) {
-  const { mode, plan, dir, shown, width: W, room, tools, others, pale, locked, onLine, onMove, onPick, onToggleStop, onLane } = props;
-  const def = useLine(), theme = useTheme(), id = def.id, sys = systemOf(id), size = SIZE[sys], keep = theme.keep === 'left' ? -1 : 1, boxed = theme.stops === 'frame', n = def.line.stations.length, stations = def.line.stations, H = Math.max(260, room), color = LINE_INFO[id].color;
+  const { mode, plan, dir, shown, width: W, room, tools, others, pale, locked, onLine, onMove, onPick, onToggleStop, onLane, focus = null } = props;
+  const def = useLine(), { routes } = def, theme = useTheme(), id = def.id, sys = systemOf(id), size = SIZE[sys], keep = theme.keep === 'left' ? -1 : 1, boxed = theme.stops === 'frame', n = def.line.stations.length, stations = def.line.stations, H = Math.max(260, room), color = LINE_INFO[id].color;
   const geo = useMemo(() => geoOf(NETWORK[id], n), [id, n]), short = useMemo(() => Math.min(...geo.secs.map((c) => c.z - c.a)), [geo]);
   const leaves = useMemo(() => leavesOf(def.line), [def]);
   const whole = (w: number, h: number) => wholeOf(BOUNDS[sys], w, h);
@@ -450,13 +358,17 @@ export const NetView = memo(function NetView(props: Props) {
 
   // 尺寸都換算成路網圖的單位：c 是軌道圖的 1 px，pitch 是色帶的間距
   const u = symbolOf(k), c = u / k, bands = bandOrder(plan), pitch = pitchOf(k, bands.length) / k, thick = Math.min(12, Math.max(6, 11 * k)) / k, strip = Math.min(9, Math.max(4, 7 * k)) / k;
-  const beside = thick / 2 + strip / 2 + 1.5 / k, hw = plan.hardware;
+  /** 共用軌道的線並排：隔多遠、各在哪裡；wide 是整束多寬 */
+  const apart = thick * 0.5, RO = (j: number) => bandAt(j, routes!.length) * apart, wide = routes ? Math.max(thick, routes.length * apart) : thick, lit = (end: number) => (focus === null || end === focus ? undefined : PALE.band);
+  /** 經過第 i 站的幾條線，兩側最外面的各在哪裡 */ const span = (i: number): [number, number] => { const l = routes?.flatMap((r, j) => (above(def.line, i, r.end) ? [RO(j)] : [])) ?? []; return l.length ? [l[0], l.at(-1)!] : [0, 0]; }, middle = (i: number) => (span(i)[0] + span(i)[1]) / 2;
+  const paleIds = useMemo(() => new Set(focus === null ? [] : plan.services.filter((s) => !onRoute(def.line, s, focus)).map((s) => s.id)), [plan.services, def, focus]);
+  const beside = wide / 2 + strip / 2 + 1.5 / k, /** 混雜率貼著第 i 個區間最外面的那條線 */ edge = (i: number) => (routes ? span(i + 1)[dir > 0 ? 1 : 0] + dir * (apart / 2 + strip / 2 + 1.5 / k) : dir * beside), hw = plan.hardware;
 
   // 這個方向各區間最擠的車種
   const crowd = useMemo(() => {
     const rows = shown && (dir === def.line.peakDir ? shown.result.up : shown.result.down).crowd;
-    return geo.secs.map((_, i) => rows ? rows.reduce<{ v: number; service: number } | null>((m, r, service) => ((r[i] ?? null) !== null && (!m || r[i]! > m.v) ? { v: r[i]!, service } : m), null) : null);
-  }, [shown, dir, geo, def]);
+    return geo.secs.map((_, i) => rows ? rows.reduce<{ v: number; service: number } | null>((m, r, service) => ((r[i] ?? null) !== null && !paleIds.has(shown!.plan.services[service]?.id) && (!m || r[i]! > m.v) ? { v: r[i]!, service } : m), null) : null);
+  }, [shown, dir, geo, def, paleIds]);
   const peak = mode === 'route' ? crowd.reduce<number>((m, x, i) => (x && (m < 0 || x.v > crowd[m]!.v) ? i : m), -1) : -1;
 
   // 撞線的位置，兩個方向一起標；畫面上擠在一起的併成一個標籤
@@ -495,7 +407,7 @@ export const NetView = memo(function NetView(props: Props) {
       const size = mode === 'hard' ? Math.max(0.5, symbolOf(z)) : mode === 'system' ? Math.max(0.42, (gap * z) / 19) : Math.min(1.15, Math.max(0.55, 0.85 * z));
       const put = (p: Pose, o: number) => {
         const at = posAt(geo, p.x, o, (12 * size) / z, p.dx * unit), x = at.x * z + ox, y = at.y * z + oy;
-        if (x > -30 && x < W + 30 && y > -30 && y < H + 30) drawCar(g, p, { x, y, angle: at.angle }, size, hw.long, big);
+        if (x > -30 && x < W + 30 && y > -30 && y < H + 30) drawCar(g, paleIds.has(p.id) ? { ...p, alpha: p.alpha * PALE.train } : p, { x, y, angle: at.angle }, size, hw.long, big);
       };
       // 直通車在另一條線上的那一段，照另一條線的班表行駛
       if (over) for (const { t, load } of over.cars) {
@@ -512,12 +424,13 @@ export const NetView = memo(function NetView(props: Props) {
       } else for (const q of linePoses(stage, dir)) {
         const p = passOn(q, cross?.at, 0, left);
         const j = mode === 'system' ? bands.findIndex((b) => b.s.id === p.id) : 0;
-        if (j >= 0) put(p, mode === 'system' ? bandAt(j, bands.length) * gap : 0);
+        const own = mode === 'route' && routes ? bands.find((b) => b.s.id === p.id)?.s : undefined, r = own ? routes!.findIndex((v) => onRoute(def.line, own, v.end)) : -1;
+        if (j >= 0) put(p, mode === 'system' ? bandAt(j, bands.length) * gap : r >= 0 ? (bandAt(r, routes!.length) * Math.min(12, Math.max(6, 11 * z)) * 0.5) / z : 0);
       }
     };
     paint.current();
     return subscribe(() => paint.current());
-  }, [W, H, mode, plan, dir, geo, short, cross, over]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [W, H, mode, plan, dir, geo, short, cross, over, paleIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** 路線檢視可以點列車 */
   const trainAt = (p: { x: number; y: number }) => {
@@ -564,17 +477,18 @@ export const NetView = memo(function NetView(props: Props) {
   let body: ReactNode, hits: ReactNode = null;
   if (mode === 'route') {
     body = <>
-      {under((dir * strip) / 2, thick + strip)}
+      {under((dir * strip) / 2, wide + strip)}
       {weld([0], Math.min(5, Math.max(3, 4.5 * k)) / k)}
-      {all.map((r, j) => <path key={j} d={trace(R[r.run], [[r.a, 0], [r.z, 0]])} stroke={color} strokeWidth={thick} strokeLinecap="round" />)}
-      {crowd.map((x, i) => { if (!x) return null; const q = geo.secs[i], g = 0.8 / k; return <path key={i} className="nv-crowd" d={trace(R[q.run], [[q.a + g, dir * beside], [q.z - g, dir * beside]])} stroke={crowdShade(x.v).fill} strokeWidth={strip} />; })}
-      {stations.map((_, i) => { const p = spot(i), big = !!jointAt(id, i)?.ids.some(([o]) => o !== id && lines.includes(o)); return <circle key={i} cx={p.x} cy={p.y} r={(near ? (big ? 6.5 : 4.5) : big ? 3.6 : 1.9) / k} fill="#fff" stroke={big ? '#111' : 'none'} strokeWidth={(near ? 2.5 : 1.8) / k} />; })}
+      {routes ? routes.flatMap((v, j) => rangeOf(geo, 0, v.end, pathOf(def.line, 0, v.end).slice(1).map((i) => geo.secs[i - 1])).map((r) => <path key={`${j}:${r.run}`} d={trace(R[r.run], [[r.a, RO(j)], [r.z, RO(j)]])} stroke={v.color} strokeWidth={apart * 0.88} strokeLinecap="round" opacity={lit(v.end)} />))
+        : all.map((r, j) => <path key={j} d={trace(R[r.run], [[r.a, 0], [r.z, 0]])} stroke={color} strokeWidth={thick} strokeLinecap="round" />)}
+      {crowd.map((x, i) => { if (!x) return null; const q = geo.secs[i], g = 0.8 / k; return <path key={i} className="nv-crowd" d={trace(R[q.run], [[q.a + g, edge(i)], [q.z - g, edge(i)]])} stroke={crowdShade(x.v).fill} strokeWidth={strip} />; })}
+      {stations.map((_, i) => { const p = spot(i, middle(i)), big = !!jointAt(id, i)?.ids.some(([o]) => o !== id && lines.includes(o)); return <circle key={i} cx={p.x} cy={p.y} r={(near ? (big ? 6.5 : 4.5) : big ? 3.6 : 1.9) / k} fill="#fff" stroke={big ? '#111' : 'none'} strokeWidth={(near ? 2.5 : 1.8) / k} />; })}
       {/* 開場說明要照亮的車站，縮小時也找得到 */}
       {stations.map((_, i) => { const p = spot(i); return <circle key={`spot-${i}`} data-spot={i} cx={p.x} cy={p.y} r={14 / k} fill="none" pointerEvents="none" />; })}
     </>;
     if (near) hits = <>
       {stations.map((s, i) => { const p = spot(i); return <g key={i} className="st" aria-label={s.name} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title><circle className="nv-ring" cx={p.x} cy={p.y} r={Math.min(15, (short * k) / 2 - 1) / k} strokeWidth={2.5 / k} /></g>; })}
-      {crowd.map((x, i) => { if (!x) return null; const q = geo.secs[i], e = Math.min(14 / k, (q.z - q.a) / 3), label = `最擠車種 ${stations[before(def.line, i + 1)].name}到${stations[i + 1].name} ${Math.round(x.v)}%`; return <path key={i} className="nv-hit" aria-label={label} d={trace(R[q.run], [[q.a + e, dir * beside], [q.z - e, dir * beside]])} strokeWidth={strip + 5 / k} {...activate((el) => onPick({ kind: 'section', i, service: x.service }, el))}><title>{`${Math.round(x.v)}%`}</title></path>; })}
+      {crowd.map((x, i) => { if (!x) return null; const q = geo.secs[i], e = Math.min(14 / k, (q.z - q.a) / 3), label = `最擠車種 ${stations[before(def.line, i + 1)].name}到${stations[i + 1].name} ${Math.round(x.v)}%`; return <path key={i} className="nv-hit" aria-label={label} d={trace(R[q.run], [[q.a + e, edge(i)], [q.z - e, edge(i)]])} strokeWidth={strip + 5 / k} {...activate((el) => onPick({ kind: 'section', i, service: x.service }, el))}><title>{`${Math.round(x.v)}%`}</title></path>; })}
     </>;
   } else if (mode === 'system') {
     const O = (j: number) => bandAt(j, bands.length) * pitch, q = (pitch * k) / 19;
@@ -582,7 +496,7 @@ export const NetView = memo(function NetView(props: Props) {
       {under(0, bands.length * pitch)}
       {weld([Math.max(0, bands.findIndex((b) => b.s.id === THRU))].map(O), Math.min(5, Math.max(3, 4.5 * k)) / k)}
       {all.map((r, j) => <path key={j} d={trace(R[r.run], [[r.a, 0], [r.z, 0]])} stroke="#BBB" strokeWidth={1.5 / k} strokeLinecap="round" />)}
-      {bands.map(({ s }, j) => rangeOf(geo, s.from, s.to, pathOf(def.line, s.from, s.to).slice(1).map((i) => geo.secs[i - 1])).map((r) => <path key={s.id + r.run} className="nv-band" d={trace(R[r.run], [[r.a, O(j)], [r.z, O(j)]])} stroke={s.color} strokeWidth={pitch * BAND} />))}
+      {bands.map(({ s }, j) => rangeOf(geo, s.from, s.to, pathOf(def.line, s.from, s.to).slice(1).map((i) => geo.secs[i - 1])).map((r) => <path key={s.id + r.run} className="nv-band" opacity={paleIds.has(s.id) ? PALE.band : undefined} d={trace(R[r.run], [[r.a, O(j)], [r.z, O(j)]])} stroke={s.color} strokeWidth={pitch * BAND} />))}
       {bands.map(({ s }, j) => s.pattern && rangeOf(geo, s.from, s.to, pathOf(def.line, s.from, s.to).slice(1).map((i) => geo.secs[i - 1])).map((r) => <path key={s.id + r.run} d={trace(R[r.run], [[r.a, O(j)], [r.z, O(j)]])} stroke="#fff" strokeWidth={pitch * (s.pattern === 'stripe' ? 0.16 : 0.24)} strokeLinecap="round" strokeDasharray={s.pattern === 'dot' ? `0.01 ${pitch * 0.7}` : undefined} />))}
       {near && stations.map((_, i) => {
         const on = bands.map((b, j) => (stopsAt(b.s, i, def.line) ? j : -1)).filter((j) => j >= 0), groups: number[][] = [];
@@ -611,7 +525,7 @@ export const NetView = memo(function NetView(props: Props) {
       const c = geo.secs[p.b - 1], at = pointOf(R[c.run], (c.a + c.z) / 2, O(j)), label = laneLabel(s.name, p, def.line, hw.platform);
       return <g key={`${s.id}-lane${p.a}`} className={`lane ${p.fast ? 'fast' : ''}`} transform={`translate(${N(at.x)},${N(at.y)}) scale(${+(q / k).toFixed(5)})`} aria-label={label} aria-pressed={p.fast} {...activate(() => onLane(service, p.stations, !p.fast))}><title>{label}</title><rect className="hit" x={-9} y={-9} width={18} height={18} /><rect x={-7.5} y={-7.5} width={15} height={15} rx={2} /><text y={4.3} textAnchor="middle">{p.fast ? '快' : '慢'}</text></g>;
     }))}</>;
-  } else body = <>{under(0, (2 * TRACK.main + 7) * c)}{weld([-TRACK.main * c, TRACK.main * c], Math.max(3 * c, 2 / k))}<Rails {...{ geo, plan, color, c, near, all, keep }} leaves={leaves} /></>;
+  } else body = <>{under(0, (2 * TRACK.main + 7) * c)}{weld([-TRACK.main * c, TRACK.main * c], Math.max(3 * c, 2 / k))}<Rails {...{ geo, plan, c, near, all, keep }} color={routes ? SHARED : color} leaves={leaves} /></>;
   if (mode === 'hard' && near) hits = <>
     {stations.map((s, i) => <path key={i} className="nv-hit" data-hint={hw.passing[0] === i ? 'loop' : undefined} d={about(i, Math.min(14 * c, 0.26 * short))} strokeWidth={60 * c} aria-label={`${s.name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title></path>)}
     {works && geo.secs.map((q, i) => { const e = Math.min(14 * c, 0.26 * short), a = stations[before(def.line, i + 1)].name, b = stations[i + 1].name; return <path key={i} className="nv-hit" data-hint={i === 16 ? 'section' : undefined} d={trace(R[q.run], [[q.a + e, 0], [q.z - e, 0]])} strokeWidth={52 * c} aria-label={`${a}到${b}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${a} ─ ${b}`}</title></path>; })}

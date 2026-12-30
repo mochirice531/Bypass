@@ -3,8 +3,8 @@ import { conflictNote, placeNotes } from '../core/notes.ts';
 import { memo } from 'react';
 import type { Dir, Line, Plan, Result, Service, Train } from '../core/types.ts';
 import { HOUR, paramsOf } from '../core/params.ts';
-import { branchStarts, midOf, trainPos } from './LineView.tsx';
-import { parentOf } from '../core/route.ts';
+import { branchStarts, midOf, PALE, trainPos } from './LineView.tsx';
+import { onRoute, parentOf } from '../core/route.ts';
 import { LINE_INFO } from './NetMap.tsx';
 import type { JunctionProp } from './junctionProp.ts';
 import { useTime } from './clock.ts';
@@ -12,7 +12,7 @@ import { meetings } from '../core/schedule.ts';
 import { rotate } from '../core/rotation.ts';
 import { circles } from '../core/ring.ts';
 
-interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number }
+interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number; /** 共用軌道的線，正在看開往哪一站的那一條 */ focus?: number | null }
 
 /** 把同一段、同一組車種的撞線合併，並給出修法 */
 export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir) {
@@ -35,12 +35,12 @@ export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-function NowLayer({ W, H, y0, y1, trains, x, y, color }: { W: number; H: number; y0: number; y1: number; trains: Train[]; x: (t: number) => number; y: (p: number) => number; color: (t: Train) => string }) {
+function NowLayer({ W, H, y0, y1, trains, x, y, color, fade }: { fade: (t: Train) => number | undefined; W: number; H: number; y0: number; y1: number; trains: Train[]; x: (t: number) => number; y: (p: number) => number; color: (t: Train) => string }) {
   const time = useTime();
   return (
     <svg className="layer" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <line x1={x(time)} x2={x(time)} y1={y0} y2={y1} stroke="#000" strokeWidth={1.5} strokeDasharray="5 4" />
-      {trains.map((t, k) => { const p = trainPos(t, time); return p === null ? null : <circle key={k} cx={x(time)} cy={y(p)} r={4.5} fill={color(t)} stroke="#000" strokeWidth={1.5} />; })}
+      {trains.map((t, k) => { const p = trainPos(t, time); return p === null ? null : <circle key={k} cx={x(time)} cy={y(p)} r={4.5} fill={color(t)} stroke="#000" strokeWidth={1.5} opacity={fade(t)} />; })}
     </svg>
   );
 }
@@ -56,7 +56,8 @@ export const LineKey = ({ plan, joins }: { plan: Plan; /** 有沒有能緩急接
 export const joinsOf = (line: Line, { hardware: { platform, quad } }: Plan, trains: Train[]) =>
   [...new Set([...platform, ...quad.filter((i) => quad.includes(i - 1))])].flatMap((i) => meetings(trains, i, paramsOf(line)).map((m) => ({ ...m, i })));
 
-export const Diagram = memo(function Diagram({ line, shown, dir, width, junction }: Props) {
+export const Diagram = memo(function Diagram({ line, shown, dir, width, junction, focus = null }: Props) {
+  const fade = (t: Train) => (focus === null || onRoute(line, shown.plan.services[t.service], focus) ? undefined : PALE.band);
   const { plan, result } = shown, st = line.stations, starts = branchStarts(line), GAP = 1.4, RING = 5; // 【環放大幾倍】支線很長，環照比例畫會擠成一團。 支線畫在主線外側，隔【幾公里】的空白
   const edge = line.ring ? st[line.ring[1]].km : 0, wide = (km: number) => km + Math.min(km, edge) * (RING - 1);
   // 支線接在主線之後：先重複標一次分岔站，再往外畫
@@ -64,7 +65,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
   const piece = (k: number) => starts.filter((b) => k >= b - 1).length, off = (k: number) => { const n = piece(k); return n ? base[n] - st[parentOf(line, starts[n - 1])].km : 0; };
   /** 車站畫在哪裡；k 是走哪個區間到的 */
   const drawKm = (km: number, k: number) => (piece(k) ? km : wide(km)) + off(k);
-  const W = Math.max(640, width), x0 = 104, x1 = W - 28, y0 = 26, h = line.ring ? 1080 : 860;
+  const W = Math.max(640, width), x0 = Math.max(104, ...st.map((s) => 14 + [...s.name].reduce((a, c) => a + (c > '\u2e80' ? 12 : 6.9), 0))), x1 = W - 28, y0 = 26, h = line.ring ? 1080 : 860;
   const X = (t: number) => x0 + (t / HOUR) * (x1 - x0), Y = (km: number) => y0 + ((dir > 0 ? km : total - km) / total) * h;
   const kmAt = (p: number) => { const i = Math.floor(p), f = p - i; if (!f) return drawKm(st[i].km, i - 1); const a = st[parentOf(line, i + 1)].km; return drawKm(a + f * (st[i + 1].km - a), i); };
   // 站名靠得太近時各讓一半，至少隔【12】像素
@@ -104,7 +105,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
                 const yf = Y(base[Math.max(piece(near.i - 1), piece(r.i - 1))]).toFixed(1), out = near.i > r.i;
                 return out ? `L${x(r.arr)} ${yf}M${here}` : `M${x(near.dep)} ${yf}L${here}`;
               }).join(''), mark = marks(s);
-            return <g key={`${k}-${c}`}><path stroke={s.color} strokeWidth={thick(s)} strokeDasharray={dash(s)} d={d} />{mark && <path {...mark} d={d} />}</g>;
+            return <g key={`${k}-${c}`} opacity={fade(t)}><path stroke={s.color} strokeWidth={thick(s)} strokeDasharray={dash(s)} d={d} />{mark && <path {...mark} d={d} />}</g>;
           });
         })}
       </g>
@@ -127,7 +128,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
         <text key={k} className="note" textAnchor={notes[k]!.anchor}>{s.lines.map((t, m) => <tspan key={m} x={notes[k]!.x} y={notes[k]!.y + m * 14}>{t}</tspan>)}</text>
       ))}
     </svg>
-    <NowLayer W={W} H={h + 60} y0={y0} y1={y0 + h} trains={trains} x={X} y={(p) => Y(kmAt(p))} color={(t) => plan.services[t.service].color} />
+    <NowLayer W={W} H={h + 60} y0={y0} y1={y0 + h} trains={trains} x={X} y={(p) => Y(kmAt(p))} color={(t) => plan.services[t.service].color} fade={fade} />
     </div>
   );
 });

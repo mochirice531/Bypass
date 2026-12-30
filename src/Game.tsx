@@ -29,7 +29,7 @@ import { prepareCut } from './core/cut.ts';
 import { sudden } from './data/events.ts';
 import { Poster } from './ui/Poster.tsx';
 import { most, places, prepare, simulate, timed } from './core/surge.ts';
-import { forksOf, leavesOf, parentOf, slowOnly } from './core/route.ts';
+import { forksOf, leavesOf, onRoute, parentOf, slowOnly } from './core/route.ts';
 import { gateOf } from './core/gate.ts';
 import { Feed, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
 import { Graduate, Pay, SurgeStation, SurgeStatus } from './ui/SurgeStatus.tsx';
@@ -238,8 +238,13 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const go = (m: Mode) => { back.current = null; setMode(m); setDiagram(false); setPop(null); };
   /** 疏運進行中鎖定在這條線 */
   const switchTo = (id: LineId) => { if (id !== def.id && !inEvent.current) { setHint(null); onSwitch(id, pop?.kind === 'station' ? name(pop.i) : undefined); } };
+  /** 共用軌道的線：正在看開往哪一站的那一條，null 是全部一起看。只影響畫面，不影響班表 */
+  const [gaze, setGaze] = useState<number | null>(null), route = ev ? undefined : def.routes?.find((r) => r.end === gaze);
+  const watch = (end: number | null) => { play('tap'); setPop(null); setGaze(end); const own = end !== null && plan.services.find((s) => onRoute(line, s, end)); if (own) setSelected(own.id); };
   const step = useRef<(by: 1 | -1) => void>(() => {});
-  step.current = (by) => { const l = playable(), id = l[l.indexOf(def.id) + by]; if (id) switchTo(id); };
+  step.current = (by) => {
+    if (def.routes) { const l = [null, ...def.routes.map((r) => r.end)], next = l[l.indexOf(gaze) + by]; if (next !== undefined) { watch(next); return; } }
+    const l = playable(), id = l[l.indexOf(def.id) + by]; if (id) switchTo(id); };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || inEvent.current || (e.target as Element).closest?.('input,select,textarea,.grip,[role=slider],.pop')) return;
@@ -673,9 +678,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   return (
     <div className={`app ${still ? 'still' : ''} ${idle && still ? 'idle' : ''}`} data-period={period.id} data-sign={theme.sign} data-ink={def.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': def.color, '--on-line': def.ink } as React.CSSProperties}>
       <header>
-        <button className="badge" data-pop disabled={!!ev} aria-label={`${line.name}，換一條路線`} title="換一條路線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => open({ kind: 'lines' }, e.currentTarget)}>
-          <span className="logo" aria-hidden="true">{theme.unnumbered ? <TrainMark /> : line.code}</span>
-          <span className="names"><h1>{line.name}</h1><small>{line.name2}</small></span>
+        <button className="badge" data-pop disabled={!!ev} aria-label={`${route?.name ?? line.name}，${def.routes ? '選擇看哪一條線' : '換一條路線'}`} title={def.routes ? '選擇看哪一條線' : '換一條路線'} aria-expanded={pop?.kind === 'lines'} onClick={(e) => open({ kind: 'lines' }, e.currentTarget)}>
+          <span className="logo" aria-hidden="true" style={route && { background: route.color, color: route.ink }}>{route ? route.code : theme.unnumbered ? <TrainMark /> : line.code}</span>
+          <span className="names"><h1>{route?.name ?? line.name}</h1><small>{route ? `往 ${name(route.end)}` : line.name2}</small></span>
         </button>
         {ev?.phase === 'plan' ? <div className="sign" role="group" aria-label="疏運的準備">
           <span className="tag">{ev.base.event.name}</span>
@@ -715,9 +720,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
               {r!.conflicts.length > here && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {r!.conflicts.length - here} 處</button>}
               {here > 0 && <Info label="怎麼解決撞線">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</Info>}
             </div>
-            <Diagram line={line} shown={part} dir={dir} width={width} junction={junction} />
-          </> : net ? <NetView {...{ mode, dir, width, tools, marks, junction }} plan={partPlan} shown={view1} room={tall - below} others={around.others} pale={around.pale} locked={around.locked} onLine={switchTo} onMove={hidePop} onPick={open} onToggleStop={tapStop} onLane={tapLane} />
-          : <LineView {...{ theme, mode, dir, width, marks, junction }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={view1} flow={folk ? counts : null} room={tall - (beside.up && !meeting ? 32 : 0) - (beside.down && !meeting ? 32 : 0) - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} {...(meeting ? {} : beside)} strip={tools.has('dwell') && mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={tools} airy={still} below={docked && !meeting ? dock.fold : undefined} />}
+            <Diagram line={line} shown={part} dir={dir} width={width} junction={junction} focus={gaze} />
+          </> : net ? <NetView {...{ mode, dir, width, tools, marks, junction }} focus={gaze} plan={partPlan} shown={view1} room={tall - below} others={around.others} pale={around.pale} locked={around.locked} onLine={switchTo} onMove={hidePop} onPick={open} onToggleStop={tapStop} onLane={tapLane} />
+          : <LineView {...{ theme, mode, dir, width, marks, junction }} focus={gaze} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={view1} flow={folk ? counts : null} room={tall - (beside.up && !meeting ? 32 : 0) - (beside.down && !meeting ? 32 : 0) - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} {...(meeting ? {} : beside)} strip={tools.has('dwell') && mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={tools} airy={still} below={docked && !meeting ? dock.fold : undefined} />}
         </div>
       </main>
       {/* 班表固定在路線圖下面，各自捲動：改班次時兩邊都看得到 */}
@@ -733,7 +738,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
             {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
             <p className="hint">{period.id !== 'am' ? tools.has('day') ? `${period.name}只能改多久一班` : `達成早尖峰${num(MORNING)}級後，才能改${period.name}` : tools.has('stops') ? line.slowOnly ? '點車站改停靠，點「快」「慢」換軌道' : '點車站，加入或取消停靠' : '用加減調整多久一班'} <Info label="編排班表的規則">{period.id !== 'am' ? <>{tools.has('day') ? '沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。' : '現在照早尖峰的班表行駛。'}</> : tools.has('stops') ? `${line.slowOnly ? '走快車軌的車，只能停快車軌有月台的站。' : ''}最外側的停靠站就是起訖站。拖動左側把手可排序。` + (spots.length ? `中途能掉頭：${spots.map((i) => name(i) + (plan.hardware.depot.includes(i) ? '（機廠）' : '')).join('、')}。` : '中途還沒有能掉頭的站，要先在軌道檢視蓋袋狀軌。') : '按下立刻生效。'}{tools.has('surge') && `班表每小時重複。${ALL_EVENTS.some((e) => !sudden(e)) ? '疏運時可以另外排一份臨時班表。' : ''}`}</Info></p>
             {(knock || ((canStagger || spread.busy) && (note || guide?.act !== untie.act))) && <p className="knock" role="status"><span>{knock ?? `有 ${part!.result.conflicts.length} 處撞線。班次數量不變，試著把幾班車提早一點出發。`}</span>{!knock && <button className="txt on" disabled={spread.busy} onClick={spread.start}>{spread.busy ? '正在找' : '自動錯開'}</button>}</p>}
-            {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: am, tools, edit, selected, timing, tail }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected, tail }} id={period.id} open={tools.has('day')} onSelect={setSelected} />}
+            {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: am, tools, edit, selected, timing, tail }} focus={gaze} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected, tail }} focus={gaze} id={period.id} open={tools.has('day')} onSelect={setSelected} />}
           </div>
         )}
         {!ev && !diagram && mode === 'hard' && <div className="panel"><Funds spent={spent} total={trust} />
@@ -794,7 +799,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       {poster && <Poster plan={day.plan} onClose={() => setPoster(false)} />}
       {hint && <Spotlight hint={hint} onClose={closeHint} {...(hint.tour && { step: [TOUR.findIndex((h) => h.id === hint.id) + 1, TOUR.length] as [number, number], onSkip: skipTour })} />}
       {pop && <Popover rect={pop.rect} onClose={closePop} board={pop.kind === 'menu'} label={{ clock: '時鐘', menu: '選單', goals: '目標', guide: '新手引導', lines: '換一條路線', junction: '跨線橫渡線', surge: '疏運任務', station: '車站', gear: '區間設備', dwell: '停車時間', section: '區間', train: '列車' }[pop.kind]}>
-        {pop.kind === 'lines' && <LineList now={def.id} onPick={(id) => { setPop(null); switchTo(id); }} onCity={onCity} />}
+        {pop.kind === 'lines' && <LineList now={def.id} onPick={(id) => { setPop(null); switchTo(id); }} onCity={onCity} look={def.routes && { focus: gaze, onFocus: watch, plan: partPlan, result: r }} />}
         {pop.kind === 'clock' && <ClockPanel when={period.name} />}
         {pop.kind === 'menu' && <Board onClose={closePop} note={`${def.source}${def.fiction ?? '軌道設備的位置是示意，現實中這條線沒有快車。'}${sys.own}`} groups={[
           { name: '進度', en: 'Progress', items: [

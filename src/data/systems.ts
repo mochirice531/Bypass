@@ -30,7 +30,7 @@ export const SYSTEMS: Record<SystemId, System> = {
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非阪急電鐵官方作品。', theme: hankyu,
   },
   taoyuan: {
-    id: 'taoyuan', name: '桃園捷運', short: '桃園', en: 'Taoyuan Metro', about: '上班的人和趕飛機的人搭同一條線。直達車要不要多停幾站？',
+    id: 'taoyuan', name: '桃園捷運', short: '桃園', en: 'Taoyuan Metro', about: '上班的人和趕飛機的人搭同一條線。要不要讓直達車多停幾站？',
     order: ORDER.taoyuan, draw: ['A'], first: 'A', finale: 0,
     done: '機場捷運排好了。上班的人不擠，趕飛機的人也來得及。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非桃園捷運官方作品。', theme: taoyuan,
@@ -54,7 +54,7 @@ export const SYSTEMS: Record<SystemId, System> = {
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非倫敦交通局（TfL）官方作品。', theme: london,
   },
   osaka: {
-    id: 'osaka', name: 'JR 大阪', short: '大阪', en: 'JR Osaka', about: '環上每 15 分鐘只放得下五班車。一直繞，還是開去郊外？',
+    id: 'osaka', name: 'JR 大阪', short: '大阪', en: 'JR Osaka', about: '在著名的大阪離心機中，環上每 15 分鐘只放得下五班車，該開去哪呢？',
     order: ORDER.osaka, draw: ['JO'], first: 'JO', finale: 0,
     done: '郊外的人直接進城，想繞圈的人也不會被甩出去。',
     foot: '客流是依公開的各站人數推估的，路網圖為自行繪製的示意圖。', own: '非 JR 西日本官方作品。', theme: jrOsaka,

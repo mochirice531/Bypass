@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { above, linked } from '../core/route.ts';
+import { above, linked, onRoute } from '../core/route.ts';
 import type { Line, Plan, Result, Service } from '../core/types.ts';
 import { paramsOf } from '../core/params.ts';
 import { paint } from './text.ts';
@@ -36,11 +36,12 @@ interface Props {
   selected: string; onSelect: (id: string) => void; timing: string | null; onTiming: (id: string | null) => void;
   /** 臨時班表：平常的班表。只能改班距、停靠站與停開，不能改起訖站或加新的車種 */
   daily?: Plan;
+  /** 共用軌道的線，正在看開往哪一站的那一條；其他的車種變淡，照樣能改 */ focus?: number | null;
   /** 固定排在最後的一列：直通車不在這條線自己的班表裡 */ tail?: ReactNode;
 }
 
 /** 運行系統的編排：每種車一列。平常班表與疏運的臨時班表共用 */
-export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily, tail }: Props) {
+export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily, tail, focus = null }: Props) {
   /** 車種多的路線，每種車各一個按鈕 */
   const def = useLine(), kinds = Object.keys(def.templates).sort((a, b) => fast(def.templates[b as Template], b) - fast(def.templates[a as Template], a)) as Template[], many = kinds.length > 3, rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
   const set = (k: number, patch: Partial<Service>) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
@@ -70,7 +71,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
       {bandOrder(plan).map(({ s, k }) => {
         const opt = (side: 'from' | 'to', ok: (i: number) => boolean) => line.stations.map((_, i) => i).filter((i) => i === s[side] || (ok(i) && turnAt(line, plan.hardware, i, side, side === 'from' ? s.to : s.from))).map((i) => <option key={i} value={i}>{name(i)}</option>);
         return (
-          <div key={s.id} data-id={s.id} className={`svc ${s.id === selected ? 'sel' : ''}`} onClick={() => onSelect(s.id)}>
+          <div key={s.id} data-id={s.id} className={`svc ${s.id === selected ? 'sel' : ''} ${focus === null || onRoute(line, s, focus) ? '' : 'pale'}`} onClick={() => onSelect(s.id)}>
             <button className="grip" aria-label={`${s.name}排序，用上下方向鍵移動`} title="拖動排序" onPointerDown={(e) => drag(e, s.id)}
               onKeyDown={(e) => { const d = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0; if (d) { e.preventDefault(); edit((p) => { const l = move(p.services, k, k + d); return l === p.services ? p : { ...p, services: l }; }); } }}>
               <svg viewBox="0 0 12 18" aria-hidden="true"><path d="M2 4h8M2 9h8M2 14h8" /></svg>
@@ -105,12 +106,12 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
 }
 
 /** 早尖峰以外的時段：只能改多久一班。沒有改的車種沿用早尖峰，早尖峰一改就跟著變 */
-export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect, tail }: { tail?: ReactNode; line: Line; plan: Plan; id: PeriodId; /** 已經開放調整 */ open: boolean; edit: Edit; selected: string; onSelect: (id: string) => void }) {
+export function PeriodPanel({ line, plan, id, open, edit, selected, onSelect, tail, focus = null }: { tail?: ReactNode; focus?: number | null; line: Line; plan: Plan; id: PeriodId; /** 已經開放調整 */ open: boolean; edit: Edit; selected: string; onSelect: (id: string) => void }) {
   const name = (i: number) => line.stations[i].name, set = (s: Service, n: number | null) => { play('tap'); edit((p) => setRate(p, id, s.id, n)); };
   const running = plan.services.filter((s) => ownRate(plan, id, s.id) !== 0).length, here = periodOf(id).name;
   return <div>{bandOrder(plan).map(({ s }, row) => {
     const own = ownRate(plan, id, s.id), off = own === 0, now: Service = own ? { ...s, departs: perHour(own), auto: true } : s;
-    return <div key={s.id} className={`svc ${off ? 'off' : ''} ${s.id === selected ? 'sel' : ''}`} onClick={() => onSelect(s.id)}>
+    return <div key={s.id} className={`svc ${off ? 'off' : ''} ${s.id === selected ? 'sel' : ''} ${focus === null || onRoute(line, s, focus) ? '' : 'pale'}`} onClick={() => onSelect(s.id)}>
       <span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span>
       <span className="tt">{off ? <span className="mute">停開</span> : open ? <Headway service={now} hint={row ? undefined : `more-${id}`} onSet={(departs) => set(s, isEven(s) && departs[0].length === s.departs[0].length ? null : departs[0].length)} /> : <span>{headway(now)}</span>}</span>
       <span className="mute">{own === undefined ? '沿用早尖峰' : `早尖峰${headway(s)}`}</span>

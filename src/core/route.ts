@@ -103,6 +103,8 @@ export function farEnd(line: Tree, i: number, dir: Dir) {
 export const within = (s: Service, i: number, line?: Tree) => i >= s.from && i <= s.to && (!line?.parent || above(line, i, s.to));
 /** 這種車停不停 i 站。有支線的路線一定要給 line */
 export const stopsAt = (s: Service, i: number, line?: Tree) => within(s, i, line) && !s.skip.includes(i);
+/** 這種車算不算開往 end 那條線的車：開到底或半路掉頭都算。只在共用的路段來回的車，每一條線都算 */
+export const onRoute = (line: Tree, s: Pick<Service, 'to'>, end: number) => above(line, s.to, end);
 /** 這種車途中要不要在分岔站掉頭，才開得進支線 */
 export const flips = (line: Tree & Pick<Line, 'flip'>, s: Pick<Service, 'from' | 'to'>) => !!line.flip && above(line, s.from, line.flip.at) && s.from !== line.flip.at && above(line, line.flip.to, s.to);
 /** 這種車的行駛路線，由 from 到 to */

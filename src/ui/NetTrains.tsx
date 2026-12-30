@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { systemFor } from '../data/systems.ts';
 import { NETWORK, parentOf, pointAt, type LineId, type NetLine } from '../data/network.ts';
 import { calm } from './clock.ts';
-import { LINE_INFO } from './NetMap.tsx';
+import { LINE_INFO, PACK } from './NetMap.tsx';
+import { LINES } from '../data/lines/index.ts';
 
 const GAP = 150; // 【同方向的兩班車相隔多遠】路網圖的單位
 const SPEED = 26; // 【列車移動的速度】每秒幾個單位
@@ -19,7 +20,8 @@ export function NetTrains({ lines }: { lines: LineId[] }) {
   const box = useRef<SVGGElement>(null), key = lines.join();
   const cars = useMemo(() => lines.flatMap((id) => pathsOf(NETWORK[id]).flatMap((path) => {
     const l = NETWORK[id], long = path.map((k) => lengthOf(l, k)), total = long.reduce((a, b) => a + b, 0), n = Math.max(1, Math.round(total / GAP));
-    return [1, -1].flatMap((dir) => Array.from({ length: n }, (_, k) => ({ id, l, path, long, total, dir, side: systemFor(id).theme.keep === 'left' ? -dir : dir, at: ((k + (dir > 0 ? 0.25 : 0.7)) / n) * total })));
+    /** 共用軌道的線：走在自己的顏色上 */ const routes = LINES[id]?.routes, own = routes?.findIndex((r) => r.end === path.at(-1)! + 1) ?? -1, color = own < 0 ? LINE_INFO[id].color : routes![own].color, off = own < 0 ? null : (own - (routes!.length - 1) / 2) * PACK.apart;
+    return [1, -1].flatMap((dir) => Array.from({ length: n }, (_, k) => ({ color, off, l, path, long, total, dir, side: systemFor(id).theme.keep === 'left' ? -dir : dir, at: ((k + (dir > 0 ? 0.25 : 0.7)) / n) * total })));
   })), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const g = box.current!, t0 = performance.now();
@@ -35,11 +37,12 @@ export function NetTrains({ lines }: { lines: LineId[] }) {
         while (s < c.path.length - 1 && d > c.long[s]) d -= c.long[s++];
         const p = pointAt(c.l, c.path[s], Math.min(1, d / c.long[s])), a = ((p.angle + 90) * Math.PI) / 180;
         // 兩個方向靠各自的一側，不疊在一起
-        g.children[k].setAttribute('transform', `translate(${(p.x + Math.cos(a) * 4.5 * c.side).toFixed(1)},${(p.y + Math.sin(a) * 4.5 * c.side).toFixed(1)}) rotate(${p.angle.toFixed(0)})`);
+        const o = c.off ?? 4.5 * c.side;
+        g.children[k].setAttribute('transform', `translate(${(p.x + Math.cos(a) * o).toFixed(1)},${(p.y + Math.sin(a) * o).toFixed(1)}) rotate(${p.angle.toFixed(0)})`);
       });
     };
     draw(t0);
     return () => cancelAnimationFrame(id);
   }, [cars]);
-  return <g ref={box} className="net-cars" aria-hidden="true">{cars.map((c, k) => <rect key={k} x={-7} y={-3.5} width={14} height={7} rx={2.5} fill="#fff" stroke={LINE_INFO[c.id].color} strokeWidth={2} />)}</g>;
+  return <g ref={box} className="net-cars" aria-hidden="true">{cars.map((c, k) => <rect key={k} x={-7} y={-3.5} width={14} height={7} rx={2.5} fill="#fff" stroke={c.color} strokeWidth={2} />)}</g>;
 }

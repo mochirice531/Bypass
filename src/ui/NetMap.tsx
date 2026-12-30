@@ -3,6 +3,9 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, linkPath, nameOver, parentOf, sectionPath, systemOf, tagsOf, type LineId } from '../data/network.ts';
 import { JUNCTIONS } from '../data/junctions.ts';
 import { SYSTEMS } from '../data/systems.ts';
+import { LINES } from '../data/lines/index.ts';
+import { above, pathOf } from '../core/route.ts';
+import { geoOf, pointOf, rangeOf, trace } from './geo.ts';
 import './netmap.css';
 
 export const LINE_INFO: Record<LineId, { code: string; name: string; color: string; ink: string; /** 現實中沒有路線代號：路線標畫列車，不寫 code */ plain?: true; /** 圓形的路線標：白底，圈與字用線色。每條線代號相同，所以附上短名 */ ring?: string }> = {
@@ -59,6 +62,20 @@ export function linePath(id: LineId): string {
   return runs.map((r) => smooth(r, 14, ([x, y]) => l.stations.some((s) => s.x === x && s.y === y))).join('');
 }
 
+interface Pack { lines: { color: string; d: (apart: number) => string }[]; /** 第 i 站在經過它的幾條線中間 */ dot: (i: number, apart: number) => { x: number; y: number } }
+const packs = new Map<LineId, Pack>();
+/** 【並排的線】隔多遠、各多粗，小地圖再放大幾倍。路網圖的單位 */
+export const PACK = { apart: 4.6, wide: 4.5, small: 2 };
+/** 共用軌道的線：各畫一條，並排隔 apart */
+export function packOf(id: LineId): Pack | null {
+  const old = packs.get(id), def = LINES[id], routes = def?.routes ?? [];
+  if (old || !routes.length) return old ?? null;
+  const g = geoOf(NETWORK[id], def!.line.stations.length), side = (j: number) => j - (routes.length - 1) / 2, lines = routes.map((r, j) => ({ color: r.color, d: (apart: number) => rangeOf(g, 0, r.end, pathOf(def!.line, 0, r.end).slice(1).map((i) => g.secs[i - 1])).map((v) => trace(g.runs[v.run], [[v.a, side(j) * apart], [v.z, side(j) * apart]])).join('') }));
+  const pack: Pack = { lines, dot: (i, apart) => { const on = routes.flatMap((r, j) => (above(def!.line, i, r.end) ? [side(j)] : [])), { run, s } = g.at[i]; return pointOf(g.runs[run], s, ((on[0] + on.at(-1)!) / 2) * apart); } };
+  packs.set(id, pack);
+  return pack;
+}
+
 type Mode = 'on' | 'dim' | 'locked' | 'pale';
 
 export interface NetMapProps {
@@ -92,7 +109,7 @@ export interface NetMapProps {
 }
 
 export function NetMap({ lines, locked = [], pale = [], current, chosen, textSize, labels = 'all', links, onPick, badge, children, trains, opened, className, tagScale = 1 }: NetMapProps) {
-  const system = systemOf(current ?? [...lines, ...locked, ...pale][0] ?? 'R'), size = SIZE[system];
+  const system = systemOf(current ?? [...lines, ...locked, ...pale][0] ?? 'R'), size = SIZE[system], bold = tagScale < 1.4 ? 1 : PACK.small;
   const tags = (id: LineId) => { const t = tagsOf(id, 20 + 12 * tagScale), one = t[id === 'R' ? 1 : 0]; return { one, all: tagScale < 1.4 ? t : [one] }; };
   const mode = (id: LineId): Mode | null => lines.includes(id) ? (current && id !== current ? 'dim' : 'on') : locked.includes(id) ? 'locked' : pale.includes(id) ? 'pale' : null;
   const drawn = SYSTEMS[system].draw.filter(mode).sort((a, b) => rank(a) - rank(b));
@@ -122,25 +139,27 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
   return (
     <svg className={`net${className ? ` ${className}` : ''}`} viewBox={`0 0 ${size.w} ${size.h}`} role={onPick ? 'group' : 'img'} aria-label="路網圖" style={textSize ? { '--label': `${textSize}px` } as CSSProperties : undefined}>
       {drawn.map((id) => {
-        const m = mode(id)!, info = LINE_INFO[id], d = linePath(id), pick = m !== 'pale' ? onPick : undefined, w = width(id);
+        const m = mode(id)!, info = LINE_INFO[id], d = linePath(id), pack = m === 'on' ? packOf(id) : null, pick = m !== 'pale' ? onPick : undefined, w = width(id);
         const key = (e: KeyboardEvent<SVGGElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick?.(id, e.currentTarget); } };
         return (
           <g key={id} className={`net-line ${m}${opened?.includes(id) ? ' opened' : ''}`} data-line={id} style={{ '--w': `${w}px`, '--hit': `${Math.max(24, 20 * tagScale)}px` } as CSSProperties}
             {...pick && { role: 'button', tabIndex: 0, 'aria-label': info.name + (m === 'locked' ? '，尚未開放' : ''), 'aria-current': id === current || undefined, onClick: (e) => pick(id, e.currentTarget), onKeyDown: key }}>
             <path className="net-focus" d={d} /><path className="net-focus gap" d={d} />
-            <path className="net-rail" d={d} stroke={color(id)} pathLength={opened?.includes(id) ? 1 : undefined} />
+            {pack ? pack.lines.map((r) => <path key={r.color} className="net-rail" d={r.d(PACK.apart * bold)} stroke={r.color} style={{ '--w': `${PACK.wide * bold}px` } as CSSProperties} />)
+              : <path className="net-rail" d={d} stroke={color(id)} pathLength={opened?.includes(id) ? 1 : undefined} />}
             {m === 'locked' ? labels === 'all' && NETWORK[id].stations.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r="3.6" fill={GREY} />)
-              : m !== 'pale' && NETWORK[id].stations.map((s, i) => <circle key={i} className="net-dot" cx={s.x} cy={s.y} r={w * .3} />)}
+              : m !== 'pale' && NETWORK[id].stations.map((s0, i) => { const s = pack ? pack.dot(i, PACK.apart * bold) : s0; return <circle key={i} className="net-dot" cx={s.x} cy={s.y} r={pack ? 1.7 : w * .3} />; })}
             {pick && <path className="net-hit" d={d} />}
-            {tags(id).all.map((t) => (
+            {tags(id).all.map((t) => { const own = m === 'on' ? LINES[id]?.routes?.find((r) => r.end === t.i) : undefined; return (
               <g key={t.i} className={`net-tag ${m}`} transform={`translate(${t.x} ${t.y}) scale(${tagScale})`}>
                 {info.ring ? <><circle className="net-ring" r={TAG / 2 - 1.75} stroke={m === 'dim' ? info.color : color(id)} />
                   <text className="hk" y="3.8" fill={m === 'pale' ? '#6B675F' : m === 'locked' ? '#333' : info.color}>{info.code}</text>
                   <text className="net-short" lang="ja" y={nameOver(id, t) ? -TAG / 2 - 4 : TAG / 2 + 12} fill={m === 'pale' ? '#6B675F' : '#111'}>{info.ring}</text></>
+                  : own ? <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={own.color} /><text y="5" fill={own.ink}>{own.code}</text></>
                   : <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={m === 'dim' ? info.color : color(id)} />
                     {info.plain ? <path d={TRAIN} fillRule="evenodd" transform="scale(.75) translate(-12 -12)" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink} /> : <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text>}</>}
               </g>
-            ))}
+            ); })}
           </g>
         );
       })}
