@@ -60,7 +60,7 @@ export function Solved({ def, q, plan, result, onPoster, onList, onClose }: { de
       <tr><th>新蓋的設施</th><td><Works def={def} start={t.start} plan={plan} /></td>{!q.mine && <td><Works def={def} start={t.start} plan={t.answer!} /></td>}</tr>
       <tr><th>車種</th><td><Lines def={def} plan={plan} period={t.period} /></td>{!q.mine && <td><Lines def={def} plan={t.answer!} period={t.period} /></td>}</tr></tbody></table>
     {note && <p role="status">{note}</p>}
-    <div className="acts">{q.mine && <button className="txt" onClick={onList}>回挑戰</button>}<button className="txt" onClick={onPoster}>存有印章的海報</button>{q.mine ? <><button className={`txt last ${t.draft ? 'on' : ''}`} onClick={() => exportTask(t)}>匯出題目檔</button>{!t.draft && <button className="txt on" onClick={copy}>複製連結</button>}</> : <button className="txt on fwd" onClick={onList}>回挑戰<NextIcon /></button>}</div>
+    <div className="acts">{q.mine && <button className="txt" onClick={onList}>回挑戰</button>}<button className="txt" onClick={onPoster}>存有印章的海報</button>{q.mine ? <span className="last"><button className={`txt ${t.draft ? 'on' : ''}`} onClick={() => exportTask(t)}>匯出題目檔</button>{!t.draft && <button className="txt on" onClick={copy}>複製連結</button>}</span> : <button className="txt on fwd" onClick={onList}>回挑戰<NextIcon /></button>}</div>
   </Sheet>;
 }
 

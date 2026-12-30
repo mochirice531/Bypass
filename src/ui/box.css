@@ -35,7 +35,7 @@
 @media(hover:hover){.box-pick section>div button:hover{background:var(--soft)}}
 @media(max-width:900px){
   .conds{grid-template-columns:1fr;gap:10px}.box-row{grid-template-columns:64px minmax(0,1fr) 72px;gap:8px;min-height:44px}.conds .box-row>small{display:none}
-  .boxed .bound{flex:1 1 0;min-width:0}.boxed .bound span{overflow:hidden;text-overflow:ellipsis}.boxed .bound small{display:none}.boxed header .badge .names small{display:block}.boxed h1{font-size:var(--t-lead)}
+  .boxed .bound{flex:1 1 0;min-width:0}.boxed .bound span{overflow:hidden;text-overflow:ellipsis}.boxed .bound small{display:none}.boxed header .badge .names small{display:block}.boxed h1{font-size:var(--t-lead);overflow:hidden;text-overflow:ellipsis}.boxed header :is(.badge,.names){min-width:0}.boxed header .tools{flex:none}.boxed header .ico:not(.wide){width:36px}
   .pins .big{flex:1 0 100%;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 14px;padding:0;border:0}.pins .big dt{grid-column:1/-1}
   .box-pick>p,.box-pick section{padding-left:18px;padding-right:18px}.box-pick section>div{grid-template-columns:1fr}
 }
