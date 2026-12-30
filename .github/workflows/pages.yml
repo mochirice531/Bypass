@@ -30,15 +30,19 @@ jobs:
         with:
           path: dist
       # Settings → Pages → Source 是「Deploy from a branch」時，GitHub 也會把沒建置的原始碼放上去，後完成的會蓋掉先完成的，
-      # 所以等它跑完再發布。改選「GitHub Actions」後就沒有那個流程，這一步會自動略過
+      # 所以等它跑完再發布。
+      # 不能用提交編號找：GitHub 有時會把它記在上一個提交名下。所以看有沒有還在跑的，連續三次都沒有才發布。
+      # 改選「GitHub Actions」後就沒有那個流程，這一步會自動略過
       - name: 等 GitHub 內建的 Pages 流程跑完
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          clear=0
           for i in $(seq 1 60); do
-            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" --jq '[.workflow_runs[] | select(.path | startswith("dynamic/pages"))] | if length == 0 then "none" elif all(.status == "completed") then "done" else "wait" end' || echo wait)
-            echo "$s"
-            if [ "$s" = done ] || { [ "$s" = none ] && [ "$i" -ge 4 ]; }; then break; fi
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=30" --jq '[.workflow_runs[] | select(.path | startswith("dynamic/pages")) | select(.status != "completed")] | length') || n=unknown
+            echo "還在跑的內建流程：$n"
+            if [ "$n" = 0 ]; then clear=$((clear + 1)); else clear=0; fi
+            if [ "$clear" -ge 3 ]; then break; fi
             sleep 5
           done
       - id: page
