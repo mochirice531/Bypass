@@ -75,7 +75,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
   const def = useLine(), main = plainOf(def), theme = useTheme(), sys = systemFor(def.id), { line, lineAt, lineOf, level, levelOf } = def, { fixed } = level, unit = unitOf(line), t = from?.task, start = t?.start ?? main.level.start, mine1 = isOwn(def.id) ? ownItem(def.id) : undefined, draft = mine1?.draft, name = (i: number) => line.stations[i].name;
   const [note, setNote] = useState(''), inEvent = useRef(false), { hist, at, plan, jump, edit, undo, answer, ...slots } = useSlots(def, saved, { bring, quest: !!t, ban: (p) => (t ? breaks(def, t, p) : null), locked: inEvent, say: setNote });
   const [tips, setTips] = useState(() => !!t && !learned());
-  const [pin, setPin] = useState(saved.pin), [event, setEvent] = useState(saved.event), [ideas, setIdeas] = useState(boxNow().ideas), [idea, setIdea] = useState(() => Math.floor(Math.random() * IDEAS.length));
+  const [pin, setPin] = useState(saved.pin), [event, setEvent] = useState(def.line.single ? null : saved.event), [ideas, setIdeas] = useState(boxNow().ideas), [idea, setIdea] = useState(() => Math.floor(Math.random() * IDEAS.length));
   const [tab, setTab] = useState<Tab>(bring ? 'system' : 'route'), mode: Mode = tab === 'set' ? 'route' : tab, [diagram, setDiagram] = useState(false), [dir, setDir] = useState<Dir>(() => def.dirs[periodAt(hourNow()).id]), [strip, setStrip] = useState<Strip>('crowd'), [showCrowd, setShowCrowd] = useState(true);
   const [selected, setSelected] = useState(plan.services[0]?.id ?? ''), [timing, setTiming] = useState<string | null>(null), [pop, setPop] = useState<Pop | null>(null), [folk, folkItem] = useFolk(), soundItem = useSoundItem(), [ambient, ambientItem] = useAmbient(), [poster, setPoster] = useState(false);
   useLayoutEffect(() => setNote(t ? '' : bring ? `主線的班表複製到${SLOTS[at]}了。這裡怎麼改，主線都不會變。` : Object.keys(boxNow().lines).length ? '' : `沙盒${fixed ? '' : '不限建設額度，也'}沒有目標。人數與車輛在「條件」調整${mine1 ? '。這條路線是玩家自製，不是官方作品。' : '，怎麼改都不影響主線。'}`), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -193,7 +193,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
     if (far) return { text: `${periodOf(far).name}的班表還不能開，那個時段照上一版行駛。`, label: `看${periodOf(far).name}`, act: () => visit(periodOf(far).hour) };
     if (t) return { text: quest.line };
     if (!ideas) return null;
-    const list = IDEAS.filter((v) => !fixed || !v.build), x = list[idea % list.length];
+    const list = IDEAS.filter((v) => (!fixed || !v.build) && (!line.single || !v.event)), x = list[idea % list.length];
     return { text: `試試看：${x.text}`, label: '換一句', act: () => { const k = (idea + 1) % list.length; setIdea(k); const p = list[k].pin; setPin((p === 'crowd' && def.meets) || (p === 'far' && noFar) ? pins[0] : p); }, more: <button className="txt quiet" onClick={() => setIdeas(false)}>不用提議</button> };
   })();
   const people = tune.stations[pop?.kind === 'station' ? pop.i : -1] ?? 1, mine = mainPlan(def.id);
@@ -217,7 +217,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
       <main ref={box} onScroll={() => { if (pop) setPop(null); }}>
         <div className={`stage ${diagram && !ev ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
           {ev ? <SurgeScene {...{ ev, scene, dir, width, tall }} onPick={open} /> : diagram ? part && <>
-            <Clashes shown={part} here={hits} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} onFlip={() => setDir(-dir as Dir)} />
+            <Clashes shown={part} here={hits} both={!!line.single} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} onFlip={() => setDir(-dir as Dir)} />
             <Diagram line={line} shown={part} dir={dir} width={width} focus={gaze} />
           </> : <LineView {...{ theme, mode, dir, width, marks }} focus={gaze} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} burst={loose} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} below={docked && !meeting ? dock.fold : undefined} />}
         </div>
@@ -284,7 +284,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
         {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <>
           <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={left} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => works.passing(pop.i)} onPlatform={() => works.platform(pop.i)} />
           {mode === 'route' && !t && <><hr /><label className="row box-row"><span>這一站的人數 <Info>整天進出這一站的人一起變。</Info></span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
-            <div className="row"><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div></>}
+            {!line.single && <div className="row"><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div>}</>}
         </>)}
         {pop.kind === 'lines' && <div className="lines"><Routes def={def} look={{ focus: gaze, onFocus: watch, plan: partPlan, result: r }} /><button className="txt" onClick={onLines}>{t ? '回挑戰' : '換一條路線'}</button></div>}
         {'car' in pop || 'i' in pop ? <Details {...{ pop, plan, partPlan, part, shown: seen, dir, left, works, built }} now={cur} tools={ALL} busy={pending} period={period.id} /> : null}
@@ -305,7 +305,7 @@ export function Conditions({ tune, tweak, setStation, event, setEvent, changed, 
       {changed && <button className="txt quiet" onClick={onReset}>全部改回{was}的條件</button>}
       <button className="txt" onClick={onMake}>做成題目給朋友解</button>
     </section>
-    {/* 環狀線的疏運還沒做 */ !line.ring && <section>
+    {/* 環狀線的疏運還沒做；單線的兩端只有一股軌道，沒有地方停預備車 */ !line.ring && !line.single && <section>
       <h3>突然湧入的人潮 <Info>在任何一站放一場人潮，用省下的預備車載走。</Info></h3>
       {!event ? <><button className="txt" onClick={() => setEvent(firstEvent(main))}>放一場人潮</button></> : <>
         <div className="box-row two"><span>哪一站</span><span className="ends"><select aria-label="湧入的車站" value={event.i} onChange={(e) => put({ i: +e.target.value })}>{line.stations.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select><select aria-label="幾點" value={event.hour} onChange={(e) => put({ hour: +e.target.value })}>{HOURS.map((h) => <option key={h} value={h}>{h}:{BOX.lead}</option>)}</select></span></div>

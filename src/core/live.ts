@@ -31,7 +31,7 @@ const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
 /** 到終點後在哪裡掉頭；end 是路線端點站，cross 表示進站前先換到對向軌道 */
 export interface TurnSpot { kind: 'siding' | 'loop' | 'end' | 'depot'; section: number; cross: boolean; /** 掉頭要幾秒 */ secs: number }
 /** aside：在哪些站開進待避線等快車 */
-export interface Ride { service: Service; dir: Dir; run: Stop[]; on: number[]; keep: number[]; turn: TurnSpot | null; /** 起點在哪裡掉頭 */ start?: TurnSpot | null; aside: number[]; /** 第幾組預備車 */ tag?: number; /** 離開各站時的定員是標準長度的幾倍；沒有寫就是 1 */ seat?: number[]; /** 離開各站時有幾節 */ cars?: number[]; /** 掉頭後改以哪個系統行駛 */ into?: Service; /** 回送：不載客，開回機廠 */ empty?: boolean; /** 走增建的軌道 */ fast?: boolean; outer?: number[]; /** 直通車坐著跨過去的人：從另一條線坐進來，或坐到另一條線 */ stay?: number }
+export interface Ride { service: Service; dir: Dir; run: Stop[]; on: number[]; keep: number[]; turn: TurnSpot | null; /** 起點在哪裡掉頭 */ start?: TurnSpot | null; aside: number[]; /** 單線：各站幾股軌道 */ single?: number[]; /** 第幾組預備車 */ tag?: number; /** 離開各站時的定員是標準長度的幾倍；沒有寫就是 1 */ seat?: number[]; /** 離開各站時有幾節 */ cars?: number[]; /** 掉頭後改以哪個系統行駛 */ into?: Service; /** 回送：不載客，開回機廠 */ empty?: boolean; /** 走增建的軌道 */ fast?: boolean; outer?: number[]; /** 直通車坐著跨過去的人：從另一條線坐進來，或坐到另一條線 */ stay?: number }
 /** 一份班表的人流；calls 是各方向各站的到站時刻與上車人數 */
 export interface Flow {
   full: number; // 每班車最多載幾人
@@ -73,7 +73,7 @@ export function makeFlow(line: Line, plan: Plan, r: Result): Flow {
     }
     const service = plan.services[t.service], end = t.run.length - 1;
     const aside = t.run.filter((x, j) => j > 0 && j < end && x.stops && plan.hardware.passing.includes(x.i) && x.dep - x.arr > dwellAt(service, x.i, p)).map((x) => x.i);
-    return { service, dir: t.dir, run: t.run, fast: t.fast, ...(t.outer && { outer: t.outer }), on, keep, turn: out ? null : spotOf(line, plan, t.run[end].i, t.dir, t.alt, t.run[0].i), start: into ? null : spotOf(line, plan, t.run[0].i, -t.dir as Dir, false, t.run[end].i), aside, ...(line.cars && { seat: line.stations.map((_, i) => ratioAt(line, service, i, t.dir)), cars: line.stations.map((_, i) => carsAt(line, service, i, t.dir)) }), ...(t.link && { stay }) };
+    return { service, dir: t.dir, run: t.run, fast: t.fast, ...(t.outer && { outer: t.outer }), on, keep, turn: out ? null : spotOf(line, plan, t.run[end].i, t.dir, t.alt, t.run[0].i), start: into ? null : spotOf(line, plan, t.run[0].i, -t.dir as Dir, false, t.run[end].i), aside, ...(line.single && { single: line.single }), ...(line.cars && { seat: line.stations.map((_, i) => ratioAt(line, service, i, t.dir)), cars: line.stations.map((_, i) => carsAt(line, service, i, t.dir)) }), ...(t.link && { stay }) };
   });
   calls.forEach((d) => d.forEach((l) => l.sort((a, b) => a.at - b.at)));
   const depots = plan.hardware.depot, skip = line.stations.map((_, i) => i);

@@ -179,10 +179,16 @@ const activate = (fn: (el: Element) => void) => press(fn, true);
 
 /** 軌道檢視：兩股正線與各種設備。形狀與平行路線相同，沿著路線彎曲。c 是軌道圖的 1 px 等於路網圖的幾個單位 */
 const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep }: { /** 靠左行駛是 -1：橫渡線與方向箭頭上下相反 */ keep: 1 | -1; geo: Geo; plan: Plan; color: string; c: number; near: boolean; all: { run: number; a: number; z: number }[]; /** 各支線的終點 */ leaves: number[] }) {
-  const { slowOnly } = useLine().line, hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
+  const { slowOnly, single } = useLine().line, hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
   const line = (run: number, points: [number, number][]) => trace(geo.runs[run], points);
   const at = (i: number, o = 0, along = 0) => pointOf(geo.runs[geo.at[i].run], geo.at[i].s + along * c, o * c);
   const ends = [{ i: 0, m: -1 }, ...leaves.map((i) => ({ i, m: 1 }))], /** 相鄰的兩個區間都在同一段路線上，而且都有增建軌道 */ joined = (i: number, j: number) => hw.quad.includes(j) && geo.secs[i]?.run === geo.secs[j]?.run;
+  // 單線：兩站之間一股，有兩股的站分成上下兩股
+  if (single) return <>{geo.at.map(({ run, s }, i) => { const two = single[i] > 1, q = geo.secs[i], w = TRACK.pass * c, r = TRACK.spread * c; return <g key={i} stroke={color}>
+    {q && <path d={line(q.run, [[q.a + (two ? w : 0), 0], [q.z - (single[i + 1] > 1 ? w : 0), 0]])} strokeWidth={7 * c} />}
+    {two && both.map((m) => <path key={m} d={line(run, [[s - w, 0], [s - w + r, m * d], [s + w - r, m * d], [s + w, 0]])} strokeWidth={7 * c} />)}
+    {(two ? both : [1] as const).map((m) => { const o = m * (two ? d + 11 * c : 12 * c); return <path key={m} d={line(run, [[s - 11 * c, o], [s + 11 * c, o]])} stroke="#111" strokeWidth={8 * c} />; })}
+  </g>; })}</>;
   return <>
     {/* 端點站後方的尾軌：掉頭，也停預備車 */}
     {ends.map(({ i, m }) => { const { run, s } = geo.at[i]; return <path key={i} d={line(run, [[s, -d], [s + m * 12 * c, 0], [s + m * 28 * c, 0]]) + line(run, [[s, d], [s + m * 12 * c, 0]])} stroke="#111" strokeWidth={3 * c} />; })}
@@ -370,7 +376,7 @@ export const NetView = memo(function NetView(props: Props) {
   const look = useMemo(() => {
     const quad = (i: number) => hw.quad.includes(i - 1) || hw.quad.includes(i), more = (i: number) => hw.platform.includes(i) || (hw.quad.includes(i - 1) && hw.quad.includes(i));
     const space = (i: number, side: number) => mode === 'route' ? (beside + strip / 2) * k + 5 : mode === 'system' ? (bands.length * pitch * k) / 2 + 6
-      : u * (i < 0 ? TRACK.main + 5 : hw.depot.includes(i) && side > 0 ? 50 : more(i) ? TRACK.main + TRACK.loop + 11 : hw.passing.includes(i) || quad(i) ? TRACK.main + TRACK.loop + 4 : TRACK.main + 5) + 5;
+      : u * (i < 0 ? TRACK.main + 5 : def.line.single ? TRACK.main + 16 : hw.depot.includes(i) && side > 0 ? 50 : more(i) ? TRACK.main + TRACK.loop + 11 : hw.passing.includes(i) || quad(i) ? TRACK.main + TRACK.loop + 4 : TRACK.main + 5) + 5;
     return arrange({
       id, geo, k, near, tagScale, room: space, lines: lines.concat(locked),
       things: [...(mode === 'hard' ? hw.depot.map((i) => ({ ...posAt(geo, i, 37 * c), r: 13 * c })) : []), ...(over ? [{ ...pointOf(geo.runs[over.a.run], over.a.s + 9, over.own * 9), r: 9 }] : [])],
@@ -508,7 +514,7 @@ export const NetView = memo(function NetView(props: Props) {
       const c = geo.secs[p.b - 1], at = pointOf(R[c.run], (c.a + c.z) / 2, O(j)), label = laneLabel(s.name, p, def.line, hw.platform);
       return <g key={`${s.id}-lane${p.a}`} className={`lane ${p.fast ? 'fast' : ''}`} transform={`translate(${N(at.x)},${N(at.y)}) scale(${+(q / k).toFixed(5)})`} aria-label={label} aria-pressed={p.fast} {...activate(() => onLane(service, p.stations, !p.fast))}><title>{label}</title><rect className="hit" x={-9} y={-9} width={18} height={18} /><rect x={-7.5} y={-7.5} width={15} height={15} rx={2} /><text y={4.3} textAnchor="middle">{p.fast ? '快' : '慢'}</text></g>;
     }))}</>;
-  } else body = <>{under(0, (2 * TRACK.main + 7) * c)}{weld([-TRACK.main * c, TRACK.main * c], Math.max(3 * c, 2 / k))}<Rails {...{ geo, plan, c, near, all, keep }} color={routes ? SHARED : color} leaves={leaves} /></>;
+  } else body = <>{under(0, (2 * TRACK.main + 7) * c)}{weld(def.line.single ? [0] : [-TRACK.main * c, TRACK.main * c], Math.max(3 * c, 2 / k))}<Rails {...{ geo, plan, c, near, all, keep }} color={routes ? SHARED : color} leaves={leaves} /></>;
   if (mode === 'hard' && near) hits = <>
     {stations.map((s, i) => <path key={i} className="nv-hit" data-hint={hw.passing[0] === i ? 'loop' : undefined} d={about(i, Math.min(14 * c, 0.26 * short))} strokeWidth={60 * c} aria-label={`${s.name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{s.name}</title></path>)}
     {works && geo.secs.map((q, i) => { const e = Math.min(14 * c, 0.26 * short), a = stations[before(def.line, i + 1)].name, b = stations[i + 1].name; return <path key={i} className="nv-hit" data-hint={i === 16 ? 'section' : undefined} d={trace(R[q.run], [[q.a + e, 0], [q.z - e, 0]])} strokeWidth={52 * c} aria-label={`${a}到${b}設備`} {...activate((el) => onPick({ kind: 'gear', i }, el))}><title>{`${a} ─ ${b}`}</title></path>; })}

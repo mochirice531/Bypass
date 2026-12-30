@@ -601,6 +601,17 @@ export const LineView = memo(function LineView(props: Props) {
       </>;
     }
     const d = TRACK.main, hwr = plan.hardware, q4 = hwr.quad;
+    // 單線：兩站之間一股，有兩股的站分成上下兩股
+    if (line.single) return <>
+      {l.map((i) => { const two = line.single![i] > 1, h = Math.min(TRACK.pass, step * 0.4), a = X(i), up = i ? X(i - 1) + (line.single![i - 1] > 1 ? h : 0) : 0; return <g key={i}>
+        {i > 0 && <path d={`M${up} ${mid}H${two ? a - h : a}`} stroke={rails} strokeWidth={7} />}
+        {two && [-1, 1].map((m) => <path key={m} d={`M${a - h} ${mid}l${TRACK.spread} ${m * d}H${a + h - TRACK.spread}l${TRACK.spread} ${-m * d}`} fill="none" stroke={rails} strokeWidth={7} strokeLinejoin="round" />)}
+        {two && [-1, 1].map((m) => <path key={m} d={`M${a - m * keep * 2} ${mid + m * d - 2.5}l${m * keep * 3} 2.5l${-m * keep * 3} 2.5`} fill="none" stroke="#fff" strokeWidth={1.6} />)}
+        {(two ? [-1, 1] : [1]).map((m) => <rect key={m} x={a - 11} y={mid + m * (two ? d + 11 : 12) - 4} width={22} height={8} rx={2} fill="#222" />)}
+      </g>; })}
+      {l.map((i) => <rect key={i} className="hit" data-at={i} x={X(i) - 12} y={vert ? mid - 38 : mid - 29} width={24} height={vert ? 86 : 78} rx={5} aria-label={`${line.stations[i].name}設備`} {...activate((el) => onPick({ kind: 'station', i }, el))}><title>{line.stations[i].name}</title></rect>)}
+      {l.slice(1).map((i) => <rect key={i} className="hit" x={SX(i - 1) + 12} y={mid - 29} width={step - 24} height={58} rx={5} aria-label={`${line.stations[i - 1].name}到${line.stations[i].name}設備`} {...activate((el) => onPick({ kind: 'gear', i: i - 1 }, el))}><title>{`${line.stations[i - 1].name} ─ ${line.stations[i].name}`}</title></rect>)}
+    </>;
     const rail = (a: number, b: number, c: number, e: number, col = '#000', w = 3) => <path d={`M${a} ${b}L${c} ${e}`} stroke={col} strokeWidth={w} fill="none" />;
     /** 增建的軌道接到同一段的哪個區間，沒有是 -1 */
     const before = (k: number) => (parentOf(line, k + 1) > p.a ? parentOf(line, k + 1) - 1 : -1), after = (k: number) => (k + 1 < p.z ? k + 1 : -1);

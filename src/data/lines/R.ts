@@ -1,9 +1,8 @@
 import { perHour } from '../../core/timetable.ts';
 import type { SurgeEvent } from '../events.ts';
 import { defineLine, type Level, type LineSpec } from '../line.ts';
-import { L, type Link } from '../links.ts';
 import { FLOWS } from '../realFlow.ts';
-import { tamsuiXinyi } from '../tamsuiXinyi.ts';
+import { R_FACTS, R_LINKS, R_STATIONS, R_UNDER } from '../stations/R.ts';
 
 const LAST = 27;
 const EXPRESS_STOPS = [0, 2, 4, 7, 8, 9, 10, 11, 12, 15, 18, 21, LAST];
@@ -92,45 +91,12 @@ const emergency: SurgeEvent & { after: number } = {
   end: 60 * M, limit: 4500, grace: 120, dwell: 45, background: 1, perDot: 60, best: 1, good: 2,
 };
 
-/** 站名 → 可轉乘的路線 */
-const links: Record<string, Link[]> = {
-  大安: [L.BR], 東門: [L.O], 中正紀念堂: [L.G], 台北車站: [L.BL, L.A], 中山: [L.G], 民權西路: [L.O], 北投: [L.RX], 紅樹林: [L.V],
-};
-
-/** 車站小知識：依維基百科各車站條目改寫，沒有合適內容的站不寫。站名 → 一句話 */
-const facts: Record<string, string> = {
-  '廣慈/奉天宮': '2026 年 8 月 30 日通車，是這條線最新的一站。',
-  象山: '2013 年信義線通車時啟用。',
-  '台北101/世貿': '臺北捷運第一個採用雙站名的車站。',
-  信義安和: '這一帶舊名「陂心」，以前有一座大埤塘。',
-  大安森林公園: '站名六個字，是全台灣最長的鐵道站名之一。',
-  東門: '兩條線的月台上下疊在一起，有些方向走到對面就能換車。',
-  中正紀念堂: '兩條線的月台分在地下二層和三層，上下重疊。',
-  台大醫院: '興建時曾暫名「新公園」，就是現在的二二八和平公園。',
-  台北車站: '現在的站體在 1989 年啟用。',
-  中山: '2024 年 12 月平均每天約 11.5 萬人次，是全系統第 4 名。',
-  雙連: '站名來自以前的埤塘「雙連陂」，日治時期已經填平。',
-  民權西路: '月台在地下，大廳卻在地面。',
-  圓山: '淡水線高架段最南邊的一站，再往南就進入地下。',
-  劍潭: '屋頂用懸吊的方式撐起，月台上沒有一根承重柱。',
-  士林: '1901 年就有臺鐵淡水線的士林站，在現在車站的南邊。',
-  芝山: '站名取自東邊的芝山岩，興建時曾暫名「福國」。',
-  石牌: '臺鐵淡水線的石牌站，位置在現在車站的南邊。',
-  唭哩岸: '站名來自平埔族語，一說是「海灣」的意思。',
-  北投: '有一座島式月台和兩座側式月台，在高架站裡很少見。',
-  復興崗: '北投機廠就在這一站的南邊。',
-  忠義: '站名來自附近的北投忠義廟，也就是行天宮北投分宮。',
-  關渡: '這一站在地面，月台在軌道兩側。',
-  竹圍: '臺鐵淡水線的時代，這裡就有竹圍車站。',
-  紅樹林: '淡海輕軌的月台在高架上，捷運的月台在地面。',
-  淡水: '以前有一條側線，通往英商的石油倉庫。',
-};
-
 export const R = defineLine({
-  id: 'R', base: tamsuiXinyi, color: '#E3002C', ink: '#fff', flows: FLOWS,
+  id: 'R', base: { id: 'trtc-r', code: 'R', name: '淡水信義線', name2: 'Tamsui-Xinyi Line', peakDir: -1, under: R_UNDER, stations: R_STATIONS },
+  color: '#E3002C', ink: '#fff', flows: FLOWS,
   dirs: { am: -1, noon: 1, pm: 1, night: 1 }, scale: { pm: 1.05 },
   question: '早上往市區的車擠不上去。', opening: 248, ways: ['往淡水', '往市區'],
   level, evening, templates, extraColors: ['#F39800', '#0070BD', '#8A5FA8'],
-  surges, emergency, tutorial: true, links, facts,
+  surges, emergency, tutorial: true, links: R_LINKS, facts: R_FACTS,
   longer: '全線月台與車輛由 6 節加長為 8 節，每班多載三分之一',
 });

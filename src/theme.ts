@@ -29,7 +29,7 @@ export const keikyu: Theme = {
   vars: { '--line': '#1C7FB6', '--on-line': '#FFFFFF', '--sign': '#1F3370', '--pick': '#FFFFFF', '--on-pick': '#1F3370', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: false }, stops: 'pill', keep: 'left', endTag: false,
 };
-/** 深藍的牌子、白字，藍色是車身的藍。沒有查到官方色碼，顏色是近似值；不放公司標誌。車站沒有站號，依據見「系統風格製作原則.md」 */
+/** 深藍的牌子、白字，藍色是車身的藍。選單另外仿整個灣區共用的新標示（見 themes.css）。沒有查到官方色碼，顏色是近似值；不放公司標誌。車站沒有站號，依據見「系統風格製作原則.md」 */
 export const bart: Theme = {
   id: 'bart', sign: 'bart',
   vars: { '--line': '#0E7FB8', '--on-line': '#FFFFFF', '--sign': '#0B1F42', '--pick': '#0E7FB8', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },

@@ -61,7 +61,7 @@ export const boxOpen = () => SYSTEM_IDS.some((s) => Object.entries(saveOf(s).lin
 export const mainPlan = (id: LineId): Plan | null => { if (isOwn(id)) return null; const p = saveOf(systemOf(id)).lines[id]?.plan; if (LINES[id]?.line.ring) return p ? fromSlots(p) : null; return p?.services.length ? joinPlan(LINES[id]!, p) : null; };
 
 /** 【提議】一次一句，沒有獎懲。pin 是順便釘選的數字 */
-export const IDEAS: { text: string; pin: Pin; /** 不能改建的路線不提 */ build?: true }[] = [
+export const IDEAS: { text: string; pin: Pin; /** 不能改建的路線不提 */ build?: true; /** 不能放人潮的路線不提 */ event?: true }[] = [
   { text: '不蓋任何待避線，最擠能壓到幾 %？', pin: 'crowd', build: true },
   { text: '只用一半的車，還開得成嗎？', pin: 'fleet' },
   { text: '把全線人數調成 2 倍，撐得住嗎？', pin: 'crowd' },
@@ -70,6 +70,6 @@ export const IDEAS: { text: string; pin: Pin; /** 不能改建的路線不提 */
   { text: '只留一種車，每站都停，會差多少？', pin: 'far' },
   { text: '最擠維持不變，能少用幾組車？', pin: 'fleet' },
   { text: '甲多開快車，乙多開區間車。哪一份好？', pin: 'far' },
-  { text: '在最小的車站放一場大人潮試試。', pin: 'crowd' },
+  { text: '在最小的車站放一場大人潮試試。', pin: 'crowd', event: true },
   { text: '拆掉一處設施，看它到底有沒有用。', pin: 'fund', build: true },
 ];

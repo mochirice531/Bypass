@@ -10,6 +10,7 @@ const dark = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => { const v =
 const textW = (t: string, size: number) => [...t].reduce((a, c) => a + (c > '\u2e80' ? size : size * 0.58), 0);
 /** 日文站名用日文字型，字形才對 */
 const JA = `font-family='"Noto Sans JP","Yu Gothic","Hiragino Sans","Noto Sans TC","Microsoft JhengHei",sans-serif'`;
+const LEAST = 900; // 【圖最少多寬】站很少的路線把站距拉開，下面的說明才放得下
 const STEP = 58, ROW = 40, BAR = 26, SIDE = 48, TURN = 22; // 【停車案內圖的尺寸】站距、列距、色帶、左右留白、轉進支線的彎有多大
 
 /** 停車案內圖：把玩家自己的早尖峰班表畫成一張圖。版面照這個系統的習慣，內容全部來自班表 */
@@ -25,7 +26,8 @@ export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: s
   const order = starts.length ? [...plan.services].sort((x, y) => rank(x) - rank(y) || trail(y).length - trail(x).length) : plan.services, rows = new Map(blocks.map((p) => [p, order.filter((s) => trail(s).includes(p))]));
   /** 轉進這一段的車種，由上往下；最上面的走最外側 */ const into = (p: Piece) => rows.get(p)!.filter((s) => trail(s)[0] !== p);
   const label = Math.max(150, ...plan.services.map((s) => textW(s.name, 17) + 34)), x0 = SIDE + label + 44, xs: number[] = [], lane = (p: Piece, s: Service) => { const l = into(p), twins = blocks.filter((q) => q.fork === p.fork && blocks.indexOf(q) > blocks.indexOf(p)).reduce((m, q) => m + into(q).length, 0); return xs[p.fork] + TURN + (twins + l.length - 1 - l.indexOf(s)) * (BAR + 4); };
-  for (const p of blocks) for (let i = p.a; i <= p.z; i++) xs[i] = i > p.a ? xs[i - 1] + STEP : p.fork < 0 ? x0 : Math.max(xs[p.fork] + STEP, ...into(p).map((s) => lane(p, s) + TURN + 8));
+  const step = starts.length ? STEP : Math.max(STEP, (LEAST - SIDE - 118 - x0) / (n - 1));
+  for (const p of blocks) for (let i = p.a; i <= p.z; i++) xs[i] = i > p.a ? xs[i - 1] + step : p.fork < 0 ? x0 : Math.max(xs[p.fork] + STEP, ...into(p).map((s) => lane(p, s) + TURN + 8));
   const X = (i: number) => xs[i], W = Math.max(...xs) + 118 + SIDE;
   const word = Math.max(...st.map((s) => (upright ? [...s.name].length * 19 : textW(s.name, 17) * 0.71 + 14))), head = 104, tops = new Map<Piece, number>(); let bottom = head + 4;
   for (const p of blocks) { const y = bottom + 30 + word + 30; tops.set(p, y); bottom = y + rows.get(p)!.length * ROW; }

@@ -15,6 +15,7 @@ const NAMES: Record<LineId, string> = {
   TZ: '大阪梅田 中津 十三 三国 庄内 服部天神 曽根 岡町 豊中 蛍池 石橋阪大前 池田 川西能勢口 雲雀丘花屋敷 山本 中山観音 売布神社 清荒神 宝塚',
   A: '台北車站 三重 新北產業園區 新莊副都心 泰山 泰山貴和 體育大學 長庚醫院 林口 山鼻 坑口 機場第一航廈 機場第二航廈 機場旅館 大園 橫山 領航 高鐵桃園站 桃園體育園區 興南 環北 老街溪',
   KK: '品川 北品川 新馬場 青物横丁 鮫洲 立会川 大森海岸 平和島 大森町 梅屋敷 京急蒲田 雑色 六郷土手 京急川崎 八丁畷 鶴見市場 京急鶴見 花月総持寺 生麦 京急新子安 子安 神奈川新町 京急東神奈川 神奈川 横浜 戸部 日ノ出町 黄金町 南太田 井土ヶ谷 弘明寺 上大岡 屏風浦 杉田 京急富岡 能見台 金沢文庫 糀谷 大鳥居 穴守稲荷 天空橋 羽田空港第3 羽田空港第1・第2',
+  KY: '夙川 苦楽園口 甲陽園',
   DS: '京急川崎 港町 鈴木町 川崎大師 東門前 大師橋 小島新田',
   KT: '大阪梅田 十三 南方 崇禅寺 淡路 上新庄 相川 正雀 摂津市 南茨木 茨木市 総持寺 富田 高槻市 上牧 水無瀬 大山崎 西山天王山 長岡天神 西向日 東向日 洛西口 桂 西京極 西院 大宮 烏丸 京都河原町 下新庄 吹田 豊津 関大前 千里山 南千里 山田 北千里',
   // 站名裡的空格寫成底線
@@ -22,7 +23,7 @@ const NAMES: Record<LineId, string> = {
   JO: '天王寺 寺田町 桃谷 鶴橋 玉造 森ノ宮 大阪城公園 京橋 桜ノ宮 天満 大阪 福島 野田 西九条 弁天町 大正 芦原橋 今宮 新今宮 天王寺 堺市 三国ヶ丘 鳳 和泉府中 日根野 和歌山 関西空港 久宝寺 王寺 奈良 ユニバーサルシティ 桜島',
   TB: 'Daly_City Balboa_Park Glen_Park 24th_St 16th_St Civic_Center Powell_St Montgomery_St Embarcadero West_Oakland 12th_St 19th_St MacArthur Rockridge Orinda Lafayette Walnut_Creek Pleasant_Hill Concord North_Concord Pittsburg/Bay_Point Ashby Downtown_Berkeley North_Berkeley El_Cerrito_Plaza El_Cerrito_del_Norte Richmond Lake_Merritt Fruitvale Coliseum San_Leandro Bay_Fair Castro_Valley West_Dublin Dublin/Pleasanton Hayward South_Hayward Union_City Fremont Warm_Springs Milpitas Berryessa',
 };
-const COUNT: Record<LineId, number> = { R: 29, BL: 23, G: 20, O: 26, BR: 24, Y: 14, LG: 9, KB: 16, TZ: 19, KT: 36, A: 22, KK: 43, DS: 7, TB: 42, ML: 34, JO: 32 };
+const COUNT: Record<LineId, number> = { R: 29, BL: 23, G: 20, O: 26, BR: 24, Y: 14, LG: 9, KB: 16, TZ: 19, KT: 36, KY: 3, A: 22, KK: 43, DS: 7, TB: 42, ML: 34, JO: 32 };
 type P = [number, number];
 /** 點到線段的距離 */
 const away = ([x, y]: P, a: P, b: P) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v))); return Math.hypot(a[0] + t * u - x, a[1] + t * v - y); };
@@ -54,7 +55,7 @@ describe(`路網圖 ${sys}`, () => {
   });
   it('轉乘站', () => {
     const at = JOINTS.filter((j) => systemOf(j.ids[0][0]) === sys).map((j) => [...new Set(j.ids.map(([id, i]) => NETWORK[id].names[i]))].join('、') + ' ' + j.ids.map(([id]) => id).sort().join());
-    expect(at.sort()).toEqual((sys === 'taoyuan' || sys === 'bart' || sys === 'london' ? [] : /* 環從天王寺剪開，兩個編號在同一處 */ sys === 'osaka' ? ['天王寺 JO,JO'] : sys === 'keikyu' ? ['京急川崎 DS,KK'] : sys === 'hankyu' ? ['大阪梅田 KB,KT,TZ', '中津 KB,TZ', '十三 KB,KT,TZ'] : ['中和 LG,Y', '中山 G,R', '中正紀念堂 G,LG,R', '古亭 G,O', '台北車站 BL,R', '南京復興 BR,G', '南港展覽館 BL,BR', '大安 BR,R', '大坪林 G,Y', '忠孝復興 BL,BR', '忠孝新生 BL,O', '新埔、新埔民生 BL,Y', '景安 O,Y', '東門 O,R', '松江南京 G,O', '板橋 BL,Y', '民權西路 O,R', '西門 BL,G', '頭前庄 O,Y']).sort());
+    expect(at.sort()).toEqual((sys === 'taoyuan' || sys === 'bart' || sys === 'london' ? [] : /* 環從天王寺剪開，兩個編號在同一處 */ sys === 'osaka' ? ['天王寺 JO,JO'] : sys === 'keikyu' ? ['京急川崎 DS,KK'] : sys === 'hankyu' ? ['大阪梅田 KB,KT,TZ', '中津 KB,TZ', '十三 KB,KT,TZ', '夙川 KB,KY'] : ['中和 LG,Y', '中山 G,R', '中正紀念堂 G,LG,R', '古亭 G,O', '台北車站 BL,R', '南京復興 BR,G', '南港展覽館 BL,BR', '大安 BR,R', '大坪林 G,Y', '忠孝復興 BL,BR', '忠孝新生 BL,O', '新埔、新埔民生 BL,Y', '景安 O,Y', '東門 O,R', '松江南京 G,O', '板橋 BL,Y', '民權西路 O,R', '西門 BL,G', '頭前庄 O,Y']).sort());
   });
   it('不同路線不重疊；交會處不壓到別條線的車站，也不壓到自己', () => {
     pieces.forEach((p, m) => pieces.slice(m + 1).forEach((q) => {

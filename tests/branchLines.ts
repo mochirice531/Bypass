@@ -3,7 +3,7 @@ import type { Level } from '../src/data/line.ts';
 import type { RealFlow } from '../src/data/realFlow.ts';
 import { PERIODS } from '../src/data/periods.ts';
 import { NETWORK, type LineId } from '../src/data/network.ts';
-import { tamsuiXinyi } from '../src/data/tamsuiXinyi.ts';
+import { R_STATIONS } from '../src/data/stations/R.ts';
 import { perHour } from '../src/core/timetable.ts';
 import { FLOWS as flowO } from '../src/data/flow/O.ts';
 import { FLOWS as flowG } from '../src/data/flow/Gx.ts';
@@ -21,7 +21,7 @@ export const O = make('O', [0, 0.81, 1.08, 1.33, 2.14, 1.58, 1.2, 1.14, 0.8, 0.9
 /** 松山 0 … 七張 16、新店 18；小碧潭 19（接七張） */
 export const G = make('G', [0, 1.35, 1.2, 0.94, 0.99, 1.3, 1.26, 0.81, 0.82, 0.76, 0.93, 0.88, 0.9, 1.56, 1.06, 1.15, 0.85, 0.9, 1.11, 1.94], flowG);
 /** 廣慈/奉天宮 0 … 北投 21 … 淡水 27；新北投 28（接北投） */
-export const Rx = make('R', [...tamsuiXinyi.stations.map((s, i, l) => (i ? s.km - l[i - 1].km : 0)), 1.2], flowR);
+export const Rx = make('R', [...R_STATIONS.map((s, i, l) => (i ? s.km - l[i - 1].km : 0)), 1.2], flowR);
 
 export const gear = (points: Record<number, Points>, more: Partial<Hardware> = {}): Hardware => ({ points, passing: [], platform: [], quad: [], long: false, depot: [0], ...more });
 /** 每個方向每小時 n 班，每站都停 */

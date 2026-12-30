@@ -48,7 +48,7 @@ export function evaluatePeriod(def: LineDef, p: Plan, id: PeriodId, am?: Result)
   const dwell = am && plan.services.map((s) => am.dwell[p.services.findIndex((x) => x.id === s.id)]);
   let best: Result | null = null;
   for (const [first, from] of [[line.peakDir, undefined], [-line.peakDir as Dir, undefined], [line.peakDir, dwell], [-line.peakDir as Dir, dwell]] as const) {
-    const r = evaluate({ ...line, first }, level, plan, q, from);
+    const r = evaluate({ ...line, first, ...(line.single && { fit: true as const }) }, level, plan, q, from);
     if (!best || r.conflicts.length < best.conflicts.length) best = { ...r, first };
     if (!best.conflicts.length || r.fleet > level.fleet) break;
   }

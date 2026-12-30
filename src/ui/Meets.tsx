@@ -34,8 +34,8 @@ export function Meets({ line, shown, edit }: { line: Line; shown: { plan: Plan; 
         <div className="meet-head"><b>{way}</b>
           {edit && <span className="step"><button aria-label={`${way}的車全部提早 1 分`} onClick={() => move(dir, -STEP)}>−</button><output>整批移 1 分</output><button aria-label={`${way}的車全部延後 1 分`} onClick={() => move(dir, STEP)}>＋</button></span>}
           <span className="mute">平均等 {mean.toFixed(1)} 分</span></div>
-        {rows.map((w) => <div key={w.m.i} className="meet" style={{ '--from': colorOf(w.m.from), '--tall': `${Math.round(Math.min(16, Math.max(5, w.people * TALL)))}px` } as CSSProperties}>
-          <span>{line.stations[w.m.i].name}<small>{w.m.from}每 {w.m.every / 60} 分，{Math.round(w.people / 10) * 10} 人</small></span>
+        {rows.map((w) => <div key={`${w.m.i}${w.m.out ? '出' : '進'}`} className="meet" style={{ '--from': colorOf(w.m.from), '--tall': `${Math.round(Math.min(16, Math.max(5, w.people * TALL)))}px` } as CSSProperties}>
+          <span>{line.stations[w.m.i].name}<small>{w.m.out ? `下車等${w.m.from}，每 ${w.m.every / 60} 分` : `${w.m.from}每 ${w.m.every / 60} 分`}，{Math.round(w.people / 10) * 10} 人</small></span>
           <div className="meet-track" aria-hidden="true">{w.waits.flatMap(({ at, dep }, k) => {
             const a = norm(at), len = dep - at;
             // 跨過整點的橫條，另一半接在最左邊

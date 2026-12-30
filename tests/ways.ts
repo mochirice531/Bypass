@@ -161,6 +161,17 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
       [at(4, 6, 4, 6, 4, { ...light, short: 0 }), at(6, 6, 4, 6, 2, { ...few, short: 0 }), at(6, 6, 4, 6, 2, { ...few, full: 5, short: 0 })],
     ];
   })(),
+  KY: (() => {
+    /** 普通兩個方向第一班各在幾分；s 是區間車每小時幾班 */
+    const at = (n: number, on: [number, number], s = 0, pm?: Record<string, number>): Way => ({ run: [['full', n, undefined, on], ...(s ? [['short', s] as Run] : [])], pm });
+    return [
+      [{ run: [['full', 5]] }, { run: [['full', 8]] }, { run: [['full', 4], ['short', 2]] }],
+      [at(8, [1, 0]), at(4, [9, 2], 4), at(4, [9, 2], 2)],
+      // 要接上每 7.5 分一班的神戸線，只有同樣一小時 8 班做得到，不同的是幾分開
+      [at(8, [1, 2]), at(8, [2, 0]), at(8, [3, 1])],
+      [at(8, [1, 2], 0, { full: 6 }), at(8, [2, 0], 0, { full: 6 }), at(8, [3, 1], 0, { full: 6 })],
+    ];
+  })(),
   LG: (() => {
     const at = (to: number, f: number, s: number, point?: 'x' | 'siding', pm?: Record<string, number>): Way => ({ run: [['short', s, { to }], ['full', f]], hw: point ? { points: { [to]: point } } : {}, pm });
     /** 區間車開到連城錦和，再加快車 */

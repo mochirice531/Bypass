@@ -564,6 +564,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       if (partV.blocked !== 'conflict') return { text, ...tune };
       if (through) return { text: `${name1}${partV.message}直通車也佔班次：少開幾班自己的車，或讓直通車少開。`, label: '看直通車', act: openCross };
       if (own) return { text: `${name1}${partV.message}這個時段的班距換一個試試，或改回沿用早尖峰。`, ...tune };
+      if (line.single) { const c = part.result.conflicts[0]; return { text: `${name1}${c.kind === 'full' ? `${name(c.at)}${line.single[c.at] > 1 ? '的兩股軌道都停滿了' : '只有一股軌道，前一班還沒開走，下一班進不來'}。少開一班，或把其中一個方向整批移 1 分。` : `${name(c.at)}到${name(c.to)}只有一股軌道，兩班車同時開進去了。把其中一個方向整批移 1 分，或換一個班距。`}`, ...(diagram ? tune : { label: '看運行圖', go: true, act: () => setDiagram(true) }) }; }
       if (jammed) return { text: `${name1}${gate!.name}一小時最多過 ${gate!.max} 班，現在排了 ${gate!.used} 班，車排不開。少開 ${gate!.used - gate!.max} 班${def.signal && !plan.hardware.signal && COST.signal <= left ? '，或在軌道檢視更新號誌' : ''}。`, ...tune };
       if (tools.has('times') && lates.length === part.result.conflicts.length) return { text: `${name1}前車太晚進${name(lates[0].to)}，最多差 ${Math.max(...lates.map((c) => c.short))} 秒。${fixed ? '' : '不必加待避線，'}${canStagger && !knock ? '按「自動錯開」，或按「時刻」自己調。' : '按「時刻」把前車提早，或把後車延後。'}`, ...(canStagger && !knock ? untie : diagram ? see : { label: '看運行圖', go: true, act: () => setDiagram(true) }) };
       /** 有通過站的那種車；沒有的話，撞線只是班次太密，蓋待避線沒有用 */
@@ -601,9 +602,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     }
     if (!tutorial && best === 0) return { text: `${verdict.message}${def.question}`, ...tune };
     // 其他路線先把這條線的問題講完，全部達成後才提疏運
-    if (def.meets && best === 2 && !has('short') && !full) return { text: `${verdict.message}${stop(course.goals[best].teach)}`, label: '加開區間車', act: () => { play('more'); addService('short'); go('system'); }, pulse: true };
+    if (def.meets && !line.single && best === 2 && !has('short') && !full) return { text: `${verdict.message}${stop(course.goals[best].teach)}`, label: '加開區間車', act: () => { play('more'); addService('short'); go('system'); }, pulse: true };
     if (!tutorial && best < MORNING && course.goals[best].far && !has('express') && !full) return { text: `${verdict.message}${stop(course.goals[best].teach)}`, label: `加開${term('express')}`, act: () => { play('more'); addService('express'); go('system'); }, pulse: true };
-    if (!tutorial && best < ALL) return { text: `${best >= MORNING && def.dirs.am !== def.dirs.pm ? `到了傍晚，人潮反過來${toward(def.dirs.pm)}。` : ''}${best >= MORNING ? '晚尖峰' : ''}${verdict.message}${packedPair || stop(course.goals[best].teach)}${def.meets && period.id === 'pm' ? '時刻全天共用，要對準就回早尖峰調整。' : ''}`, ...(best >= MORNING && period.id !== 'pm' ? { ...turn('pm'), pulse: true } : tune) };
+    if (!tutorial && best < ALL) return { text: `${best >= MORNING && def.dirs.am !== def.dirs.pm ? `到了傍晚，人潮反過來${toward(def.dirs.pm)}。` : ''}${best >= MORNING ? '晚尖峰' : ''}${verdict.message}${packedPair || stop(course.goals[best].teach)}${def.meets && period.id === 'pm' ? line.single ? '這個時段的發車時刻由系統對準神戸線，只要選多久一班。' : '時刻全天共用，要對準就回早尖峰調整。' : ''}`, ...(best >= MORNING && period.id !== 'pm' ? { ...turn('pm'), pulse: true } : tune) };
     if (tutorial && best === 0 && !has('short') && !full) return { text: stuckText, label: '加開區間車', act: () => { play('more'); addService('short'); go('system'); }, pulse: !touring };
     if (novice && !surged && best < MORNING && !has('express') && !full) return { text: '最擠的地方解決了。再加開快車，少停幾站，讓遠程旅客早點到。', label: '加開快車', act: () => { play('more'); addService('express'); go('system'); }, pulse: true };
     if (novice && !surged && best < MORNING && events[0]) return invite(events[0]);
@@ -669,8 +670,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           {table && ev ? <>
             <LineView {...{ line, theme, dir: ev.base.event.dirs[0], width }} room={tall - below - 40} mode="system" plan={temp ?? usual!} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={STOPS} inner strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={tapTemp} />
           </> : ev ? <SurgeScene {...{ ev, scene, dir, width, tall }} onPick={open} /> : diagram ? part && <>
-            <Clashes shown={part} here={here} problems={problems} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} onFlip={() => setDir(-dir as Dir)}>
-              {here > 0 && <Info label="怎麼解決撞線">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</Info>}
+            <Clashes shown={part} here={here} both={!!line.single} problems={problems} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} onFlip={() => setDir(-dir as Dir)}>
+              {here > 0 && <Info label="怎麼解決撞線">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{line.single && '兩站之間只有一股軌道，一次只能有一班車。對向的車要在有兩股軌道的站交會：移動其中一個方向的時刻，或換一個班距。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</Info>}
             </Clashes>
             <Diagram line={line} shown={part} dir={dir} width={width} junction={junction} focus={gaze} />
           </> : net ? <NetView {...{ mode, dir, width, tools, marks, junction }} focus={gaze} plan={partPlan} shown={view1} room={tall - below} others={around.others} pale={around.pale} locked={around.locked} onLine={switchTo} onMove={hidePop} onPick={open} onToggleStop={tapStop} onLane={tapLane} />

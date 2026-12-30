@@ -24,7 +24,8 @@ export type Turn =
  * far 是行駛範圍的另一端：在分岔站當起點（from）時，用來知道車從哪條支線進站；沒有給就找任何一條能掉頭的支線
  */
 export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' | 'to', far?: number): Turn | null {
-  if (hw.depot.includes(station)) return { kind: 'free' };
+  // 單線的軌道兩個方向都能走，端點和有兩股的站都能掉頭
+  if (hw.depot.includes(station) || (line.single && (line.single[station] > 1 || station === 0 || isLeaf(line, station)))) return { kind: 'free' };
   if (!Number.isInteger(station)) return null;
   if (side === 'from' && isFork(line, station)) {
     for (const i of far !== undefined && ahead(line, station, far, 1) ? [pathOf(line, station, Math.ceil(far))[1]] : kidsOf(line, station)) { const t = turnFrom(line, hw, station, side, i - 1); if (t) return t; }

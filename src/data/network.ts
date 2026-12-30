@@ -4,7 +4,7 @@ export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'lo
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
 /** 玩家在路線工坊做的路線：只給沙盒與題目用，沒有主線的進度與路網圖，不屬於任何系統 */
 export type OwnId = `u-${string}`;
-export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'A' | 'KK' | 'DS' | 'TB' | 'ML' | 'JO';
+export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'KY' | 'A' | 'KK' | 'DS' | 'TB' | 'ML' | 'JO';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -20,7 +20,7 @@ export interface NetLine {
 }
 export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 }, osaka: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', A: 'taoyuan', KK: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', KY: 'hankyu', A: 'taoyuan', KK: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
 export const isOwn = (id: string): id is OwnId => id.startsWith('u-');
 
@@ -55,11 +55,13 @@ export const NETWORK: Record<LineId, NetLine> = {
     '530,690,ne 495,725,nw 460,760,nw 425,795,nw @420,800 420,846,w 420,896,se 388,928,se 356,960,se @346,970 310,970,s'),
   // 阪急：神戸在左、宝塚在左上、京都在右上、大阪梅田在下方，和官方全線圖的方向相同。三條線在梅田到十三之間並排
   KB: net('KB', '大阪梅田 中津 十三 神崎川 園田 塚口 武庫之荘 西宮北口 夙川 芦屋川 岡本 御影 六甲 王子公園 春日野道 神戸三宮',
-    '744,980,w 744,920,w 744,860,w @744,844 690,790,sw 636,736,sw @620,720 560,720,n 490,720,n 420,720,n 356,720,n @340,720 310,750,nw 270,790,nw 230,830,nw 190,870,nw 150,910,nw 110,950,nw 70,990,nw'),
+    '744,980,w 744,920,w 744,860,w @744,844 690,790,sw 636,736,sw @620,720 560,720,n 490,720,s 420,720,n 356,720,s @340,720 310,750,nw 270,790,nw 230,830,nw 190,870,nw 150,910,nw 110,950,nw 70,990,nw'),
   TZ: net('TZ', '大阪梅田 中津 十三 三国 庄内 服部天神 曽根 岡町 豊中 蛍池 石橋阪大前 池田 川西能勢口 雲雀丘花屋敷 山本 中山観音 売布神社 清荒神 宝塚',
     '758,980,s 758,920,e 758,860,e 758,800,e 758,740,e 758,680,e 758,620,e 758,560,e 758,500,e 758,440,e 758,380,e @758,362 720,324,ne 680,284,ne @660,264 600,264,n 530,264,s 460,264,n 390,264,s 320,264,n 250,264,s'),
   KT: net('KT', '大阪梅田 十三 南方 崇禅寺 淡路 上新庄 相川 正雀 摂津市 南茨木 茨木市 総持寺 富田 高槻市 上牧 水無瀬 大山崎 西山天王山 長岡天神 西向日 東向日 洛西口 桂 西京極 西院 大宮 烏丸 京都河原町 下新庄 吹田 豊津 関大前 千里山 南千里 山田 北千里',
     '772,980,s 772,860,e @772,844 820,796,se 850,766,se 880,736,se 910,706,se 940,676,se 970,646,se 1000,616,se 1030,586,se 1060,556,se 1090,526,se 1120,496,se 1150,466,se @1162,454 1162,426,e 1162,398,e 1162,370,e 1162,342,e 1162,314,e 1162,286,e 1162,258,e 1162,230,e 1162,202,e 1162,174,e 1162,146,e 1162,118,e 1162,90,e 1162,62,e >4 880,694,w 880,658,w 880,622,w 880,586,w 880,550,w 880,514,w 880,478,w 880,442,w'),
+  // 甲陽線：從夙川往上
+  KY: net('KY', '夙川 苦楽園口 甲陽園', '356,708,ne 356,640,w 356,540,w', [0]),
   // 桃園機場捷運：台北在右上，中壢在左下
   A: net('A', '台北車站 三重 新北產業園區 新莊副都心 泰山 泰山貴和 體育大學 長庚醫院 林口 山鼻 坑口 機場第一航廈 機場第二航廈 機場旅館 大園 橫山 領航 高鐵桃園站 桃園體育園區 興南 環北 老街溪',
     '1140,130,n 1064,130,s 988,130,n 912,130,s 836,130,n 760,130,s @730,130 690,170,se 640,220,se 590,270,se 540,320,se 490,370,se 440,420,se 390,470,se 340,520,se @320,540 320,580,e 320,632,e 320,684,e 320,736,e 320,788,e 320,840,e @320,870 280,910,se 220,910,s'),

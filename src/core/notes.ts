@@ -29,6 +29,8 @@ export function conflictNote(line: Line, plan: Plan, result: Result, c: Conflict
     case 'siding': return say('袋狀軌已有車');
     case 'loop': return say('外側軌道已有車');
     case 'stay': return say('掉頭後沒有班次可接');
+    case 'single': return say(`單線上同時有兩班車，差 ${c.short} 秒`);
+    case 'full': return say(line.single![c.at] > 1 ? '兩股軌道都停滿了' : '前一班還沒開走');
     case 'empty': return say('側線裡沒有車可開');
   }
 }

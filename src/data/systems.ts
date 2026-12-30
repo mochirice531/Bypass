@@ -25,8 +25,8 @@ export const SYSTEMS: Record<SystemId, System> = {
   },
   hankyu: {
     id: 'hankyu', name: '阪急電鐵', short: '阪急', en: 'Hankyu Railway', about: '同一條軌道上有七種車。停哪些站，決定人會搭哪一班。',
-    order: ['KB', 'TZ', 'KT'], draw: ['KT', 'TZ', 'KB'], first: 'KB', finale: 2,
-    done: '三條線都排好了。煙火散場撐過去了，在十三換車也接得上。',
+    order: ORDER.hankyu, draw: ['KY', 'KT', 'TZ', 'KB'], first: 'KB', finale: 2,
+    done: '四條線都排好了。煙火散場撐過去了，在十三換車也接得上。',
     own: '非阪急電鐵官方作品。', theme: hankyu,
   },
   taoyuan: {

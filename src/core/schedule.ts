@@ -6,6 +6,7 @@ import { rotate, unfed } from './rotation.ts';
 import { circles, loops } from './ring.ts';
 import { FLIP, joinUp, SLACK, thru } from './mates.ts';
 import { carsOf, joinedOf } from './cars.ts';
+import { buildSingle, checkSingle } from './single.ts';
 import { hops, isFork, kidsOf, kmAt, meetOf, parentOf, pathOf, sectionOf, sidesOf, stopsAt, within, type Tree } from './route.ts';
 
 export { stopsAt };
@@ -215,6 +216,7 @@ export interface Pin { leave: number[]; come: number[]; slack: number; first: bo
 
 /** 自動排班：停站少的先排，其他車種挑衝突最少、等待最短的發車時刻 */
 export function buildTrains(line: Line, plan: Plan, p: Params, fixed: Train[] = [], pin?: Pin): Train[] {
+  if (line.single) return buildSingle(line, plan, p);
   // 慢車先不借用袋狀軌等快車，蓋了袋狀軌就不會無故改動班表，也能拿來停預備車。排不開才借
   const own = turned(line, plan);
   const done = (l: Train[]) => settle(line, plan, joinUp(plan, l), p, fixed);
@@ -413,6 +415,7 @@ export function insertTrain(line: Line, plan: Plan, s: Service, idx: number, dir
 
 /** 檢查整份班表；同一對列車只回報第一個問題。focus：只檢查這一班和其他車的前後關係 */
 export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, focus?: number): Conflict[] {
+  if (line.single) return checkSingle(line, plan, trains, p);
   const tracksBy = byDir(line, (dir) => tracksOf(line, plan, null, new Set(), dir));
   const placed: Placed[] = trains.map((t) => { const at: (Stop | undefined)[] = []; t.run.forEach((r) => (at[r.i] = r)); return { ...t, at, fast: !!t.fast, ...(t.outer && { lanes: lanesOf(t.run.map((r) => r.i), t.outer, tracksBy(t.dir)) }) }; });
   const out: Conflict[] = [];
@@ -482,6 +485,12 @@ export function meetings(trains: Train[], i: number, p: Params): Meeting[] {
 export const fleetSize = (line: Line, plan: Plan, trains: Train[], p: Params) => fleetBy(line, plan, trains, p).reduce((a, b) => a + b, 0);
 /** 各車種需要的車輛數；列車長度可以不同的路線，算的是幾節 */
 export function fleetBy(line: Line, plan: Plan, trains: Train[], p: Params): number[] {
+  if (line.single) {
+    // 單線：車要在端點等對向的車開走，照實際接續的時間算。不同車種可以接續，所以合起來才進位
+    const links = rotate(line, plan, trains, p), back = (t: Train) => backAt(line, plan.hardware, t.run.at(-1)!.i, t.dir, p, t.run[0].i);
+    let sum = 0;
+    return plan.services.map((_, k) => { const old = Math.ceil(sum - 1e-9); sum += trains.reduce((a, t, x) => a + (t.service === k ? t.run.at(-1)!.arr - t.run[0].dep + (links[x].next === null ? back(t) : links[x].wait) : 0), 0) / HOUR; return Math.ceil(sum - 1e-9) - old; });
+  }
   const laps = line.ring ? rotate(line, plan, trains, p) : [], /** 接成同一班的兩半合起來才進位 */ halves = new Map<string, number>();
   return plan.services.map((s, k) => {
     const runs = ([1, -1] as Dir[]).map((dir) => trains.filter((t) => t.service === k && t.dir === dir).map((t) => (t.link ? t.run.at(-1)!.dep : t.run.at(-1)!.arr) - t.run[0].dep));

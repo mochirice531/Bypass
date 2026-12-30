@@ -58,7 +58,7 @@ export interface LineSpec {
   /** 站名的讀音，寫在站名牌上 */ kana?: Record<string, string>;
   /** 車種的說明：車種名稱 → 一句話。名稱和中文不同的系統才需要 */ terms?: Record<string, string>;
   /** 軌道與車種和現實有什麼不同，寫在選單下方。沒有寫就是臺北各線共用的說法 */ fiction?: string;
-  /** 別線的車何時到站。人少、不會擠的路線改看轉乘要等多久，畫面上取代混雜率 */ meets?: Omit<Meet, 'people'>[];
+  /** 別線的車何時到站。人少、不會擠的路線改看轉乘要等多久，畫面上取代混雜率 */ meets?: (Omit<Meet, 'people'> & { /** 別線在這個時段換成另一種班距 */ when?: Partial<Record<PeriodId, { every: number; at: number }>> })[];
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
   /** 號誌更新的說明；沒有就是不能更新。更新後的間隔寫在 params.quick */ signal?: string;
   /** 班次最先卡住的地方：第 i 站和下一站之間，一小時最多過幾班；quick 是號誌更新後 */ gate?: { i: number; name: string; max: number; quick: number };
@@ -99,7 +99,7 @@ export function defineLine(spec: LineSpec): LineDef {
     if (old) return old;
     const f = flows.find((x) => x.hour === h)!, id = periodAt(h).id, k = spec.scale?.[id] ?? 1, od = k === 1 ? f.od : f.od.map((r) => r.map((v) => v * k));
     const line: Line = {
-      ...base, id: `${base.id}-${h}`, peakDir: spec.dirs[id], first: spec.dirs.am, od, ...folk(), ...(params && { params }), ...(spec.meets && { meets: spec.meets.map((m) => ({ ...m, people: f.tin[m.i] * k })) }),
+      ...base, id: `${base.id}-${h}`, peakDir: spec.dirs[id], first: spec.dirs.am, od, ...folk(), ...(params && { params }), ...(spec.meets && { meets: spec.meets.map(({ when, ...m }) => ({ ...m, ...when?.[id], people: (m.out ? f.tout : f.tin)[m.i] * k })) }),
       stations: base.stations.map((s, i) => { const by = (f.tin[i] + f.tout[i]) * k; return { ...s, inn: Math.round(Math.max(0, sum(od[i]) - f.tin[i] * k)), out: Math.round(Math.max(0, off(od, i) - f.tout[i] * k)), transfer: Math.round(by) || null }; }),
     };
     lines.set(h, line);

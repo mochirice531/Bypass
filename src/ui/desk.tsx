@@ -137,11 +137,11 @@ export function SurgeScene({ ev, scene, dir, width, tall, onPick }: { ev: Surge;
   return scene === 'platform' ? <PlatformView ev={ev} width={width} room={tall - 290} /> : <LineView {...{ line, theme, dir, width, onPick }} room={tall - 300} mode="hard" plan={ev.base.plan} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={NONE} strip="crowd" onStrip={noop} onFillDwell={noop} onToggleStop={noop} />;
 }
 /** 運行圖上方：這個方向撞線幾處，是哪幾種 */
-export function Clashes({ shown, here, joins, problems = [], onFlip, children }: { shown: { plan: Plan; result: Result }; here: number; joins?: boolean; problems?: ReturnType<typeof conflictSummary>; /** 看反方向 */ onFlip?: () => void; children?: ReactNode }) {
-  const all = shown.result.conflicts.length;
-  return <div className="panel problems"><b>{here ? `這個方向有 ${here} 處撞線` : all ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={shown.plan} joins={joins} />
+export function Clashes({ shown, here, both, joins, problems = [], onFlip, children }: { /** 單線：兩個方向畫在同一張圖上，合起來算 */ both?: boolean; shown: { plan: Plan; result: Result }; here: number; joins?: boolean; problems?: ReturnType<typeof conflictSummary>; /** 看反方向 */ onFlip?: () => void; children?: ReactNode }) {
+  const all = shown.result.conflicts.length, n = both ? all : here, way = both ? '' : '這個方向';
+  return <div className="panel problems"><b>{n ? `${way}有 ${n} 處撞線` : all ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={shown.plan} joins={joins} />
     {problems.slice(0, 3).map((p, k) => <span key={k}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}
-    {onFlip && all > here && <button className="txt" onClick={onFlip}>反方向還有 {all - here} 處</button>}{children}</div>;
+    {onFlip && all > n && <button className="txt" onClick={onFlip}>反方向還有 {all - here} 處</button>}{children}</div>;
 }
 
 // ---- 頁尾 ----

@@ -13,6 +13,7 @@ export const TRACK = {
   depot: { x: 16, y: 36 }, // 機廠的出入線：同時接上下兩條正線，x 是離車站多遠
   quad: 13, // 增建的軌道離車站多遠開始
   tail: 30, // 端點站尾軌的長度
+  pass: 34, spread: 16, // 單線：交會的兩股軌道半長、分開要多長
 };
 const LOOP = TRACK.loop / TRACK.main;
 
@@ -36,6 +37,8 @@ export const halfOf = (p: Pick<Pose, 'cars'>, long: boolean) => (p.cars ? 4 + p.
 const ramp = (v: number) => { const x = Math.min(1, Math.max(0, v)); return x * x * (3 - 2 * x); };
 /** 開到袋狀軌中段的程度，d 是離中央幾像素 */
 const inSiding = (d: number, step: number) => ramp((step / 2 - TRACK.siding - Math.abs(d)) / TRACK.ramp);
+/** 單線：只有在有兩股軌道的站，兩個方向才分開走。0 是一股，1 是分開 */
+const apart = (single: number[], x: number, step: number) => { const i = Math.round(x), half = Math.min(TRACK.pass, step * 0.4); return single[i] > 1 ? ramp((half - Math.abs(x - i) * step) / TRACK.spread) : 0; };
 const inLoop = (d: number) => ramp((TRACK.loopHalf - Math.abs(d)) / TRACK.ramp);
 
 /** 在增建軌道上的程度；相鄰兩段都增建時，經過車站也不匯回正線。next 是 i 站之後的區間，prev 是區間 k 之前的區間 */
@@ -61,7 +64,7 @@ export function carPose(c: Car, time: number, step: number, keep: Dir = 1): Pose
   if (ride.fast) out = Math.max(out, outer(ride.outer ?? c.flow.quad, x, step, (i) => { const r = run.find((v) => Number.isInteger(v.i) && v.i > i && parentOf(tree, v.i) === i); return r ? r.i - 1 : i; }, (k) => parentOf(tree, k + 1) - 1));
   for (const r of run) if (!Number.isInteger(r.i) && (r.dep > r.arr || r === run[0] || r === run.at(-1))) mid = Math.max(mid, inSiding((x - r.i) * step, step));
   return {
-    id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid), spin: 0,
+    id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid) * (ride.single ? apart(ride.single, x, step) : 1), spin: 0,
     alpha: !from.fresh ? 1 : ramp((time - run[0].dep - c.offset + (from.early ?? 0)) / TURN.fade), full: fullness(c), tag: ride.tag, ...(ride.cars && { cars: ride.cars[run[Math.max(0, c.next - 1)].i] }),
   };
 }
@@ -98,13 +101,14 @@ export function turnPose(t: Turning, time: number, step: number, keep: Dir = 1):
     pose.alpha = 1 - ramp((q - 0.8) / 0.2);
   }
   const into = t.into ?? ride.into;
+  if (ride.single) pose.lane *= ride.single[station] > 1 ? 1 : 0;
   if (into && pose.spin >= 0.5) { pose.color = into.color; pose.id = into.id; } // 轉向後換成下一個系統的顏色
   if (t.born !== undefined) { pose.alpha *= ramp((time - t.born) / TURN.fade); pose.color = into?.color ?? pose.color; }
   const off = gone ?? (leave === null ? at + backOf(t) : null);
   if (off !== null && turn?.kind !== 'depot') {
     const q = ramp((time - off) / TURN.out);
     // 端點站的車開進尾軌再離開畫面
-    if (turn?.kind === 'end') { pose.dx = dir * TRACK.tail * q; pose.lane *= 1 - ramp(q * 2.5); pose.alpha *= 1 - ramp((q - 0.6) / 0.4); }
+    if (turn?.kind === 'end' && !ride.single) { pose.dx = dir * TRACK.tail * q; pose.lane *= 1 - ramp(q * 2.5); pose.alpha *= 1 - ramp((q - 0.6) / 0.4); }
     else pose.alpha *= 1 - q;
   }
   return pose;

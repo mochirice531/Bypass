@@ -40,7 +40,8 @@ describe('沙盒的條件', () => {
 });
 describe('沙盒的人潮', () => {
   // 沿線取四站：兩端、第二站與中間
-  it.each(all)('%s 任何一站都能放人潮，也派得出預備車', (_, def) => {
+  // 單線（甲陽線）沒有這一項：兩端只有一股軌道，沒有地方停預備車，畫面上也不提供
+  it.each(all.filter(([, d]) => !d.line.single))('%s 任何一站都能放人潮，也派得出預備車', (_, def) => {
     const box = tuned(def, { ...plainTune(def), fleet: fleetRange(def).max }), p = planAt(plan(def), 'night'), r = evaluatePeriod(box, plan(def), 'night', evaluatePeriod(box, plan(def), 'am')), last = box.line.stations.length - 1;
     for (const i of new Set([0, 1, Math.floor(last / 2), last])) {
       const e = boxEvent(box, { i, people: BOX.crowd.max, hour: 23, minutes: 20 }), b = prepare(box.lineAt(23), e, p, r, box.level.fleet);

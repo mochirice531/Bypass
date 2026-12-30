@@ -36,7 +36,7 @@ function crowded(line: Line, t: Tune, tag: string): Line {
   return {
     ...line, id: `${line.id}~${tag}`, od, stations: line.stations.map((s, i) => ({ ...s, inn: Math.round(s.inn * into[i]), out: Math.round(s.out * out[i]), transfer: s.transfer === null ? null : Math.round((s.transfer * (into[i] + out[i])) / 2) })),
     ...(line.homes && { homes: { live: line.homes.live.map((v, i) => v * at(i)), work: line.homes.work.map((v, i) => v * at(i)) } }),
-    ...(line.meets && { meets: line.meets.map((m) => ({ ...m, people: m.people * into[m.i] })) }),
+    ...(line.meets && { meets: line.meets.map((m) => ({ ...m, people: m.people * (m.out ? out : into)[m.i] })) }),
   };
 }
 /** 車分成幾批時，照原本的比例分配，加起來等於新的上限 */

@@ -55,12 +55,16 @@ export interface Line {
   slowOnly?: number[][];
   /** 尖峰的人往反方向走的區間：從市區開往機場的支線，早上是進機場的人多。那幾段的「最擠」看另一個方向 */
   against?: number[];
+  /** 單線：各站有幾股軌道，兩站之間都只有一股。規則見 single.ts */
+  single?: number[];
+  /** 時刻由系統決定的時段：單線自動對準轉乘。只在計算時加上 */
+  fit?: true;
   /** 在地下的車站，施工較貴 */
   under?: number[];
 }
 
 /** 轉乘：別線的車每 every 秒到一班，第一班在整點後 at 秒，走 walk 秒到月台。people 是一小時走過來的人數 */
-export interface Meet { i: number; from: string; every: number; at: number; walk: number; people: number }
+export interface Meet { i: number; from: string; every: number; at: number; walk: number; people: number; /** 反過來：這條線的人下車後，走過去等別線的車。at 是別線的車開走的時刻 */ out?: true }
 
 /** [往站號遞增方向, 往站號遞減方向] */
 export type Departs = [number[], number[]];
@@ -133,8 +137,8 @@ export interface Train {
 }
 
 export interface Conflict {
-  /** stay：掉頭後沒有班次可接，一直佔著側線；empty：側線裡沒有車可以開這一班 */
-  kind: 'overtake' | 'close' | 'platform' | 'turn' | 'siding' | 'loop' | 'stay' | 'empty';
+  /** stay：掉頭後沒有班次可接，一直佔著側線；empty：側線裡沒有車可以開這一班；single：單線上同時有兩班車；full：單線的車站沒有空的軌道 */
+  kind: 'overtake' | 'close' | 'platform' | 'turn' | 'siding' | 'loop' | 'stay' | 'empty' | 'single' | 'full';
   dir: Dir;
   a: number; // 列車索引
   b: number;

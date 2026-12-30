@@ -98,7 +98,7 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
       {!daily && kindsIn(plan.services) < MAX_SERVICES && <div className="bar">
         {many ? <><span className="mute">加開</span>{kinds.filter((t) => !(def.templates[t].mate! < t) && !plan.services.some((s) => s.id.replace(/\d+$/, '') === t)).map((t) => { const v = def.templates[t], label = v.mate ? both(v.name, def.templates[v.mate as Template].name) : v.name; return <button key={t} className="txt kind" aria-label={`加開${label}`} title={v.mate ? `${def.terms?.[v.name]}。兩半一起加` : def.terms?.[v.name]} onClick={() => add(t)}><i style={{ background: paint(v) }} />{label}</button>; })}</> : <>
           <button className="txt" data-hint="add-short" onClick={() => add('short')}>加開區間車</button>
-          {tools.has('express') && <button className="txt" data-hint="add-express" onClick={() => add('express')}>加開快車</button>}
+          {tools.has('express') && !line.single && <button className="txt" data-hint="add-express" onClick={() => add('express')}>加開快車</button>}
           {!plan.services.some((s) => s.id.startsWith('full')) && <button className="txt" data-hint="add-full" onClick={() => add('full')}>加開全程車</button>}
         </>}
       </div>}

@@ -20,6 +20,7 @@ export const CREDITS: { title: string; items: Credit[] }[] = [
       links: [['資料集', 'https://data.gov.tw/dataset/164957'], ['政府資料開放授權條款', 'https://data.gov.tw/license']] },
     { name: '阪急三條線的客流', use: '推估值，不是真實的每小時客流。依阪急電鐵公布的 2025 年各站平日人數，以及國土交通省公布的早上最擠一小時人數（神崎川到十三 35,800 人、三国到十三 29,800 人、上新庄到淡路 25,600 人），由本遊戲計算。',
       notice: '出典：「都市鉄道の混雑率調査結果（令和７年度実績）」（国土交通省），本遊戲已編輯加工。', links: [['混雜率調查', 'https://www.mlit.go.jp/report/press/content/002015142.pdf'], ['公共資料利用規約', 'https://www.digital.go.jp/resources/open_data/public_data_license_v1.0']] },
+    { name: '阪急甲陽線的客流', use: '推估值，不是真實的每小時客流。依日文維基百科所列的苦楽園口與甲陽園 2025 年一天平均人數，由本遊戲計算。早上最擠的一小時有多少人、多少人換神戸線，都是假設值。', links: [['日文維基百科：阪急甲陽線', 'https://ja.wikipedia.org/wiki/%E9%98%AA%E6%80%A5%E7%94%B2%E9%99%BD%E7%B7%9A']] },
     { name: '京急本線的客流', use: '推估值，不是真實的每小時客流。依維基百科所列的 2024 年度各站一天平均人數，以及早上最擠的一小時戸部到横浜 31,317 人，由本遊戲計算。轉乘的比例是假設值。', links: [['日文維基百科：京急本線', 'https://ja.wikipedia.org/wiki/%E4%BA%AC%E6%80%A5%E6%9C%AC%E7%B7%9A']] },
     { name: '京急空港線與大師線的客流', use: '推估值，不是真實的每小時客流。依京急公布的 2025 年度各站一天平均上下車人數，由本遊戲計算。早上最擠的一小時有多少人、本線與空港線之間各有多少人，都是假設值。', links: [['京急電鐵：各站上下車人數', 'https://www.keikyu.co.jp/ride/kakueki/']] },
     { name: '舊金山灣區捷運的客流', use: '推估值，不是真實的每小時客流。依英文維基百科所列的各站一天平均人數（2026 年 8 月），以及同站引用的 2016 年報告：尖峰一小時有 28,000 多人通過海底隧道，由本遊戲計算。站距由車站座標推算。沒有使用灣區捷運公司的資料檔。', links: [['英文維基百科：車站列表', 'https://en.wikipedia.org/wiki/List_of_Bay_Area_Rapid_Transit_stations'], ['英文維基百科：海底隧道', 'https://en.wikipedia.org/wiki/Transbay_Tube']] },

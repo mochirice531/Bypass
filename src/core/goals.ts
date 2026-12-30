@@ -25,6 +25,7 @@ export interface MeetWait { m: Meet; dir: Dir; people: number; min: number; wait
 /** 從別線轉來的人平均等多久。只看得到目的地的車，所以停靠站與起訖站也有影響 */
 export function meetWaits(line: Line, r: Pick<Result, 'trains'>): MeetWait[] {
   return (line.meets ?? []).flatMap((m) => ([1, -1] as Dir[]).flatMap((dir) => {
+    if (m.out) return outWait(line, r, m, dir);
     const row = line.od![m.i], all = row.reduce((a, b) => a + b, 0), to = row.flatMap((v, q) => (v > 0 && ahead(line, m.i, q, dir) ? [{ q, v }] : [])), here = to.reduce((a, x) => a + x.v, 0);
     if (!here || !all) return [];
     const calls = r.trains.flatMap((t) => { const c = t.dir === dir ? t.run.find((x) => x.i === m.i && x.stops) : undefined; return c ? [{ dep: norm(c.dep), ends: new Set(t.run.filter((x) => x.stops).map((x) => x.i)) }] : []; }).sort((a, b) => a.dep - b.dep);
@@ -33,6 +34,15 @@ export function meetWaits(line: Line, r: Pick<Result, 'trains'>): MeetWait[] {
     const sum = to.reduce((a, { q, v }) => a + v * at.reduce((b, t) => b + next(t, q) - t, 0), 0);
     return [{ m, dir, people: Math.round((m.people * here) / all), min: sum / here / at.length / 60, waits: at.map((t) => ({ at: t, dep: next(t) })) }];
   }));
+}
+/** 下車後走過去等別線的車。班次隔得越久，那一班坐的人越多 */
+function outWait(line: Line, r: Pick<Result, 'trains'>, m: Meet, dir: Dir): MeetWait[] {
+  const from = line.od!.map((row, o) => (ahead(line, o, m.i, dir) ? row[m.i] : 0)), all = line.od!.reduce((a, row) => a + row[m.i], 0), here = from.reduce((a, b) => a + b, 0);
+  if (!here || !all) return [];
+  const calls = r.trains.flatMap((t) => { const c = t.dir === dir ? t.run.find((x) => x.i === m.i && x.stops) : undefined; return c && t.run[0].i !== m.i ? [{ arr: norm(c.arr), t }] : []; }).sort((a, b) => a.arr - b.arr), got = calls.map(() => 0);
+  from.forEach((v, o) => { if (!v) return; const own = calls.flatMap((c, k) => (c.t.run.some((x) => x.i === o && x.stops) ? [k] : [])); own.forEach((k, n) => { got[k] += (v * (own.length > 1 ? norm(calls[k].arr - calls[own[(n + own.length - 1) % own.length]].arr) : HOUR)) / HOUR; }); });
+  const waits = calls.map(({ arr }) => { const at = arr + m.walk, w = (((m.at - at) % m.every) + m.every) % m.every; return { at, dep: at + w }; }), sum = got.reduce((a, b) => a + b, 0);
+  return [{ m, dir, people: Math.round((m.people * here) / all), min: sum ? waits.reduce((a, w, k) => a + got[k] * (w.dep - w.at), 0) / sum / 60 : HOUR / 60, waits }];
 }
 /** 全部轉乘旅客平均等幾分 */
 export function waitOf(line: Line, r: Pick<Result, 'trains'>): number {
