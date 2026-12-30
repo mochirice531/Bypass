@@ -2,6 +2,8 @@ import type { Assignment, Dir, Line, Plan, Stop, Train } from './types.ts';
 import { HOUR, type Params } from './params.ts';
 import { ratioAt } from './cars.ts';
 import { ahead, forksOf, linked, meetOf, parentOf, pathOf, stopsAt } from './route.ts';
+import { circles, reroute } from './ring.ts';
+import { rotate } from './rotation.ts';
 
 const SAMPLE = 150; // 每 2.5 分鐘一批旅客
 const KEEP = 9; // 每批旅客最多比較幾種走法
@@ -19,7 +21,17 @@ const hubsOf = (line: Line, plan: Plan) => plan.services.map((a, x) => plan.serv
  * 起訖在不同支線的人先搭到分岔站（沒有車停時是再往前的站），再換反方向的車：兩段各算一次上下車，人次與搭不到車的人只記在往站號遞減方向的那一邊，time 兩邊都有。
  */
 export function assignBoth(line: Line, od: number[][], plan: Plan, trains: Train[], p: Params, iters?: number): [Assignment, Assignment] {
-  const both = (inn: number[][], out: number[][]) => ([line.peakDir, -line.peakDir] as Dir[]).map((dir, k) => assign(line, dir > 0 ? out : inn, plan, trains, dir, p, k ? 8 : iters)) as [Assignment, Assignment];
+  if (!line.ring) return assignTree(line, od, plan, trains, p, iters);
+  // 環狀線：先把起訖改寫成剪開之後的編號，算完再寫回原本的起訖
+  const { flat, over, trips, twice } = reroute(line, od), r = assignTree(line, flat, plan, trains, p, iters, over), [a, b] = r, of = (o: number, q: number) => a.time[o][q] || b.time[o][q];
+  const time = trips.map(({ o, q, trip: { legs, over } }) => { const l = over ? [of(o, q)] : legs.map(([f, t]) => of(f, t)); return l.every((v) => v > 0) ? l.reduce((x, y) => x + p.transferTime + y) : 0; });
+  trips.forEach(({ o, q }, k) => { a.time[o][q] = b.time[o][q] = time[k]; });
+  b.riders -= twice;
+  return r;
+}
+/** over 是環狀線上繞過剪開處的人，見 ring.ts */
+function assignTree(line: Line, od: number[][], plan: Plan, trains: Train[], p: Params, iters?: number, over?: [number[][], number[][]]): [Assignment, Assignment] {
+  const both = (inn: number[][], out: number[][]) => ([line.peakDir, -line.peakDir] as Dir[]).map((dir, k) => assign(line, dir > 0 ? out : inn, plan, trains, dir, p, k ? 8 : iters, over?.[dir > 0 ? 0 : 1])) as [Assignment, Assignment];
   if (!forksOf(line).length) return both(od, od);
   const S = plan.services, hubs = hubsOf(line, plan), runs = ([1, -1] as Dir[]).map((dir) => S.map((_, s) => trains.some((t) => t.dir === dir && t.service === s)));
   /** 有沒有車能從 o 搭到 q，最多換一次 */
@@ -45,6 +57,7 @@ interface Net {
   /** 往 dir 的車經過 a 之後會不會到 b；每班車在各站的下一站，索引和 load 相同 */ fwd: Uint8Array; after: Int32Array;
   /** 從 o 到 q 的走法，t0 是走到月台的時刻。l 是兩段車的 [第幾班, 上車站, 下車站]，沒有第二段時是 -1 */ routes: (o: number, q: number, t0: number) => Way[];
   /** 已經坐在第 k 班車上，dep 是這班車離開 o 的時刻，接下來怎麼到 q */ onward: (k: number, o: number, q: number, dep: number) => Way[];
+  /** 環狀線：繞過剪開處的走法。坐在一直繞的車上不必下車 */ around?: (o: number, q: number, t0: number) => Way[];
 }
 /** 加上旅客，準備好就可以反覆分配 */
 interface Part extends Net {
@@ -53,7 +66,7 @@ interface Part extends Net {
 interface Way { arr: number; fix: number; l: number[] }
 
 /** 旅客在旅行時間與擁擠之間取捨，反覆調整到分布穩定。只處理往 dir 直接到得了的起訖 */
-export const assign = (line: Line, od: number[][], plan: Plan, trains: Train[], dir: Dir, p: Params, iters = 24): Assignment => { const part = board(netOf(line, plan, trains, dir, p), od); return report(part, spread([part], null, iters)[0]); };
+export const assign = (line: Line, od: number[][], plan: Plan, trains: Train[], dir: Dir, p: Params, iters = 24, over?: number[][]): Assignment => { const part = board(netOf(line, plan, trains, dir, p), over ? od.map((r, o) => r.map((v, q) => (over[o][q] || (ahead(line, o, q, dir) ? v : 0)))) : od); return report(part, spread([part], null, iters)[0]); };
 
 function netOf(line: Line, plan: Plan, trains: Train[], dir: Dir, p: Params): Net {
   const n = line.stations.length, tr = trains.filter((t) => t.dir === dir), S = plan.services.length;
@@ -107,19 +120,34 @@ function netOf(line: Line, plan: Plan, trains: Train[], dir: Dir, p: Params): Ne
     return c;
   };
   const onward: Net['onward'] = (k, o, q, dep) => { const c: Way[] = []; from(c, tr[k].service, k, o, q, dep, 0); return c; };
-  return { cap, line, plan, dir, p, n, tr, at, fwd, after, routes, onward };
+  if (!line.ring) return { cap, line, plan, dir, p, n, tr, at, fwd, after, routes, onward };
+  const [end, start] = dir > 0 ? [line.ring[1], line.ring[0]] : line.ring, links = rotate(line, plan, tr, p);
+  const around: Net['around'] = (o, q, t0) => {
+    const c: Way[] = [];
+    for (let s = 0; s < S; s++) for (let u = 0; u < 2; u++) {
+      const a = next(s, o, t0, u);
+      if (!a) break;
+      const A = at[a.k], ride = A[end], { next: on, wait } = links[a.k];
+      if (!ride?.stops) break;
+      const arr = a.dep + ride.arr - A[o]!.dep, fix = a.dep - t0, go = (k: number, dep: number, cost: number) => c.push({ arr: dep + at[k][q]!.arr - at[k][start]!.dep, fix: fix + dep - arr + cost, l: [a.k, o, end, k, start, q] });
+      if (circles(line, tr[a.k]) && on !== null && at[on][q]?.stops) go(on, arr + wait, 0);
+      for (let y = 0; y < S; y++) if (halt[y][start] && halt[y][q]) { const b = next(y, start, arr + p.transferTime); if (b && b.k !== on) go(b.k, b.dep, p.transferPenalty); }
+    }
+    return c;
+  };
+  return { cap, line, plan, dir, p, n, tr, at, fwd, after, routes, onward, around };
 }
 
 function board(net: Net, od: number[][], step = SAMPLE): Part {
-  const { n, fwd, routes } = net;
+  const { n, fwd, routes, around } = net;
   const gO: number[] = [], gQ: number[] = [], gW: number[] = [], gS: number[] = [0];
   const cFix: number[] = [], cTime: number[] = [], leg: number[] = []; // leg：k1,a1,b1,k2,a2,b2
   const top: Way[] = [];
   let stranded = 0;
   for (let o = 0; o < n; o++) for (let q = 0; q < n; q++) {
-    if (!fwd[o * n + q] || od[o][q] <= 0) continue;
+    if ((!fwd[o * n + q] && !around) || od[o][q] <= 0) continue;
     for (let t0 = jitter(o, q); t0 < HOUR; t0 += step) {
-      const c = routes(o, q, t0);
+      const c = fwd[o * n + q] ? routes(o, q, t0) : around!(o, q, t0);
       if (!c.length) { stranded += (od[o][q] * step) / HOUR; continue; }
       // 只要最早到的前幾種，不必整批排序。一樣好的，先找到的排前面
       let m = 0;

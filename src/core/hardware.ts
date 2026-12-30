@@ -3,6 +3,7 @@ import type { Params } from './params.ts';
 import { HOUR } from './params.ts';
 import { dwellAt } from './schedule.ts';
 import { ahead, isEnd, isFork, isLeaf, kidsOf, pathOf, sectionOf, slowOnly } from './route.ts';
+import { circles, loops } from './ring.ts';
 
 /**
  * 正線規則：
@@ -55,14 +56,14 @@ export const enters = (t: Pick<Train, 'link' | 'dir'>) => !!t.link && t.dir > 0;
 
 /** 這班車到終點後怎麼掉頭 */
 export function turnOf(line: Line, hw: Hardware, t: Train): Turn | null {
-  if (leaves(t)) return null;
+  if (leaves(t) || circles(line, t)) return null;
   const turn = turnAt(line, hw, t.run.at(-1)!.i, t.dir > 0 ? 'to' : 'from', t.run[0].i);
   return turn?.kind === 'loop' && t.alt ? { kind: 'loop', cross: turn.cross === 'opp' ? 'same' : 'opp' } : turn;
 }
 /** 進終點站前的區間 */
 const nearOf = (t: Train) => sectionOf(t.run.at(-1)!.i, t.run.at(-2)!.i);
 /** 在交叉橫渡線旁的多月台掉頭，兩種走法都行 */
-export const flexible = (line: Line, hw: Hardware, t: Train) => { if (leaves(t)) return false; const i = t.run.at(-1)!.i; return hw.points[nearOf(t)] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from', t.run[0].i)?.kind === 'loop'; };
+export const flexible = (line: Line, hw: Hardware, t: Train) => { if (leaves(t) || circles(line, t)) return false; const i = t.run.at(-1)!.i; return hw.points[nearOf(t)] === 'x' && turnAt(line, hw, i, t.dir > 0 ? 'to' : 'from', t.run[0].i)?.kind === 'loop'; };
 /** 這班車可以選的走法，預設的排第一 */
 export const ways = (line: Line, hw: Hardware, t: Train): Train[] => (flexible(line, hw, t) ? [t, { ...t, alt: !t.alt }] : [t]);
 
@@ -75,7 +76,7 @@ export const backAt = (line: Line, hw: Hardware, station: number, dir: Dir, p: P
 export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line.stations.map((_, i) => i).filter((i) => !isEnd(line, i) && turnAt(line, hw, i, side));
 
 /** 起訖站無法掉頭的車種 */
-export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) =>
+export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) => loops(line, s) ? [] :
   (['from', 'to'] as const).filter((e) => !(s.link && e === 'from') && !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
 
 /** siding、loop：佔用側線；cross：穿越正線，dir 是被擋住的方向。via：在分岔站掉頭時穿越的區間，只擋到走這條支線的車 */

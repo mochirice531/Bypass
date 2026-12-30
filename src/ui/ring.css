@@ -1,0 +1,44 @@
+/* 無盡的環（M31 試作） */
+.ring{--r1:#8FA3B5;--r2:#E39A12;--r3:#C8102E;position:relative;flex:1;min-height:0;overflow:hidden;background:#fff;user-select:none;cursor:grab;touch-action:pan-y}
+.ring.tall{touch-action:none}
+.ring.dragging,.ring.dragging *{cursor:grabbing}
+.rmap{display:block;outline-offset:-3px}
+.rr{fill:none;stroke-width:8}
+.arm{fill:none;stroke:#C9CED3;stroke-width:14;stroke-linejoin:round}
+.rs{cursor:pointer}
+.rs .hit,.car .hit{fill:#0000}
+.rs circle{fill:#fff;stroke:var(--ink);stroke-width:3}
+.rs text{font-size:13px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.rs.big text{font-size:15px;font-weight:800}
+.rs.on circle{fill:var(--board)}
+.car{cursor:pointer}
+.car path{fill:currentColor;stroke:#fff;stroke-width:1.5}
+.car.on path{stroke:#111;stroke-width:3}
+.peak rect{fill:var(--ink)}.peak text{fill:#fff;font-size:12px;font-weight:700}
+.ra{position:absolute;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0004}
+.ra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ra.prev{left:14px;top:14px}.ra.prev svg{transform:rotate(180deg)}.ra.fore{right:14px;top:14px}
+.tall .ra.prev{left:auto;right:14px}.tall .ra.prev svg{transform:rotate(-90deg)}.tall .ra.fore{top:auto;bottom:98px}.tall .ra.fore svg{transform:rotate(90deg)}
+.dial{position:absolute;right:14px;bottom:12px;width:88px;height:88px;border-radius:50%;background:#fffd;box-shadow:0 1px 5px #0003}
+.tall .dial{right:10px;bottom:10px;width:76px;height:76px}
+.dial svg{display:block;width:100%}
+.dial circle{fill:none;stroke:#C9CED3;stroke-width:6}.dial .tick{stroke:#C9CED3;stroke-width:5}
+.dial .arc{fill:none;stroke:var(--line,#E5402B);stroke-width:7;stroke-linecap:round}
+.dial .hot{fill:none;stroke:var(--r3);stroke-width:5}
+.dial .now{fill:#fff;stroke:var(--ink);stroke-width:3}
+.rtip{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 130px);padding:7px 12px;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:600;pointer-events:none}
+.rtip .txt{pointer-events:auto;color:#111}
+.tall .rtip{left:12px;right:98px;max-width:none}
+/* 試作頁 */
+.lab{--line:#E5402B}
+.lab-head{display:flex;align-items:center;min-height:56px;padding:8px 18px;flex-wrap:wrap}
+.lab-figs{display:flex;flex-wrap:wrap;gap:4px 26px;margin-left:auto}
+.lab-figs div{display:grid}.lab-figs b{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums}.lab-figs .no b{color:var(--out)}.lab-figs small{font-size:12px;color:var(--mute)}
+.lab-slots{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 18px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.lab-slots p{font-size:12px;color:var(--mute)}
+.lab-row{display:flex;gap:4px}
+.lab-slots button{min-width:74px;font-size:14px;white-space:nowrap;height:40px;padding:0 8px;border-radius:var(--r);font-weight:700;background:var(--fill)}
+.lab-five button{background:var(--c);color:#fff}
+.lab-five button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.lab-foot{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;gap:2px 18px;padding:6px 18px;border-top:1px solid var(--rule)}
+@media (max-width:699px){.lab-head{padding:6px 12px;gap:4px 12px}.lab-figs{margin:0;width:100%;justify-content:space-between;gap:4px 8px}.lab-figs b{font-size:17px}.lab-slots{padding:6px 12px}.lab-row{width:100%}.lab-slots button{flex:1;min-width:0;font-size:13px;padding:0 2px}.lab-foot{padding:6px 12px}}

@@ -3,6 +3,7 @@ import { HOUR, type Params } from './params.ts';
 import { dirIndex, evenGap } from './timetable.ts';
 import { backAt, blocks, enters, flexible, leaves, overlap, turnAt, ways, usesOf, type Use } from './hardware.ts';
 import { rotate, unfed } from './rotation.ts';
+import { circles, loops } from './ring.ts';
 import { carsOf, joinedOf } from './cars.ts';
 import { hops, isFork, kidsOf, kmAt, meetOf, parentOf, pathOf, sectionOf, sidesOf, stopsAt, within, type Tree } from './route.ts';
 
@@ -57,7 +58,7 @@ function expand(line: Line, plan: Plan, /** 不借用袋狀軌待避 */ spare = 
 }
 
 /** 哪裡能超車。i、j 是點的編號，real 換成實際位置 */
-export interface Tracks { line: Line; four: number[]; at: (i: number) => number; has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; /** 只有慢車軌有月台的站，快車軌也加蓋了月台 */ wide: (i: number) => boolean; quad: (i: number, j: number) => boolean; /** 由 i 開到 j 之後，增建的軌道是不是還繼續；分岔後每條支線都有才算 */ on: (i: number, j: number) => boolean; /** 是不是分岔站 */ fork: (i: number) => boolean; /** 兩點之間是實際的哪個區間 */ sec: (i: number, j: number) => number }
+export interface Tracks { line: Line; four: number[]; at: (i: number) => number; has: (i: number) => boolean; /** 通過（或停靠）i 的車，能不能超過停在 i 的車 */ lets: (i: number, stops: boolean) => boolean; /** 只有慢車軌有月台的站，快車軌也加蓋了月台 */ wide: (i: number) => boolean; quad: (i: number, j: number) => boolean; /** 由 i 開到 j 之後，增建的軌道是不是還繼續；分岔後每條支線都有才算 */ on: (i: number, j: number) => boolean; /** 是不是分岔站 */ fork: (i: number) => boolean; /** 在這裡到終點的支線列車有自己的月台 */ bay: (i: number) => boolean; /** 兩點之間是實際的哪個區間 */ sec: (i: number, j: number) => number }
 export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning: Set<number>, /** 有些待避線只有一個方向能用 */ dir?: Dir): Tracks {
   const { platform, quad, points } = plan.hardware, at = (i: number) => (real ? real[i] : i), passing = line.oneway && dir ? plan.hardware.passing.filter((i) => (line.oneway![i] ?? dir) === dir) : plan.hardware.passing;
   const loop = new Set([...passing, ...Object.entries(points).flatMap(([k, v]) => (v === 'siding' && !turning.has(+k + 0.5) ? [+k + 0.5] : []))]), wide = new Set(platform), four = new Set(quad);
@@ -65,7 +66,7 @@ export function tracksOf(line: Line, plan: Plan, real: number[] | null, turning:
   // 待避線只有一座月台：通過的車可以超車，兩班都要停就得有多月台
   return { line, four: quad, at, has, lets: (i, stops) => has(i) && (!stops || wide.has(at(i))), wide: (i) => wide.has(i), quad: !four.size ? () => false : (i, j) => four.has(sectionOf(at(i), at(j))),
     on: !four.size ? () => false : (i, j) => { const v = at(j); if (!Number.isInteger(v)) return four.has(Math.floor(v)); if (j < i) return four.has(v - 1); const next = kidsOf(line, v); return next.length > 0 && next.every((c) => four.has(c - 1)); },
-    fork: (i) => isFork(line, at(i)), sec: (i, j) => sectionOf(at(i), at(j)) };
+    fork: (i) => isFork(line, at(i)), bay: (i) => !!line.bay?.includes(at(i)), sec: (i, j) => sectionOf(at(i), at(j)) };
 }
 /** 兩個方向各一份；沒有單方向的待避線時共用同一份 */
 const byDir = <T,>(line: Line, make: (dir: Dir) => T) => { const up = make(1), down = line.oneway ? make(-1) : up; return (dir: Dir) => (dir > 0 ? up : down); };
@@ -113,14 +114,14 @@ function merge(a: { next: number; stops: boolean }, b: Placed, j: number, tracks
   return q > 0 ? full(v, a.stops, q, j, tracks, p) : null;
 }
 /** b 有沒有從 i 以外的支線開進分岔站 j */
-const joins = (b: Placed, i: number, j: number, tracks: Tracks) => !b.at[i] && !!b.at[j] && b.run[0].i !== j && tracks.fork(j);
+const joins = (b: Placed, i: number, j: number, tracks: Tracks, /** 另一班車在 j 到終點 */ end = false) => !b.at[i] && !!b.at[j] && b.run[0].i !== j && tracks.fork(j) && !(tracks.bay(j) && (end || b.run.at(-1)!.i === j));
 /**
  * 檢查列車 a 從 i 站開到 j 站時，和列車 b 是否衝突。
  * 自動排班與最後的檢查共用這個函式。ahead 表示 b 本來就在前面。
  */
-function clash(a: { arr: number; dep: number; next: number; /** 在 j 停不停 */ stops: boolean } & Lane, b: Placed, i: number, j: number, tracks: Tracks, p: Params): Clash | null {
+function clash(a: { arr: number; dep: number; next: number; /** 在 j 停不停 */ stops: boolean; /** 在 j 到終點 */ end?: boolean } & Lane, b: Placed, i: number, j: number, tracks: Tracks, p: Params): Clash | null {
   const u = b.at[i], v = b.at[j];
-  if (!u || !v) { const c = v && joins(b, i, j, tracks) && !parted(a, b, i, j, tracks, false) && merge(a, b, j, tracks, p); return c ? { ...c, join: true } : null; }
+  if (!u || !v) { const c = v && joins(b, i, j, tracks, a.end) && !parted(a, b, i, j, tracks, false) && merge(a, b, j, tracks, p); return c ? { ...c, join: true } : null; }
   // 各走各的軌道，只有匯回正線的那一站要保持間隔
   if (apart(a, b, i, j, tracks)) return parted(a, b, i, j, tracks, true) ? null : merge(a, b, j, tracks, p);
   const d = wrap(a.dep - u.dep), q = a.next - v.arr - (a.dep - u.dep - d), behind = d > 0 || (d === 0 && q >= 0);
@@ -154,7 +155,7 @@ function place(s: Service, { n, first, last, path, halts, fast, outer, lanes, st
       if (i === last) { run.push({ i, arr: t, dep: t + (s.link && dir < 0 ? stays[r] : 0), stops }); break; } // 直通車在跨線的站停一下，才開進另一條線
       const arr = t, dep = t + stays[r] + hold[i];
       const next = dep + times[r];
-      const me = { arr: i === first ? dep : arr, dep, next, stops: halts[r + 1], fast, lanes };
+      const me = { arr: i === first ? dep : arr, dep, next, stops: halts[r + 1], fast, lanes, end: j === last };
       run.push({ i, arr: me.arr, dep, stops });
       for (let x = 0; x < others.length; x++) {
         const b = others[x];
@@ -247,7 +248,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
   const x = expand(line, plan, spare);
   const all: Train[] = [...fixed], uses: Use[] = fixed.flatMap((t) => usesOf(line, plan, t, 0, p));
   /** 在側線掉頭的站：佔用時間要看實際接哪一班，所以兩個方向都排好才檢查得出來 */
-  const held = (s: Service) => ([['from', s.from, -1], ['to', s.to, 1]] as const).filter(([side, i]) => { if (s.link && side === 'from') return false; const t = turnAt(line, plan.hardware, i, side, side === 'from' ? s.to : s.from); return t && t.kind !== 'free'; }).map(([, i, dir]) => ({ i, dir: dir as Dir }));
+  const held = (s: Service) => ([['from', s.from, -1], ['to', s.to, 1]] as const).filter(([side, i]) => { if ((s.link && side === 'from') || loops(line, s)) return false; const t = turnAt(line, plan.hardware, i, side, side === 'from' ? s.to : s.from); return t && t.kind !== 'free'; }).map(([, i, dir]) => ({ i, dir: dir as Dir }));
   const back = (t: Train): Train => ({ service: t.service, dir: t.dir, ...(plan.hardware.quad.length && { fast: t.fast }), ...(t.outer && { outer: t.outer }), ...(t.link && { link: t.link }), run: t.run.map((r) => ({ ...r, i: x.real[r.i] })) });
   // 尖峰方向先排，回程再配合到站時刻
   const lead = fixed.length ? -fixed[0].dir : line.first ?? line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
@@ -417,11 +418,11 @@ export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, 
     const tracks = tracksBy(a.dir);
     for (let k = 0; k < a.run.length - 1; k++) {
       const { i, arr, dep } = a.run[k], j = a.run[k + 1].i, next = a.run[k + 1].arr;
-      let c = clash({ arr, dep, next, stops: a.run[k + 1].stops, fast: a.fast, lanes: a.lanes }, b, i, j, tracks, p);
+      let c = clash({ arr, dep, next, stops: a.run[k + 1].stops, fast: a.fast, lanes: a.lanes, end: k === a.run.length - 2 }, b, i, j, tracks, p);
       if (!c && b.at[i] && b.at[j]) {
         const r = clash({ arr: b.at[i]!.arr, dep: b.at[i]!.dep, next: b.at[j]!.arr, stops: b.at[j]!.stops, fast: b.fast, lanes: b.lanes }, a, i, j, tracks, p);
         if (r?.kind === 'platform') c = r;
-      } else if (!c && joins(b, i, j, tracks) && !parted(a, b, i, j, tracks, false)) {
+      } else if (!c && joins(b, i, j, tracks, k === a.run.length - 2) && !parted(a, b, i, j, tracks, false)) {
         const v = b.at[j]!, r = merge({ next: v.arr, stops: v.stops }, a, j, tracks, p);
         if (r?.kind === 'platform') c = r;
       }
@@ -445,7 +446,7 @@ export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, 
     kind, dir: u.dir, a: u.train, b, time: ((u.start % HOUR) + HOUR) % HOUR, km: kmAt(line, u.at), at: sidesOf(line, u.at)[0], to: sidesOf(line, u.at)[1], short: Math.round(short),
   });
   // 側線只停一班：開進去的車要有下一班可接，開出來的班次也要有車
-  const side = (t: Train, start: boolean) => { if (start ? enters(t) : leaves(t)) return false; const i = start ? t.run[0].i : t.run.at(-1)!.i, d = start ? -t.dir : t.dir, turn = turnAt(line, plan.hardware, i, d > 0 ? 'to' : 'from', start ? t.run.at(-1)!.i : t.run[0].i); return !!turn && turn.kind !== 'free'; };
+  const side = (t: Train, start: boolean) => { if ((start ? enters(t) : leaves(t)) || circles(line, t)) return false; const i = start ? t.run[0].i : t.run.at(-1)!.i, d = start ? -t.dir : t.dir, turn = turnAt(line, plan.hardware, i, d > 0 ? 'to' : 'from', start ? t.run.at(-1)!.i : t.run[0].i); return !!turn && turn.kind !== 'free'; };
   const odd = (k: number, kind: 'stay' | 'empty', at: Stop) => out.push({ kind, dir: trains[k].dir, a: k, b: k, time: ((at.arr % HOUR) + HOUR) % HOUR, km: kmAt(line, at.i), at: at.i, to: at.i, short: 0 });
   links.forEach((l, k) => { if ((l.next === null || l.wait - p.sidingClear > HOUR) && side(trains[k], false)) odd(k, 'stay', trains[k].run.at(-1)!); });
   for (const k of unfed(trains, links)) if (side(trains[k], true)) odd(k, 'empty', trains[k].run[0]);
@@ -477,8 +478,11 @@ export function meetings(trains: Train[], i: number, p: Params): Meeting[] {
 export const fleetSize = (line: Line, plan: Plan, trains: Train[], p: Params) => fleetBy(line, plan, trains, p).reduce((a, b) => a + b, 0);
 /** 各車種需要的車輛數；列車長度可以不同的路線，算的是幾節 */
 export function fleetBy(line: Line, plan: Plan, trains: Train[], p: Params): number[] {
+  const laps = line.ring ? rotate(line, plan, trains, p) : [];
   return plan.services.map((s, k) => {
     const runs = ([1, -1] as Dir[]).map((dir) => trains.filter((t) => t.service === k && t.dir === dir).map((t) => (t.link ? t.run.at(-1)!.dep : t.run.at(-1)!.arr) - t.run[0].dep));
+    // 一直繞的車不掉頭，只算在剪開的那一站停多久
+    if (loops(line, s)) return Math.ceil(trains.reduce((a, t, x) => a + (t.service === k ? t.run.at(-1)!.arr - t.run[0].dep + laps[x].wait : 0), 0) / HOUR - 1e-9);
     const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
     const [a, b] = runs, n = Math.max(a.length, b.length);
     if (!n) return 0;

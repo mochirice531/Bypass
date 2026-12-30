@@ -1,0 +1,144 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as Press } from 'react';
+import { rotate } from '../core/rotation.ts';
+import type { Line, Plan, Result } from '../core/types.ts';
+import { calm } from './clock.ts';
+import { drawn, NARROW, type Spot } from './shape.ts';
+import { after, armPath, ARMS, dialAt, dialTo, LANE, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
+import './ring.css';
+
+const SPEED = 60; // 【播放倍率】現實 1 秒等於遊戲 1 分鐘
+const DRIFT = 0.35; // 【一打開自己轉多快】每秒幾站
+const SLOW = 3.2; // 【放開後多快停下】數字越大停得越快
+const SEEK = 5; // 【轉到指定的地方有多快】
+const PAGE = 3; // 【按一次箭頭轉幾站】
+const POOL = 90; // 【最多同時畫幾班車】
+
+type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is: 'seek'; to: number } | { is: 'follow'; id: string };
+/** 擁擠程度的顏色 */
+const heat = (v: number) => (v > 130 ? 'var(--r3)' : v > 100 ? 'var(--r2)' : 'var(--r1)');
+
+/** 無盡的環：電腦左右拖，手機上下拖，往哪邊都沒有盡頭 */
+export function RingView({ line, plan, result, look, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
+  const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), lap = lapOf(line);
+  const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), arms = vert ? ARMS.tall : ARMS.wide;
+  /** 帶子離左邊（直排）或上面（橫排）多遠 */
+  const base = vert ? 104 : Math.max(76, (size.h - 270) / 2 + 20);
+  const links = useMemo(() => rotate(line, plan, result.trains, line.params!), [line, plan, result]);
+  const view = useRef(0), move = useRef<Move>({ is: calm ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
+  const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
+  const go = (m: Move) => { move.current = m; setMoved(true); setFollow(m.is === 'follow' ? m.id : null); };
+  const by = (n: number) => go({ is: 'seek', to: (move.current.is === 'seek' ? move.current.to : Math.round(view.current)) + n });
+
+  useLayoutEffect(() => { const el = box.current!, fit = () => setSize({ w: el.clientWidth, h: el.clientHeight }), o = new ResizeObserver(fit); fit(); o.observe(el); return () => o.disconnect(); }, []);
+  // 班表換了：原本那班車不一定還在，停止跟隨
+  const last = useRef(result);
+  useEffect(() => { if (last.current !== result) { last.current = result; if (move.current.is === 'follow') go({ is: 'rest' }); } }, [result]);
+  useEffect(() => { if (look && size.w) { const half = long / step / 2 - 1; if (Math.abs(near(look.i - view.current, lap)) > half) go({ is: 'seek', to: toward(view.current, look.i % lap, lap) }); } }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** 每一格都由 view 直接算出位置，不累加，拖幾圈都不會跑掉 */
+  useEffect(() => {
+    if (!size.w) return;
+    let id = 0, old = performance.now();
+    const draw = (now: number) => {
+      const dt = Math.min(0.05, (now - old) / 1000), m = move.current;
+      old = now; time.current += dt * SPEED;
+      const seen = seenAt(line, result, links, time.current);
+      if (m.is === 'drift') view.current += DRIFT * dt;
+      if (m.is === 'glide') { view.current += m.v * dt; m.v *= Math.exp(-SLOW * dt); if (Math.abs(m.v) < 0.05) move.current = { is: 'rest' }; }
+      if (m.is === 'seek') { const d = m.to - view.current; view.current += calm ? d : d * (1 - Math.exp(-SEEK * dt)); if (Math.abs(d) < 0.004) { view.current = m.to; move.current = { is: 'rest' }; } }
+      if (m.is === 'follow') {
+        let car = seen.find((s) => s.id === m.id);
+        if (!car) { const next = after(line, result, links, m.id); car = seen.find((s) => s.id === next); if (car) { m.id = car.id; setFollow(car.id); } else { move.current = { is: 'rest' }; setFollow(null); } }
+        // 飛出去的車停在分出去的那一站看著它走
+        if (car) { const u = Math.ceil(car.v) > lap ? rootOf(line, Math.ceil(car.v)) : car.v, d = near(u - view.current, lap); view.current += calm ? d : d * (1 - Math.exp(-SEEK * dt)); }
+      }
+      const v = view.current, at = (x: number, y: number) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
+      cells.current.forEach((g, i) => { if (!g) return; const d = near(i - v, lap) * step + long / 2; g.setAttribute('transform', vert ? at(base, d) : at(d, base)); });
+      const on = move.current.is === 'follow' ? move.current.id : '';
+      pool.current.forEach((g, k) => {
+        if (!g) return;
+        const s = seen[k];
+        if (!s) { if (g.dataset.id) { g.dataset.id = ''; g.style.display = 'none'; } return; }
+        const { x, y, angle } = poseAt(line, s, v, step, vert), X = x + (vert ? base : long / 2), Y = y + (vert ? long / 2 : base), out = X < -30 || X > size.w + 30 || Y < -30 || Y > size.h + 30;
+        if (g.dataset.id !== s.id) { g.dataset.id = s.id; const sv = plan.services[result.trains[s.k].service]; g.style.color = sv.color; }
+        g.style.display = out ? 'none' : ''; g.classList.toggle('on', s.id === on);
+        if (!out) g.setAttribute('transform', `${at(X, Y)} rotate(${angle.toFixed(1)})${s.v > lap ? ' scale(.72)' : ''}`);
+      });
+      const half = Math.min(lap / 2, long / step / 2), p = (u: number) => { const a = dialAt(u, lap); return `${(40 + 27 * Math.cos(a)).toFixed(2)} ${(40 + 27 * Math.sin(a)).toFixed(2)}`; };
+      arc.current?.setAttribute('d', `M${p(v - half)}A27 27 0 ${half * 2 > lap / 2 ? 1 : 0} 0 ${p(v + half)}`);
+      const [cx, cy] = p(v).split(' '); dot.current?.setAttribute('cx', cx); dot.current?.setAttribute('cy', cy);
+      id = requestAnimationFrame(draw);
+    };
+    id = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(id);
+  }, [line, plan, result, links, size, step, long, vert, base, lap]);
+
+  // 滾輪要擋住整頁捲動，所以不能用被動的監聽
+  useEffect(() => {
+    const el = box.current!, roll = (e: WheelEvent) => { if (e.ctrlKey) return; e.preventDefault(); const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1); if (move.current.is !== 'rest') go({ is: 'rest' }); view.current += d / step; };
+    el.addEventListener('wheel', roll, { passive: false });
+    return () => el.removeEventListener('wheel', roll);
+  }, [step]);
+
+  const dragged = useRef(false);
+  const down = (e: Press) => {
+    dragged.current = false;
+    if (e.button || (e.target as Element).closest('button')) return;
+    const at = (v: { clientX: number; clientY: number }) => (vert ? v.clientY : v.clientX), from = at(e), start = view.current, id = e.pointerId, trail: [number, number][] = [[e.timeStamp, from]];
+    // 按住就先停下來；跟著車走的時候，真的拖了才放開
+    if (move.current.is !== 'follow') go({ is: 'rest' });
+    let origin = start;
+    const drag = (v: PointerEvent) => {
+      if (v.pointerId !== id) return;
+      if (!dragged.current) { if (Math.abs(at(v) - from) < TAP) return; dragged.current = true; origin = view.current + (at(v) - from) / step; box.current?.setPointerCapture(id); box.current?.classList.add('dragging'); go({ is: 'rest' }); }
+      view.current = origin - (at(v) - from) / step;
+      trail.push([v.timeStamp, at(v)]); while (trail.length > 2 && v.timeStamp - trail[0][0] > 90) trail.shift();
+    };
+    const stop = (v: PointerEvent) => {
+      if (v.pointerId !== id) return;
+      removeEventListener('pointermove', drag); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); box.current?.classList.remove('dragging');
+      const [t0, p0] = trail[0], [t1, p1] = trail.at(-1)!;
+      if (dragged.current && !calm && t1 > t0 && v.timeStamp - t1 < 60) go({ is: 'glide', v: Math.max(-14, Math.min(14, -(p1 - p0) / step / ((t1 - t0) / 1000))) });
+    };
+    addEventListener('pointermove', drag); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  };
+  const tap = (e: React.MouseEvent) => {
+    if (dragged.current) { dragged.current = false; return; }
+    const t = e.target as Element, car = t.closest<SVGGElement>('[data-id]')?.dataset.id, i = t.closest<SVGGElement>('[data-i]')?.dataset.i;
+    if (car) go({ is: 'follow', id: car }); else if (i) onPick(+i);
+  };
+  const key = (e: React.KeyboardEvent) => { const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); by(n); } };
+
+  const crowd = (i: number, side: 'up' | 'down') => Math.max(0, ...result[side].crowd.map((c) => c[i] ?? 0));
+  const xy = ([a, b]: Spot): Spot => (vert ? [b, a] : [a, b]), rail = (l: Spot[]) => drawn(l.map(xy));
+  let top = { v: 0, i: 0 };
+  for (let i = 0; i < lap; i++) for (const s of ['up', 'down'] as const) if (crowd(i, s) > top.v) top = { v: crowd(i, s), i };
+  const forward = line.peakDir > 0 ? 'up' : 'down', back = forward === 'up' ? 'down' : 'up', out = line.stations.map((_, i) => i).filter((i) => i > lap);
+  const name = (i: number) => line.stations[i].name, station = (i: number, x: number, y: number, label: [number, number, 'start' | 'middle' | 'end'], big: boolean) => <g key={i} data-i={i} role="button" tabIndex={-1} aria-label={name(i)} className={`rs ${big ? 'big' : ''} ${pick === i ? 'on' : ''}`} transform={`translate(${x} ${y})`}>
+    <rect className="hit" x={label[2] === 'end' ? -92 : -20} y={label[2] === 'middle' ? -44 : -16} width={label[2] === 'middle' ? 40 : 112} height={label[2] === 'middle' ? 66 : 32} />
+    <circle r={big ? 7.5 : 5} /><text x={label[0]} y={label[1]} textAnchor={label[2]}>{name(i)}</text></g>;
+  const roots = [...new Set(out.map((i) => rootOf(line, i)))];
+  const Arrow = ({ n }: { n: number }) => <button type="button" className={`ra ${n < 0 ? 'prev' : 'fore'}`} aria-label={vert ? (n < 0 ? '往上轉' : '往下轉') : n < 0 ? '往左轉' : '往右轉'} onClick={() => by(n)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" /></svg></button>;
+  return <div ref={box} className={`ring ${vert ? 'tall' : ''}`} onPointerDown={down} onClick={tap}>
+    <svg className="rmap" width={size.w} height={size.h} tabIndex={0} role="group" aria-label={`${line.name}的路線圖。用方向鍵轉動，沒有盡頭`} onKeyDown={key}>
+      {size.w > 0 && <>
+        {Array.from({ length: lap }, (_, i) => <g key={i} ref={(g) => { cells.current[i] = g; }} data-cell={i}>
+          {([[forward, -1], [back, 1]] as const).map(([s, k]) => { const o = (vert ? -k : k) * LANE; return <path key={s} className="rr" d={rail([[0, o], [step, o]])} style={{ stroke: heat(crowd(i, s)) }} />; })}
+          {top.i === i && top.v > 0 && <g className="peak" transform={`translate(${xy([step / 2, vert ? -58 : -30]).join(' ')})`}><rect x="-24" y="-11" width="48" height="22" rx="2" /><text y="4.5" textAnchor="middle">{Math.round(top.v)}%</text></g>}
+        </g>)}
+        {/* 車站與支線畫在軌道上面，另外一層，才不會被隔壁那一段蓋住 */}
+        {Array.from({ length: lap }, (_, i) => <g key={i} ref={(g) => { cells.current[lap + i] = g; }}>
+          {out.filter((j) => rootOf(line, j) === i).map((j) => <path key={j} className="arm" d={rail(armPath(line, arms, j))} />)}
+          {out.filter((j) => rootOf(line, j) === i).map((j) => { const [x, y] = xy(arms[j]); return station(j, x, y, [13, 4.5, 'start'], false); })}
+          {station(i, 0, 0, vert ? [-20, 5, 'end'] : [0, -24, 'middle'], roots.includes(i))}
+        </g>)}
+        {Array.from({ length: POOL }, (_, k) => <g key={k} ref={(g) => { pool.current[k] = g; }} data-id="" className="car" style={{ display: 'none' }}><rect className="hit" x="-16" y="-9" width="32" height="18" /><path d="M-12-5H7L13 0L7 5H-12Z" /></g>)}
+      </>}
+    </svg>
+    <Arrow n={-PAGE} /><Arrow n={PAGE} />
+    <button type="button" className="dial" aria-label="小圓環：點哪裡就轉到哪裡" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2; if (Math.hypot(x, y) > 6) go({ is: 'seek', to: toward(view.current, dialTo(Math.atan2(y, x), lap), lap) }); }}>
+      <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="27" />{roots.map((i) => { const a = dialAt(i, lap); return <path key={i} className="tick" d={`M${40 + 27 * Math.cos(a)} ${40 + 27 * Math.sin(a)}L${40 + 37 * Math.cos(a)} ${40 + 37 * Math.sin(a)}`} />; })}<path ref={arc} className="arc" />{Array.from({ length: lap }, (_, i) => (Math.max(crowd(i, 'up'), crowd(i, 'down')) > 130 ? <path key={`h${i}`} className="hot" d={`M${40 + 19 * Math.cos(dialAt(i, lap))} ${40 + 19 * Math.sin(dialAt(i, lap))}A19 19 0 0 0 ${40 + 19 * Math.cos(dialAt(i + 1, lap))} ${40 + 19 * Math.sin(dialAt(i + 1, lap))}`} /> : null))}<circle ref={dot} className="now" r="4.5" /></svg>
+    </button>
+    {follow ? <div className="rtip">跟著{plan.services[result.trains[+follow.split(':')[0]].service].name}的車<button type="button" className="txt" onClick={() => go({ is: 'rest' })}>停止</button></div> : !moved && <div className="rtip">{vert ? '上下' : '左右'}拖，沒有盡頭。點一班車，跟著它繞</div>}
+  </div>;
+}

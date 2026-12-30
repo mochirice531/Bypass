@@ -1,4 +1,5 @@
 import type { Params } from './params.ts';
+import type { RingResult } from './ring.ts';
 
 /** 時間一律用整數秒；距離用公里。 */
 export type Dir = 1 | -1; // 1：站號遞增方向，-1：站號遞減方向
@@ -23,6 +24,10 @@ export interface Line {
   stations: Station[]; // km 是離第 0 站的距離；支線上的站是分岔站的 km 加上之後的距離
   /** 有支線時，各站往第 0 站的前一站；第 0 站是 -1。支線接在主線後面編號。沒有寫就是 i - 1。沿線移動一律用 route.ts */
   parent?: number[];
+  /** 環狀線：從一站剪開，[起點, 終點] 是同一站，起點是 0。規則見 ring.ts */
+  ring?: [number, number];
+  /** 有專用折返月台的分岔站：從支線開來、以這裡為終點的車停在自己的月台，不和正線的車搶軌道 */
+  bay?: number[];
   /** 尖峰主要方向 */
   peakDir: Dir;
   /** 排班時先排哪個方向，全天相同，同一份班表才不會到了傍晚就換一套時刻。沒有時是 peakDir */
@@ -170,6 +175,8 @@ export interface Result {
   /** [車種][站]，上下車所需秒數；通過站與起訖站為 null */
   need: (number | null)[][];
   farMin: number;
+  /** 只有環狀線才有：要換車的人、被甩出去的人 */
+  ring?: RingResult;
   localMin: number;
   /** 只有慢車軌有月台的站：從各站上車的人平均幾分到 */
   spotMin?: Record<number, number>;
