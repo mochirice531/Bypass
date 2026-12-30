@@ -1,10 +1,11 @@
+import { TRAIN } from './icons.tsx';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { JOINTS, NETWORK, SIZE, TAG, jointAt, labelAt, linkPath, nameOver, parentOf, sectionPath, systemOf, tagsOf, type LineId } from '../data/network.ts';
 import { JUNCTIONS } from '../data/junctions.ts';
 import { SYSTEMS } from '../data/systems.ts';
 import './netmap.css';
 
-export const LINE_INFO: Record<LineId, { code: string; name: string; color: string; ink: string; /** 圓形的路線標：白底，圈與字用線色。每條線代號相同，所以附上短名 */ ring?: string }> = {
+export const LINE_INFO: Record<LineId, { code: string; name: string; color: string; ink: string; /** 現實中沒有路線代號：路線標畫列車，不寫 code */ plain?: true; /** 圓形的路線標：白底，圈與字用線色。每條線代號相同，所以附上短名 */ ring?: string }> = {
   R: { code: 'R', name: '淡水信義線', color: '#E3002C', ink: '#FFFFFF' },
   BL: { code: 'BL', name: '板南線', color: '#0070BD', ink: '#FFFFFF' },
   G: { code: 'G', name: '松山新店線', color: '#008659', ink: '#FFFFFF' },
@@ -25,10 +26,10 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   HA: { code: 'KK', name: '京急空港線', color: '#0E8F8A', ink: '#FFFFFF', ring: '空港' },
   DS: { code: 'KK', name: '京急大師線', color: '#C2185B', ink: '#FFFFFF', ring: '大師' },
   // 現實中四條線各有顏色，這是代表整條幹線的顏色
-  ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF' },
+  ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF', plain: true },
   // 線色沒有找到官方數值，是近似值
   JO: { code: 'O', name: '大阪環狀線', color: '#D93A25', ink: '#FFFFFF' },
-  TB: { code: 'TB', name: '跨灣線', color: '#0E7FB8', ink: '#FFFFFF' },
+  TB: { code: 'TB', name: '跨灣線', color: '#0E7FB8', ink: '#FFFFFF', plain: true },
 };
 
 const GREY = '#C2BEB7';
@@ -137,7 +138,7 @@ export function NetMap({ lines, locked = [], pale = [], current, chosen, textSiz
                   <text className="hk" y="3.8" fill={m === 'pale' ? '#6B675F' : m === 'locked' ? '#333' : info.color}>{info.code}</text>
                   <text className="net-short" lang="ja" y={nameOver(id, t) ? -TAG / 2 - 4 : TAG / 2 + 12} fill={m === 'pale' ? '#6B675F' : '#111'}>{info.ring}</text></>
                   : <><rect x={-TAG / 2} y={-TAG / 2} width={TAG} height={TAG} rx="4" fill={m === 'dim' ? info.color : color(id)} />
-                    <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text></>}
+                    {info.plain ? <path d={TRAIN} fillRule="evenodd" transform="scale(.75) translate(-12 -12)" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink} /> : <text y="5" fill={m === 'pale' ? '#8A867E' : m === 'locked' ? '#333' : info.ink}>{info.code}</text>}</>}
               </g>
             ))}
           </g>

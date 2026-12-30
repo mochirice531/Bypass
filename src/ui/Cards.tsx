@@ -12,12 +12,12 @@ import type { Tool } from '../core/unlock.ts';
 import type { PeriodId } from '../data/periods.ts';
 import { live, useTime } from './clock.ts';
 import { StationGear } from './Hardware.tsx';
-import { useLine } from './line.ts';
+import { useLine, useTheme } from './line.ts';
 import { StationCard } from './StationCard.tsx';
 import { fmt } from './text.ts';
 
 export function StationInfo({ i, dir, plan, counts, transfer, far, site, hard, tools, left, shown, medals, onToggle, onPlatform }: { i: number; dir: Dir; plan: Plan; /** 這個小時各站進出的人數 */ counts: { inn: number[]; out: number[] }; transfer: number | null; far: string; /** 這一站是待避線的候選站 */ site?: Site; hard: boolean; tools: Set<Tool>; left: number; shown: { plan: Plan; result: Result } | null; medals: string[]; onToggle: () => void; onPlatform: () => void }) {
-  const { line } = useLine(), s = line.stations[i];
+  const { line } = useLine(), bare = useTheme().unnumbered, s = line.stations[i];
   if (!hard && !site) return <StationCard {...{ line, i, dir }}>
     <div className="row"><span>進站</span><b style={{ color: 'var(--in)' }}>+{fmt(counts.inn[i])}</b></div>
     <div className="row"><span>出站</span><b>-{fmt(counts.out[i])}</b></div>
@@ -25,7 +25,7 @@ export function StationInfo({ i, dir, plan, counts, transfer, far, site, hard, t
     {medals.map((m) => <div key={m} className="row"><span>紀念章</span><b className="medal">{m}</b></div>)}
   </StationCard>;
   return <>
-    <h2>{line.code}{s.code} {s.name}</h2><div className="mute">{s.en}</div>
+    <h2>{!bare && `${line.code}${s.code} `}{s.name}</h2><div className="mute">{s.en}</div>
     {site && <><div className="row tight"><span>蓋在這裡，撞線剩下</span><b className={site.left ? 'warn' : ''}>{site.left} 處</b></div>
       <div className="row tight"><span>最擠</span><b>{Math.round(site.peak)}%</b></div><div className="row tight"><span>{far}</span><b>{site.far.toFixed(1)} 分</b></div><hr /></>}
     <StationGear {...{ line, plan, i, tools, left }} meets={shown && shown.plan.hardware.platform.includes(i) ? meetings(shown.result.trains, i, paramsOf(line)).length : null} onPassing={onToggle} onPlatform={onPlatform} />

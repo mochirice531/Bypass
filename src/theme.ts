@@ -8,6 +8,7 @@ export interface Theme {
   /** 運行系統檢視怎麼標停車：黑色長條與白點，或蓋住色帶的白色站框 */ stops: 'pill' | 'frame';
   /** 列車靠哪一側行駛。日本靠左，軌道圖的上下兩股對調 */ keep: 'right' | 'left';
   /** 路線檢視的兩端要不要放路線代號牌 */ endTag: boolean;
+  /** 現實中沒有路線代號與站號的系統：畫面上都不寫，路線標改用列車圖形。車站畫成線上的白點（灣區），或朝站名的短橫（倫敦） */ unnumbered?: 'dot' | 'tick';
   /** 站名用哪一種語言顯示；沒有寫就是中文 */ lang?: 'ja';
   /** 告示牌與站牌的樣式，寫在 themes.css */ sign: 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'london' | 'osaka' | 'own';
 }
@@ -28,17 +29,17 @@ export const keikyu: Theme = {
   vars: { '--line': '#1C7FB6', '--on-line': '#FFFFFF', '--sign': '#1F3370', '--pick': '#FFFFFF', '--on-pick': '#1F3370', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
   labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: false }, stops: 'pill', keep: 'left', endTag: false,
 };
-/** 近黑色的牌子、白字，藍色是車身的藍。沒有查到官方色碼，顏色是近似值；不放公司標誌 */
+/** 深藍的牌子、白字，藍色是車身的藍。沒有查到官方色碼，顏色是近似值；不放公司標誌。車站沒有站號，依據見「系統風格製作原則.md」 */
 export const bart: Theme = {
   id: 'bart', sign: 'bart',
-  vars: { '--line': '#0E7FB8', '--on-line': '#FFFFFF', '--sign': '#1B1F24', '--pick': '#0E7FB8', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
-  labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: true }, stops: 'pill', keep: 'right', endTag: false,
+  vars: { '--line': '#0E7FB8', '--on-line': '#FFFFFF', '--sign': '#0B1F42', '--pick': '#0E7FB8', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
+  labels: -45, stationBox: { w: 28, h: 28, r: 14, stroke: 3.5, end: true }, stops: 'pill', keep: 'right', endTag: false, unnumbered: 'dot',
 };
-/** 深藍的牌子、白字，洋紅是大都會線的顏色。沒有查到官方色碼，顏色是近似值；不放圓形標誌，也不用它的字型 */
+/** 深藍的牌子、白字，洋紅是大都會線的顏色。車站是短橫，轉乘站是黑框白圈。沒有查到官方色碼，顏色是近似值；不放圓形標誌，也不用它的字型 */
 export const london: Theme = {
   id: 'london', sign: 'london',
   vars: { '--line': '#9B0056', '--on-line': '#FFFFFF', '--sign': '#14234F', '--pick': '#9B0056', '--on-pick': '#FFFFFF', '--board': '#F9D616', '--board-blue': '#2B6CB4' },
-  labels: -45, stationBox: { w: 26, h: 26, r: 13, stroke: 3.5, end: true }, stops: 'pill', keep: 'left', endTag: false,
+  labels: -45, stationBox: { w: 26, h: 26, r: 13, stroke: 3.5, end: true }, stops: 'pill', keep: 'left', endTag: false, unnumbered: 'tick',
 };
 /** 深灰的導引牌、白字，橘紅是環狀線的顏色。沒有查到官方色碼，顏色是近似值；不放公司標誌 */
 export const jrOsaka: Theme = {

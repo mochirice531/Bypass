@@ -61,5 +61,7 @@ export const ML = defineLine({
   level, evening: { goals: [{ peak: 110, far: 39, reserve: 16, trust: 2, teach: '傍晚人往郊區走。班次少一點，還是要顧到那六站' }], far: { label: 'Baker Street 到四個終點', from: [BAKER], to: [AMERSHAM, CHESHAM, WATFORD, UXBRIDGE] }, local: level.local },
   templates, extraColors: ['#8E6BB0', '#00A0A0', '#7A756C'], surges: [match], links: ML_LINKS, facts: ML_FACTS,
   terms: { Uxbridge: '在 Harrow 分開，往 Uxbridge', 'Uxbridge 快': '不停 Harrow 以南的兩站', Watford: '在 Moor Park 分開，往 Watford', Amersham: '最遠的主線，往 Amersham', Chesham: '在 Chalfont & Latimer 分開，往 Chesham', 區間車: '往 Uxbridge 的車只開到 Rayners Lane' },
-  fiction: '站號、站距與軌道設備的位置是示意，中文站名是一般譯名。Wembley Park 到 Moor Park 的四股軌道是真的，哪兩股在外側照遊戲的畫法。替快車軌加蓋月台是虛構的。現實中 Baker Street 以東、Rayners Lane 以西和別的地鐵共用軌道，Harrow 以北的快車軌和國鐵共用，往 Chesham 只有一股軌道，尖峰也只有一部分班次開到 Aldgate，這些都沒有做。',
+  // 照月台上的路線圖登記：和別的線共用軌道的小站沒有畫圈
+  hubs: [0, 1, 2, 4, 5, 8, 9, 10, 13, 21, 22, 27],
+  fiction: '站距與軌道設備的位置是示意，中文站名是一般譯名。Wembley Park 到 Moor Park 的四股軌道是真的，哪兩股在外側照遊戲的畫法。替快車軌加蓋月台是虛構的。現實中 Baker Street 以東、Rayners Lane 以西和別的地鐵共用軌道，Harrow 以北的快車軌和國鐵共用，往 Chesham 只有一股軌道，尖峰也只有一部分班次開到 Aldgate，這些都沒有做。',
 });

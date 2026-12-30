@@ -26,7 +26,7 @@ export const PICT = {
 export function Board({ groups, note, onClose }: { groups: BoardGroup[]; note: string; onClose: () => void }) {
   return <>
     <div className="board-top">
-      <button aria-label="關閉選單" title="關閉選單" onClick={onClose}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M36 20H6M19 6L5 20l14 14" /></svg></button>
+      <button aria-label="關閉選單" title="關閉選單" onClick={onClose}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M36 20H6M19 6L5 20l14 14" /></svg><span className="board-back">回到遊戲<small>Back to Game</small></span></button>
       <h2>選單<small>Menu</small></h2>
     </div>
     <div className="board-body">

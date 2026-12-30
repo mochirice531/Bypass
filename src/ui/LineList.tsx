@@ -5,9 +5,10 @@ import { built, lacks, stateOf } from './city.ts';
 import { cityNow, fundOf } from './save.ts';
 import { unitOf } from '../core/cars.ts';
 import { LINE_INFO } from './NetMap.tsx';
+import { TrainMark } from './icons.tsx';
 
 /** 路線標。形狀跟著各系統：臺北是線色方塊，阪急是線色圓圈 */
-export const Badge = ({ id }: { id: LineId }) => { const l = LINE_INFO[id]; return <i className={l.ring ? 'code ring' : 'code'} style={l.ring ? { color: l.color } : { background: l.color, color: l.ink }}>{l.code}</i>; };
+export const Badge = ({ id }: { id: LineId }) => { const l = LINE_INFO[id]; return <i className={l.ring ? 'code ring' : 'code'} style={l.ring ? { color: l.color } : { background: l.color, color: l.ink }}>{l.plain ? <TrainMark /> : l.code}</i>; };
 
 /** 左上角打開的路線清單：每條線做到哪裡、現在多擠 */
 export function LineList({ now, onPick, onCity }: { now: LineId; onPick: (id: LineId) => void; onCity: () => void }) {

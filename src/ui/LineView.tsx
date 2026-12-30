@@ -260,7 +260,7 @@ const ViewBar = ({ below, children }: { below?: Props['below']; children?: React
 
 export const LineView = memo(function LineView(props: Props) {
   const { line, theme, flow, mode, plan, dir, width, room, showCrowd, shown, onPick, onToggleStop, strip, onStrip, onFillDwell, tools, surge, inner, airy, junction, below } = props;
-  const { onLane } = props, { links: all, id: lineId } = useLine(), tag = LINE_INFO[lineId], keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', system = mode === 'system', hard = mode === 'hard', marks = props.marks?.filter((m) => !system || m.site);
+  const { onLane } = props, { links: all, id: lineId, ends, hubs } = useLine(), tag = LINE_INFO[lineId], keep: Dir = theme.keep === 'left' ? -1 : 1, { up, down, onLine } = props, route = mode === 'route', system = mode === 'system', hard = mode === 'hard', marks = props.marks?.filter((m) => !system || m.site);
   const vert = width < NARROW, upright = !vert && theme.labels === 'upright', frame = theme.stops === 'frame';
   const n = line.stations.length, pieces = useMemo(() => piecesOf(line), [line]), tree = pieces.length > 1, bands = bandOrder(plan), dots = dotOrder(plan, line), BH = vert ? 20 : 17, GAP = 2, RH = route ? 12 : 22;
   const pieceAt = (i: number) => pieces.find((p) => i >= p.a && i <= p.z)!, inPiece = (p: Piece) => Array.from({ length: p.z - p.a + 1 }, (_, k) => p.a + k);
@@ -431,7 +431,7 @@ export const LineView = memo(function LineView(props: Props) {
     const on = inline || (vert && hard && tree) ? [] : dots.filter(({ s: v }) => stopsAt(v, i, line)), len = wordOf(s.name);
     if (vert) {
       // 放不下時先縮小站名，再省略站號
-      const space = W - cellW - nameX[i] - 8, extra = links(s.name).length * 25 + on.length * 13, size = Math.max(11, Math.min(14, (14 * (space - extra)) / len)), real = (len * size) / 14, { l: tags, end } = tagsOf(s.name, real + 5), code = !route && real + extra + 44 < space;
+      const space = W - cellW - nameX[i] - 8, extra = links(s.name).length * 25 + on.length * 13, size = Math.max(11, Math.min(14, (14 * (space - extra)) / len)), real = (len * size) / 14, { l: tags, end } = tagsOf(s.name, real + 5), code = !route && !theme.unnumbered && real + extra + 44 < space;
       return <g key={i} {...named(i)} transform={`translate(${nameX[i]},${at[i] - 1})`}>
         <text fontSize={size} fontWeight={600} lang={theme.lang}>{s.name}</text>
         {tags.map(({ l, x, w }) => <g key={l.name}>{chip(l, x, -13, w)}</g>)}
@@ -452,7 +452,7 @@ export const LineView = memo(function LineView(props: Props) {
     const { l: tags, end } = tagsOf(s.name, len + 4);
     return (
       <g key={i} {...named(i)} transform={`translate(${X(i) - 1},${y0 + head - 13}) rotate(${theme.labels})`}>
-        {!route && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
+        {!route && !theme.unnumbered && <text y={-14.5} fontSize={12} fill="#5C5C5C">{line.code}{s.code}</text>}
         <text fontSize={14} fontWeight={600}>{s.name}</text>
         {tags.map(({ l, x, w }) => <g key={l.name}>{chip(l, x, -13, w)}</g>)}
         {on.map(({ s: v }, k) => <Dot key={v.id} s={v} x={end + 6 + k * 13} y={-5} />)}
@@ -474,9 +474,11 @@ export const LineView = memo(function LineView(props: Props) {
   const areas = line.stations.map((_, i) => { const p = pieceAt(i), r = L[row.get(p.a)!], top = r.top + r.head - 2; return vert ? <rect key={i} data-where={i} data-spot={route ? i : undefined} x={base1(p) - 16} y={at[i] - 24} width={nameX[i] + 110 - base1(p)} height={48} fill="none" pointerEvents="none" /> : <rect key={i} data-where={i} data-spot={route ? i : undefined} x={X(i) - step / 2} y={top} width={step} height={r.plat + 33 - r.head} fill="none" pointerEvents="none" />; });
 
   const line1 = (l: Spot[], color: string, w: number, more?: object) => <path d={drawn(l)} fill="none" stroke={color} strokeWidth={w} {...more} />;
+  /** 【路線的粗細】短橫要比線明顯，線就細一點 */
+  const RAIL = theme.unnumbered === 'tick' ? 7 : 10;
   /** 岔路畫在最下面，再畫各段 */
   const forks = pieces.filter((p) => p.fork >= 0).map((p) => {
-    if (route) return <g key={p.a}>{line1(lineJoin(p, 0), 'var(--line)', 10)}</g>;
+    if (route) return <g key={p.a}>{line1(lineJoin(p, 0), 'var(--line)', RAIL)}</g>;
     if (hard) return <g key={p.a}>{[-1, 1].map((m) => <g key={m}>{line1(lineJoin(p, m * TRACK.main), '#fff', 11)}{line1(lineJoin(p, m * TRACK.main), 'var(--line)', vert ? 5 : 7)}</g>)}</g>;
     const l = through(p), q = pieceAt(p.fork);
     if (!l.length) return <g key={p.a}>{line1(join(p, '', () => bend(p, M(q).mid, slotY(p, 0), 0)), '#BBB', 1.5, { strokeDasharray: '2 5' })}</g>;
@@ -488,17 +490,19 @@ export const LineView = memo(function LineView(props: Props) {
     if (route) {
       const plate = (a: number) => <g key={a} transform={stand(a, mid)} aria-hidden="true"><rect x={-10} y={-11} width={20} height={22} rx={3.5} fill={tag.color} /><text y={4.6} textAnchor="middle" fontSize={tag.code.length > 1 ? 11.5 : 13.5} fontWeight={800} fill={tag.ink}>{tag.code}</text></g>, off = (vert ? sh : sw) / 2 + 13;
       return <>
-        <line x1={a0} x2={z0} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={10} />
+        <line x1={a0} x2={z0} y1={mid} y2={mid} stroke="var(--line)" strokeWidth={RAIL} />
         {cross && crossP === p && welds([drop(X(cross.at), mid)], 6)}
         {/* 路線代號牌：官方路線圖放在路線的兩端 */}
         {theme.endTag && [...(p.fork < 0 ? [a0 - off] : []), ...(isLeaf(line, p.z) && (!tree || !vert) ? [z0 + off] : [])].map(plate)}
         {l.map((i) => {
-          const end = theme.stationBox.end && isEnd(line, i), s = line.stations[i];
+          const end = theme.stationBox.end && isEnd(line, i), s = line.stations[i], bare = theme.unnumbered, sign = bare && ends?.find(([k]) => k === i), /** 沒有站號時，大圈是轉乘站，其他是線上的白點或短橫 */ big = hubs ? hubs.includes(i) : end || !!all[s.name]?.length || pieces.some((q) => q.fork === i);
           return (
             <g key={i} className="st" transform={stand(X(i), mid)} aria-label={s.name} {...activate((el) => onPick({ kind: 'station', i }, el))}>
               <rect x={-20} y={-21} width={vert ? nameX[i] - base1(p) + 130 : 40} height={42} fill="transparent" />
-              <rect x={-sw / 2} y={-sh / 2} width={sw} height={sh} rx={SR} fill={end ? 'var(--line)' : '#fff'} stroke="var(--line)" strokeWidth={stroke} />
-              <text textAnchor="middle" fontSize={vert ? 11 : 12} fontWeight={700} fill={end ? 'var(--on-line)' : '#111'}><tspan x={0} y={-2}>{line.code}</tspan><tspan x={0} y={vert ? 9 : 10.5}>{s.code}</tspan></text>
+              {bare ? sign ? <><rect x={-12} y={-12} width={24} height={24} rx={3} fill={sign[2]} stroke="#fff" strokeWidth={2} /><text y={5.5} textAnchor="middle" fontSize={16} fontWeight={800} fill={sign[3]}>{sign[1]}</text></>
+                : bare === 'tick' ? big ? <circle r={7.5} fill="#fff" stroke="#111" strokeWidth={3} /> : <path d={vert ? 'M0 0H12' : 'M0 0V-12'} stroke="var(--line)" strokeWidth={5} />
+                : <circle r={big ? 8.5 : 3.5} fill="#fff" stroke={big ? 'var(--line)' : 'none'} strokeWidth={4} /> : <><rect x={-sw / 2} y={-sh / 2} width={sw} height={sh} rx={SR} fill={end ? 'var(--line)' : '#fff'} stroke="var(--line)" strokeWidth={stroke} />
+              <text textAnchor="middle" fontSize={vert ? 11 : 12} fontWeight={700} fill={end ? 'var(--on-line)' : '#111'}><tspan x={0} y={-2}>{line.code}</tspan><tspan x={0} y={vert ? 9 : 10.5}>{s.code}</tspan></text></>}
             </g>
           );
         })}

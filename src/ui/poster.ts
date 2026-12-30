@@ -1,3 +1,4 @@
+import { TRAIN } from './icons.tsx';
 import type { Plan, Service } from '../core/types.ts';
 import { parentOf, stopsAt, within } from '../core/route.ts';
 import type { LineDef } from '../data/line.ts';
@@ -24,7 +25,7 @@ export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: s
   rect(0, 0, W, head, `fill="${theme.vars['--sign']}"`);
   // 路線標：阪急是線色圓圈，臺北是線色方塊
   if (box) { out.push(`<circle cx="${SIDE + 26}" cy="52" r="26" fill="#fff"/><circle cx="${SIDE + 26}" cy="52" r="21.5" fill="#fff" stroke="${def.color}" stroke-width="6"/>`); t(SIDE + 26, 58.5, 18, line.code, `text-anchor="middle" font-weight="800" fill="${def.color}"`); }
-  else { rect(SIDE, 26, 52, 52, `rx="8" fill="${def.color}"`); t(SIDE + 26, 61, line.code.length > 1 ? 23 : 30, line.code, `text-anchor="middle" font-weight="800" fill="${def.ink}"`); }
+  else { rect(SIDE, 26, 52, 52, `rx="8" fill="${def.color}"`); t(SIDE + 26, 61, line.code.length > 1 ? 23 : 30, theme.unnumbered ? '' : line.code, `text-anchor="middle" font-weight="800" fill="${def.ink}"`); if (theme.unnumbered) out.push(`<path d="${TRAIN}" fill-rule="evenodd" fill="${def.ink}" transform="translate(${SIDE + 8} 34) scale(1.5)"/>`); }
   t(SIDE + 72, 52, 28, `${line.name}　停車案內`, `font-weight="800" fill="#fff" ${upright ? JA : ''}`);
   t(SIDE + 72, 78, 15, `${line.name2}　Stopping Guide`, 'fill="#fff"');
   t(W - SIDE, 61, 17, def.own ? '玩家自製的路線' : '我的早尖峰班表', 'text-anchor="end" font-weight="700" fill="#fff"');
@@ -32,7 +33,7 @@ export function poster(def: LineDef, plan: Plan, theme: Theme, system: { name: s
     const y = top - 30;
     if (upright) [...s.name].forEach((c, k, l) => t(X(i), y - (l.length - 1 - k) * 19, 17, c, 'text-anchor="middle" font-weight="700" ' + JA));
     else out.push(`<text transform="translate(${X(i) - 2} ${y}) rotate(-45)" font-size="17" font-weight="700">${safe(s.name)}</text>`);
-    t(X(i), top - 9, 12, `${line.code}${s.code}`, 'text-anchor="middle" fill="#5C5C5C"');
+    if (!theme.unnumbered) t(X(i), top - 9, 12, `${line.code}${s.code}`, 'text-anchor="middle" fill="#5C5C5C"');
   });
   starts.forEach((b) => { const f = parentOf(line, b), x = X(b) - STEP; out.push(`<text transform="translate(${x - 2} ${top - 30}) rotate(-45)" font-size="15" fill="#5C5C5C">${safe(st[f].name)}</text>`); });
   /** 一列畫成幾段：主線，以及接到支線的部分 */

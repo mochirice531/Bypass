@@ -6,7 +6,7 @@ import type { UNLOCKS } from '../core/unlock.ts';
 import { fmt, num } from './text.ts';
 import { setPlaying, usePlaying } from './clock.ts';
 import { Coin, NextIcon, Stars } from './icons.tsx';
-import { useLine } from './line.ts';
+import { useLine, useTheme } from './line.ts';
 import { graceText } from './runText.ts';
 import { advice as surgeAdvice, eventClock, near, RunText } from './Surge.tsx';
 import type { Surge, SurgeActs } from './useSurge.ts';
@@ -67,7 +67,7 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
 }
 
 export function SurgeStation({ i, ev }: { i: number; ev: Surge }) {
-  const { line } = useLine(), s = line.stations[i], e = ev.base.event, from = places(e).includes(i);
-  return <><h2>{line.code}{s.code} {s.name}</h2><div className="mute">{s.en}</div>
+  const { line } = useLine(), bare = useTheme().unnumbered, s = line.stations[i], e = ev.base.event, from = places(e).includes(i);
+  return <><h2>{!bare && `${line.code}${s.code} `}{s.name}</h2><div className="mute">{s.en}</div>
     {from ? <><div className="row"><span>湧入的旅客</span><b>{fmt(people(e, i))} 人</b></div><div className="row"><span>月台上限</span><b>{fmt(e.limit)} 人，超過 {graceText(e)}就失敗</b></div></> : <div className="row"><span>{e.cut && i < e.cut.i ? `${e.cut.why}。` : '只有一般旅客'}</span></div>}</>;
 }

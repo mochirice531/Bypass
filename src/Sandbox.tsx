@@ -28,7 +28,7 @@ import { calm, changeFlow, hourNow, live, restartFlow, setDay, setHour, setPlayi
 import { DayStrip, type Crowd } from './ui/DayStrip.tsx';
 import { Diagram, joinsOf, LineKey } from './ui/Diagram.tsx';
 import { LongTrains, Signals, SectionGear } from './ui/Hardware.tsx';
-import { ArrowIcon, ClockIcon, Coin, DiagramIcon, HardIcon, MenuIcon, NextIcon, PlatformIcon, RouteIcon, Say, SystemIcon } from './ui/icons.tsx';
+import { ArrowIcon, ClockIcon, Coin, DiagramIcon, HardIcon, MenuIcon, NextIcon, PlatformIcon, RouteIcon, Say, SystemIcon, TrainMark } from './ui/icons.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
 import { LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
 import { lookTo } from './ui/shape.ts';
@@ -251,7 +251,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
     <div className="app boxed" data-period={period.id} data-sign={theme.sign} data-ink={def.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': def.color, '--on-line': def.ink } as React.CSSProperties}>
       <header>
         <button className="badge" disabled={!!ev} aria-label={t ? `挑戰：${t.title}，回挑戰` : `沙盒：${line.name}，換一條路線`} title={t ? '回挑戰' : '換一條路線'} onClick={onLines}>
-          <span className="logo" aria-hidden="true">{line.code}</span><span className="names"><h1>{t?.title ?? line.name}</h1><small><b className="box-tag">{t ? '挑戰' : '沙盒'}</b>{t ? <span className="made">{line.name}{t.draft && '（玩家自製）'}</span> : mine1 && <span className="made">玩家自製</span>}</small></span>
+          <span className="logo" aria-hidden="true">{theme.unnumbered ? <TrainMark /> : line.code}</span><span className="names"><h1>{t?.title ?? line.name}</h1><small><b className="box-tag">{t ? '挑戰' : '沙盒'}</b>{t ? <span className="made">{line.name}{t.draft && '（玩家自製）'}</span> : mine1 && <span className="made">玩家自製</span>}</small></span>
         </button>
         {ev ? <div className="sign" role="group" aria-label="檢視模式"><span className="tag">{ev.base.event.name}</span>
           {ev.phase !== 'plan' && ([['platform', '月台', 'Platform', <PlatformIcon />], ['track', '軌道', 'Tracks', <HardIcon />]] as const).map(([id, t, en, icon]) => <button key={id} aria-label={t} aria-pressed={look === id} onClick={() => { setLook(id); setPop(null); box.current!.scrollTop = 0; }}>{icon}<span>{t}<small>{en}</small></span><ArrowIcon /></button>)}
@@ -298,7 +298,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
       {ev ? <BoxStatus ev={ev} acts={acts} onBegin={() => { setLook('platform'); acts.begin(); }} onLeave={leave} /> : say && <div className={`status ${say.blocked ? 'blocked' : ''}`} role="status"><span><Say text={say.text} /></span>{say.act && <button className="txt" onClick={say.act}>{say.label}</button>}{say.more}{t && clue && <button className="txt" onClick={() => setSheet('help')}>看提示</button>}{t && <button className={`txt ${marked?.passed ? 'pulse' : 'on'}`} onClick={hand}>交卷</button>}</div>}
       <footer className={pending ? 'pending' : ''}>
         {ev ? <button className="bound" aria-label="離開，回沙盒" title="離開，回沙盒" onClick={leave}><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span></button>
-          : <button className="bound" title="切換方向" aria-label={`往${to.name}，按一下切換成往${bound(-dir as Dir).name}`} onClick={() => { play('tap'); setDir(-dir as Dir); }}><svg className={dir > 0 ? 'right' : ''} viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><b>{line.code}</b><span>{to.name}<small>{to.en}</small></span></button>}
+          : <button className="bound" title="切換方向" aria-label={`往${to.name}，按一下切換成往${bound(-dir as Dir).name}`} onClick={() => { play('tap'); setDir(-dir as Dir); }}><svg className={dir > 0 ? 'right' : ''} viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><b>{theme.unnumbered ? <TrainMark /> : line.code}</b><span>{to.name}<small>{to.en}</small></span></button>}
         {ev ? <SurgeStats base={ev.base} out={ev.out} xs={ev.xs} /> : <>
           <div className="slots" role="group" aria-label="三格班表">{SLOTS.map((s, k) => <button key={s} aria-pressed={k === at} className={hist[k].length ? '' : 'empty'} aria-label={hist[k].length ? `班表${s}` : `班表${s}，空的。按一下把${SLOTS[at]}複製過來`} title={hist[k].length ? `切換到班表${s}` : `把${SLOTS[at]}複製到${s}，再各自修改`} onClick={() => goSlot(k)}>{s}</button>)}</div>
           {t ? <dl className="goals">{t.needs.map((n) => { const v = seenAt && plan.services.length ? needValue(def, t.period, n.kind, seenAt.result) : null; return <div key={n.kind} className={v !== null && met(n, v) && !marked?.blocked ? 'ok' : ''}><dt>{n.kind === 'far' ? def.levelOf(t.period).far.label : NEEDS[n.kind]}{t.period !== 'am' && `（${periodOf(t.period).name}）`}</dt><dd>{v === null ? '—' : show(n.kind, v)}{v !== null && unitText(n.kind, line)}<small>要 {show(n.kind, n.max)}{unitText(n.kind, line)}以下</small></dd></div>; })}</dl> : <dl className="pins">

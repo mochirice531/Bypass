@@ -56,6 +56,8 @@ export interface LineSpec {
   /** 加長列車的說明；沒有就是不能加長 */ longer?: string;
   /** 號誌更新的說明；沒有就是不能更新。更新後的間隔寫在 params.quick */ signal?: string;
   /** 班次最先卡住的地方：第 i 站和下一站之間，一小時最多過幾班；quick 是號誌更新後 */ gate?: { i: number; name: string; max: number; quick: number };
+  /** 支線終點放的字母牌：[站的編號, 字母, 底色, 字色]。車種各有字母的系統才需要 */ ends?: [number, string, string, string][];
+  /** 沒有站號的系統：哪幾站畫成大圈。沒有寫就是端點、分岔站與能轉乘的站 */ hubs?: number[];
   /** 環狀線：開局有多少人要換車，寫在選擇路線的頁面。由測試檢查 */ change?: number;
   /** 月台畫面上的列車：幾節、每節一側幾個門。沒有寫就是臺北的 6 節 4 門 */ train?: { cars: number; doors: number };
 }

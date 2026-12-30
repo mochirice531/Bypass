@@ -14,6 +14,9 @@ export const ArrowIcon = () => <svg className="arrow" viewBox="0 0 24 34" aria-h
 /** 「下一步」按鈕的大箭頭：按了會往前走到下一個畫面或階段 */
 export const NextIcon = () => <svg className="nx" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 20H34M20 5l15 15l-15 15" /></svg>;
 export const ClockIcon = () => <I><circle cx="17" cy="17" r="14" /><path d="M17 9v8l5 4" /></I>;
+/** 路線標：沒有路線代號的系統用。正面的車頭是遊戲自己畫的 */
+export const TRAIN = 'M7 2h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3h-.4l2 4h-2.300l-2-4H9.700l-2 4H5.400l2-4H7a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM7 5.500V11h10V5.500zM8.200 13.200a1.300 1.300 0 1 0 0 2.600a1.300 1.300 0 1 0 0-2.600zM15.800 13.200a1.300 1.300 0 1 0 0 2.600a1.300 1.300 0 1 0 0-2.600z';
+export const TrainMark = () => <svg className="train-mark" viewBox="0 0 24 24" aria-hidden="true"><path d={TRAIN} fillRule="evenodd" /></svg>;
 export const MenuIcon = () => <I><path d="M5 8h24M5 17h24M5 26h24" /></I>;
 export const STAR = 'M8 1.3l2 4.3 4.7.6-3.4 3.2.9 4.7L8 11.8l-4.2 2.3.9-4.7L1.3 6.2 6 5.6z';
 /** 疏運成績：1 到 3 顆星 */

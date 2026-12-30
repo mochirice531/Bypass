@@ -55,9 +55,10 @@ export const TB = defineLine({
   gate: { i: 8, name: '海底隧道', max: 24, quick: 30 },
   signal: '全線改用新的號誌，海底隧道每小時能過的班次由 24 班變成 30 班',
   train: { cars: 10, doors: 3 },
+  ends: [[YELLOW, 'Y', '#F2C200', '#111'], [RED, 'R', '#E0242B', '#fff'], [BLUE, 'B', '#0095D9', '#111'], [GREEN, 'G', '#3F9C35', '#111']],
   question: '四條支線擠進一條海底隧道。一小時只過得了 24 班，要給誰？', note: '客流是推估的，隧道的人數是 2016 年。', opening: 218, ways: ['往東灣四條支線', '往舊金山'],
   level, evening: { goals: [{ peak: 125, far: 49, reserve: 22, trust: 2, teach: '傍晚比早上鬆，藍線可以開得最少' }], far: { label: 'Embarcadero 到四條支線的終點', from: [8], to: [YELLOW, RED, BLUE, GREEN] }, local: level.local },
   templates, extraColors: ['#8E6BB0', '#00A0A0', '#7A756C'], surges: [game], links: TB_LINKS, facts: TB_FACTS,
   terms: { 黃線: '往 Pittsburg/Bay Point', 紅線: '在 MacArthur 分開，往 Richmond', 藍線: '在 Bay Fair 分開，往 Dublin/Pleasanton', 綠線: '在 Bay Fair 分開，往 Berryessa', 區間車: '黃線只開一半，到 Concord 掉頭', 快車: '遊戲才有的車種，跳過人少的站' },
-  fiction: '站號、站距與軌道設備的位置是示意，中文站名是一般譯名。現實中黃線與紅線還會往南到機場與 Millbrae，另外有不走隧道的橘線，這裡都沒有做；從一條支線到另一條支線的人也沒有算。每班固定 10 節。現在的班次比 24 班少，24 班是用兩班最近隔 2.5 分鐘算的。',
+  fiction: '站距與軌道設備的位置是示意，中文站名是一般譯名。現實中黃線與紅線還會往南到機場與 Millbrae，另外有不走隧道的橘線，這裡都沒有做；從一條支線到另一條支線的人也沒有算。每班固定 10 節。現在的班次比 24 班少，24 班是用兩班最近隔 2.5 分鐘算的。',
 });

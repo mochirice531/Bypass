@@ -75,7 +75,7 @@
 /* 灣區、倫敦：選單板用自己的深色牌，不用臺北的黃色 */
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .pop.board{background:var(--sign);color:#fff}
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board-top{background:#0D1117;color:#fff;border-bottom:4px solid var(--line)}
-[data-sign=london] .board-top{background:#0D1838}[data-sign=own] .board-top{background:#141D1A}
+[data-sign=bart] .board-top{background:#071530}[data-sign=london] .board-top{background:#0D1838}[data-sign=own] .board-top{background:#141D1A}
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board section+section{border-left-color:#fff5}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .pop.board h3{border-bottom-color:#fff5}
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board i{background:#fff}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board i svg{stroke:#20232F}
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board [aria-pressed=true] i{background:var(--line)}:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board [aria-pressed=true] i svg{stroke:#fff}
@@ -83,3 +83,23 @@
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board-foot{background:var(--line);color:var(--on-line)}
 @media(hover:hover){:is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board section button:hover:not(:disabled){background:#fff2}}
 :is([data-sign=bart],[data-sign=london],[data-sign=osaka],[data-sign=own]) .board :focus-visible{outline-color:#8CC2FF}
+/* 大阪的選單：仿月台上的站名牌與下面那排框。黑底大字、紅帶寫往哪裡去，下面黑框裡左邊是白底的時刻表、右邊是黃底的出口案內。顏色照照片估計；不放公司標誌 */
+[data-sign=osaka] .pop.board{width:min(430px,calc(100vw - 32px));background:#1C1B1D}
+[data-sign=osaka] .board-top{display:flex;flex-direction:column-reverse;position:relative;height:auto;padding:0;background:none;border:0}
+[data-sign=osaka] .pop.board .board-top h2{padding:14px 56px 12px;font-size:32px;font-weight:700;letter-spacing:.3em;text-indent:.3em;line-height:1.15}
+[data-sign=osaka] .pop.board .board-top h2 small{margin-top:2px;font-size:15px;font-weight:500;letter-spacing:.02em;text-indent:0}
+[data-sign=osaka] .board-top h2::after{content:"O";position:absolute;top:12px;right:12px;width:28px;height:28px;background:#C8173A;font-size:18px;font-weight:800;line-height:28px;letter-spacing:0;text-indent:0}
+[data-sign=osaka] .board-top button{position:relative;display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;background:#C8173A;text-align:left}
+[data-sign=osaka] .board-back{display:block;font-size:15px;font-weight:700;line-height:1.15}[data-sign=osaka] .pop.board .board-back small{font-size:12px;font-weight:500}
+[data-sign=osaka] .board-body{gap:8px;padding:8px}
+[data-sign=osaka] .board section{padding:0 0 6px;background:#fff;color:#1d1d1b}[data-sign=osaka] .board section+section{border:0;background:#F6B52C}
+[data-sign=osaka] .pop.board h3{margin:0;padding:7px 9px;background:#38363A;border:0;color:#fff}[data-sign=osaka] .pop.board section+section h3{background:none;color:#1d1d1b;margin:0 9px;padding:7px 0;border-bottom:2px solid #1d1d1b}
+[data-sign=osaka] .pop.board h3 b{display:grid;place-items:center;width:24px;height:24px;background:#C8173A;color:#fff;font-size:15px}[data-sign=osaka] .pop.board section+section h3 b{background:#1d1d1b}
+[data-sign=osaka] .board section button{padding:5px 9px}[data-sign=osaka] .board section:first-child button:nth-of-type(even){background:#F1EFEC}
+[data-sign=osaka] .board i{background:#1d1d1b}[data-sign=osaka] .board i svg{stroke:#fff}
+[data-sign=osaka] .board section+section i{background:#fff}[data-sign=osaka] .board section+section i svg{stroke:#1d1d1b}
+[data-sign=osaka] .board section+section [aria-pressed=true] i{background:#1d1d1b}[data-sign=osaka] .board section+section [aria-pressed=true] i svg{stroke:#fff}
+[data-sign=osaka] .board-foot{padding:2px 12px 10px;background:none;color:#D6D3D0}
+[data-sign=osaka] .board section :focus-visible{outline-color:#1C4FA0}[data-sign=osaka] .board-top :focus-visible{outline-color:#fff;outline-offset:-4px}
+@media(hover:hover){[data-sign=osaka] .board .board-body section button:hover:not(:disabled){background:#1d1d1b1f}[data-sign=osaka] .board-top button:hover{background:#A90F2E}}
+@media(max-height:700px){[data-sign=osaka] .pop.board .board-top h2{padding:7px 56px 6px;font-size:26px}[data-sign=osaka] .board-top button{height:42px}}

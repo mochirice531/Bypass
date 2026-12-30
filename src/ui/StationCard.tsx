@@ -10,13 +10,13 @@ export const Chip = ({ l }: { l: Link }) => <i className={l.ring ? 'chip ring' :
 
 /** 仿月台站名牌：這一站、前後站與行駛方向，下面是列車資訊顯示器。箭頭與畫面上列車前進的方向相同 */
 export function StationCard({ line, i, dir, children }: { line: Line; i: number; dir: Dir; children: ReactNode }) {
-  const { links: all, facts, kana } = useLine(), dark = ['hankyu', 'keikyu'].includes(useTheme().sign), lang = dark ? 'ja' : undefined, s = line.stations[i], links = all[s.name] ?? [], side = (k: number, left: boolean) => {
+  const { links: all, facts, kana } = useLine(), { sign, unnumbered: bare } = useTheme(), dark = ['hankyu', 'keikyu'].includes(sign), lang = dark ? 'ja' : undefined, s = line.stations[i], links = all[s.name] ?? [], side = (k: number, left: boolean) => {
     const t = line.stations[k], ahead = left === dir < 0;
-    return <div className={ahead ? 'ahead' : ''}>{t ? <><small>{ahead ? '下一站' : '上一站'}</small><b lang={lang}>{t.name}</b><small>{dark ? t.en : `${line.code}${t.code}`}</small></> : <small>{ahead ? '終點站' : '起點站'}</small>}</div>;
+    return <div className={ahead ? 'ahead' : ''}>{t ? <><small>{ahead ? '下一站' : '上一站'}</small><b lang={lang}>{t.name}</b><small>{dark || bare ? t.en : `${line.code}${t.code}`}</small></> : <small>{ahead ? '終點站' : '起點站'}</small>}</div>;
   };
   return <div className="plate">
     {dark ? <div className="plate-name"><h2 lang="ja"><small>{kana?.[s.name]}</small>{s.name}<small>{s.en}</small></h2><span className="plate-code">{line.code}<br />{s.code}</span></div>
-    : <div className="plate-name"><span className="plate-code">{line.code}<br />{s.code}</span><h2>{s.name}<small>{s.en}</small></h2></div>}
+    : <div className="plate-name">{!bare && <span className="plate-code">{line.code}<br />{s.code}</span>}<h2>{s.name}<small>{s.en}</small></h2></div>}
     <div className="plate-way">{side(i - 1, true)}<svg viewBox="0 0 60 16" className={dir > 0 ? 'right' : ''} aria-hidden="true"><path d="M58 8H4M11 1L4 8l7 7" /></svg>{side(i + 1, false)}</div>
     <Arrivals {...{ line, i, dir }} />
     {links.length > 0 && <div className="plate-links">{links.map((l) => <span key={l.name}><Chip l={l} />{l.name}</span>)}</div>}

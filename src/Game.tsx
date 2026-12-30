@@ -16,7 +16,7 @@ import { conflictSummary, Diagram, joinsOf, LineKey } from './ui/Diagram.tsx';
 import { conflictNote } from './core/notes.ts';
 import { overtakeAt, type Overtake } from './core/overtake.ts';
 import { FilmView } from './ui/Film.tsx';
-import { ArrowIcon, Check, ClockIcon, Coin, DiagramIcon, HardIcon, MapIcon, MenuIcon, Money, NextIcon, PlatformIcon, RouteIcon, Say, Stars, starText, SystemIcon } from './ui/icons.tsx';
+import { ArrowIcon, Check, ClockIcon, Coin, DiagramIcon, HardIcon, MapIcon, MenuIcon, Money, NextIcon, PlatformIcon, RouteIcon, Say, Stars, starText, SystemIcon, TrainMark } from './ui/icons.tsx';
 import { Board, PICT } from './ui/Board.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
 import { boxOpen } from './ui/box.ts';
@@ -674,7 +674,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     <div className={`app ${still ? 'still' : ''} ${idle && still ? 'idle' : ''}`} data-period={period.id} data-sign={theme.sign} data-ink={def.ink === '#111' ? 'dark' : undefined} style={{ ...theme.vars, '--line': def.color, '--on-line': def.ink } as React.CSSProperties}>
       <header>
         <button className="badge" data-pop disabled={!!ev} aria-label={`${line.name}，換一條路線`} title="換一條路線" aria-expanded={pop?.kind === 'lines'} onClick={(e) => open({ kind: 'lines' }, e.currentTarget)}>
-          <span className="logo" aria-hidden="true">{line.code}</span>
+          <span className="logo" aria-hidden="true">{theme.unnumbered ? <TrainMark /> : line.code}</span>
           <span className="names"><h1>{line.name}</h1><small>{line.name2}</small></span>
         </button>
         {ev?.phase === 'plan' ? <div className="sign" role="group" aria-label="疏運的準備">
@@ -769,13 +769,13 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg><span>離開<small>Exit</small></span>
         </button> : <button className="bound" data-hint="direction" title="切換方向" aria-label={`往${to.name}，按一下切換成往${bound(-dir as Dir).name}`} onClick={flip}>
           <svg className={dir > 0 ? 'right' : ''} viewBox="0 0 40 40" aria-hidden="true"><path d="M37 20H6M20 5L5 20l15 15" /></svg>
-          <b>{line.code}</b><span>{to.name}<small>{to.en}</small></span>
+          <b>{theme.unnumbered ? <TrainMark /> : line.code}</b><span>{to.name}<small>{to.en}</small></span>
         </button>}
         {ev ? <><div className="goals tier">{[
           [ev.base.event.block ? '撐過' : '載完', grade >= 1, false], [`${ev.base.event.good} 組內`, grade >= 2, sent > ev.base.event.good], [`${ev.base.event.best} 組內`, grade >= 3, sent > ev.base.event.best],
         ].map(([t, ok, lost], k) => <span key={k} title={lost ? `已經用了 ${sent} 組` : undefined} className={ev.phase === 'done' && ok ? 'got fresh' : lost ? 'lost' : ''}><Stars n={k + 1} />{t}</span>)}</div>
           <SurgeStats base={ev.base} out={ev.out} xs={ev.xs} /></> : <>
-        {(!still || best < ALL) && <button className={`goals ${upTo >= ALL ? 'free' : ''}`} data-pop data-hint="goals" aria-label="目標" onClick={(e) => open({ kind: 'goals' }, e.currentTarget)}>
+        {(!still || best < ALL) && <button className={`goals ${upTo >= ALL ? 'free' : course.goals.some((_, k) => goalName(k).includes(farName)) ? 'long' : ''}`} data-pop data-hint="goals" aria-label="目標" onClick={(e) => open({ kind: 'goals' }, e.currentTarget)}>
           {upTo >= ALL ? <><span className="done"><i><Check /></i>{num(ALL)}級目標</span>{level.extras.map((x) => <span key={x.id} title={x.name} className={`${hasExtra(x.id) ? 'done' : ''} ${!wave && win?.extra.includes(x.id) ? 'fresh' : ''}`}><i>{hasExtra(x.id) && <Check />}</i>{x.peak ? `${x.peak}%` : x.spot ? `${name(x.spot.i)} ${x.spot.max} 分` : x.far ? `${farName} ${x.far} 分` : `小站 ${x.local} 分`}</span>)}{level.extras.length > 1 && <span className={duoNow ? 'done' : ''}><i>{duoNow && <Check />}</i>兩項同時</span>}</>
             : <>{batch[0] > 0 && <span className="done"><i><Check /></i>早尖峰{num(MORNING)}級</span>}{course.goals.map((_, k) => k).slice(...batch).map(chip)}</>}
         </button>}
