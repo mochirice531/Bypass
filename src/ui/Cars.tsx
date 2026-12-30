@@ -23,7 +23,7 @@ export function CarsPanel({ line, plan, service: s, onSet }: { line: Line; plan:
   return <div className="lengths" ref={root}>
     <div><b>長度</b><span className="sizes" role="group" aria-label={`${s.name}的長度`}>{cars.sizes.map((n) => <button key={n} aria-pressed={n === own} onClick={() => size(n)}>{n} 節</button>)}</span>
       {tight.length > 0 ? <span className="warn">{name(tight[0])}{tight.length > 1 ? `等 ${tight.length} 站` : ''}的月台停不下 {longest(line, s)} 節</span> : <Info>越長載越多，也用掉越多車廂。{Math.min(...cars.platforms) < Math.max(...cars.platforms) ? `小站的月台只停得下 ${Math.min(...cars.platforms)} 節。` : `每一站的月台最長停 ${cars.platforms[0]} 節。`}</Info>}</div>
-    {!!cars.couple?.length && <div><b>加掛</b><select aria-label={`${s.name}在哪裡加掛`} disabled={!!shut} value={key} onChange={(e) => join(e.target.value)}><option value="">全程一樣長</option>
+    {!!cars.couple?.length && !s.mate && <div><b>加掛</b><select aria-label={`${s.name}在哪裡加掛`} disabled={!!shut} value={key} onChange={(e) => join(e.target.value)}><option value="">全程一樣長</option>
       {spots.flatMap((i) => (['to', 'from'] as const).map((side) => <option key={`${i}${side}`} value={`${i}:${side}`}>{name(i)}到{name(side === 'to' ? s.to : s.from)}多掛 {cars.add} 節</option>))}</select>
       {shut ? <span className="mute">{shut}</span> : <Info>在那一站接上或拆下 {cars.add} 節，要多停 {cars.time} 秒。</Info>}</div>}
     {loops.length > 0 && faster && <div><b>讓路</b><span className="sizes" role="group" aria-label={`${s.name}在哪些站讓快車先過`}>{loops.map((i) => <button key={i} aria-pressed={on(i)} title={line.oneway?.[i] ? `只有往${name(line.oneway[i] > 0 ? line.stations.length - 1 : 0)}能讓路` : undefined} onClick={() => yields(i)}>{name(i)}</button>)}</span>

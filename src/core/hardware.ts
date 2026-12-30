@@ -4,6 +4,7 @@ import { HOUR } from './params.ts';
 import { dwellAt } from './schedule.ts';
 import { ahead, isEnd, isFork, isLeaf, kidsOf, pathOf, sectionOf, slowOnly } from './route.ts';
 import { circles, loops } from './ring.ts';
+import { thru } from './mates.ts';
 
 /**
  * 正線規則：
@@ -77,7 +78,7 @@ export const turnSpots = (line: Line, hw: Hardware, side: 'from' | 'to') => line
 
 /** 起訖站無法掉頭的車種 */
 export const missingTurns = (line: Line, plan: Plan) => plan.services.flatMap((s, service) => loops(line, s) ? [] :
-  (['from', 'to'] as const).filter((e) => !(s.link && e === 'from') && !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
+  (['from', 'to'] as const).filter((e) => !(thru(s) && e === 'from') && !turnAt(line, plan.hardware, s[e], e, e === 'from' ? s.to : s.from)).map((e) => ({ service, station: s[e] })));
 
 /** siding、loop：佔用側線；cross：穿越正線，dir 是被擋住的方向。via：在分岔站掉頭時穿越的區間，只擋到走這條支線的車 */
 export interface Use { train: number; kind: 'siding' | 'loop' | 'cross'; at: number; start: number; end: number; dir: Dir; turn: boolean; via?: number }
@@ -89,6 +90,8 @@ export function usesOf(line: Line, plan: Plan, t: Train, train: number, p: Param
     if (!Number.isInteger(r.i)) { if (r.dep > r.arr) out.push({ train, kind: 'siding', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false }); }
     else if (k > 0 && r !== last && r.stops && plan.hardware.passing.includes(r.i) && r.dep - r.arr > dwellAt(s, r.i, p)) out.push({ train, kind: 'loop', at: r.i, start: r.arr, end: r.dep, dir: t.dir, turn: false });
   });
+  // 從支線開進來換方向的車，停在通往另一條支線那一側的月台
+  if (leaves(t) && s.mate) out.push({ train, kind: 'loop', at: last.i, start: last.arr, end: last.dep, dir: isFork(line, last.i) && kidsOf(line, last.i)[0] === t.run.at(-2)!.i ? -1 : 1, turn: true });
   if (leaves(t)) { out.push({ train, kind: 'cross', at: last.i, start: last.dep, end: last.dep + p.crossTime, dir: 1, turn: true }); return out; }
   const turn = turnOf(line, plan.hardware, t), end = last.arr + wait, other = -t.dir as Dir;
   if (turn?.kind === 'siding') out.push({ train, kind: 'siding', at: turn.section + 0.5, start: last.arr, end: end - p.sidingClear, dir: t.dir, turn: true });

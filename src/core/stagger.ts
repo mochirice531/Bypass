@@ -23,7 +23,7 @@ export const uneven = (n: number, group: number, by: number) => Array.from({ len
 export function stagger(line: Line, level: Level, plan: Plan, r: Result, p: Params, budget = STAGGER.budget): Staggered | null {
   const until = performance.now() + budget, fixed = plan.services.map((s, k) => ({ ...s, dwell: r.dwell[k] })), swap = (l: Service[], k: number, d: number[]) => l.map((s, j) => (j === k ? { ...s, departs: [d, d] as Service['departs'], auto: true } : s));
   // 班次多的車種空檔最碎，先從它試
-  const order = plan.services.map((_, k) => k).filter((k) => !plan.services[k].link).sort((a, b) => plan.services[b].departs[0].length - plan.services[a].departs[0].length);
+  const order = plan.services.map((_, k) => k).filter((k) => !plan.services[k].link && !plan.services[k].mate).sort((a, b) => plan.services[b].departs[0].length - plan.services[a].departs[0].length);
   const found: { k: number; group: number; by: number; n: number }[] = [];
   search: for (const by of STAGGER.by) for (const group of STAGGER.group) for (const k of order) {
     const n = plan.services[k].departs[0].length;

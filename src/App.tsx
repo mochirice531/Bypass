@@ -5,7 +5,7 @@ import { STAR_PAY } from './core/trust.ts';
 import { JOINTS_EVENTS } from './data/joint.ts';
 import { forget, Game } from './Game.tsx';
 import { JointGame } from './Joint.tsx';
-import { Sandbox } from './Sandbox.tsx';
+import { Sandbox, type Props as SandboxProps } from './Sandbox.tsx';
 import type { Plan } from './core/types.ts';
 import { BoxPick } from './ui/BoxPick.tsx';
 import { Money } from './ui/icons.tsx';
@@ -27,6 +27,7 @@ import './ui/themes.css';
 import { cityNow, defOf, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
 import { resettle } from './ui/useJunction.ts';
 
+const RingBox = lazy(() => import('./RingBox.tsx').then((m) => ({ default: m.RingBox })));
 const RingGame = lazy(() => import('./RingGame.tsx').then((m) => ({ default: m.RingGame })));
 type Page = { at: 'menu' | 'city' | 'system' | 'boxes' } | { at: 'shop'; id?: OwnId } | { at: 'tasks' } | { at: 'task'; id: string } | { at: 'box'; id: LineId; /** 從主線帶過去的班表 */ bring?: Plan } | { at: 'joint'; id: string } | { at: 'line'; id: LineId; focus?: string; round: number };
 const query = new URLSearchParams(location.search), asked = query.get('line') as LineId | null;
@@ -49,6 +50,8 @@ const first = (): Page => {
   return { at: 'line', id, round: 0 };
 };
 
+/** 環狀線的沙盒是另一個畫面 */
+const SandboxOf = (p: SandboxProps) => (LINES[p.id]?.line.ring ? <Suspense fallback={null}><RingBox {...p} /></Suspense> : <Sandbox {...p} />);
 /** 外層：主選單、選擇路線、正在排的路線。整座城市共用一份進度與一個時鐘 */
 export function App() {
   const [page, setPage] = useState<Page>(first);
@@ -62,10 +65,10 @@ export function App() {
   const got = useCallback((g: Got) => { if ('error' in g) setBad(g.error); else { setBad(''); if ('task' in g) task(g.task); else box(g.line); } }, [task, box]);
   // 題目的連結：收下之後把網址清乾淨，重新整理才不會又跳回來
   useEffect(() => { const { hash } = location; if (!isTaskLink(hash)) return; history.replaceState(null, '', location.pathname + location.search); void readLink(hash).then((r) => takeTask(r, got)); }, [got]);
-  if (page.at === 'task') { const q = quest(page.id); if (q) return <Sandbox key={page.id} id={q.task.line} quest={q} onHome={menu} onLines={tasks} onShop={shop} onTask={task} />; }
-  if (page.at === 'box') return <Sandbox key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} onShop={shop} onTask={task} />;
+  if (page.at === 'task') { const q = quest(page.id); if (q) return <SandboxOf key={page.id} id={q.task.line} quest={q} onHome={menu} onLines={tasks} onShop={shop} onTask={task} />; }
+  if (page.at === 'box') return <SandboxOf key={page.id} id={page.id} bring={page.bring} onHome={menu} onLines={boxes} onShop={shop} onTask={task} />;
   if (page.at === 'line' && LINES[page.id]!.line.ring) return <LineContext value={LINES[page.id]!}><Suspense fallback={null}>
-    <RingGame key={`${page.id}${page.round}`} onHome={menu} onCity={city} onSwitch={line} onRestart={() => { dropLine(page.id); line(page.id); }} />
+    <RingGame key={`${page.id}${page.round}`} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id); line(page.id); }} />
   </Suspense></LineContext>;
   if (page.at === 'line') return <LineContext value={defOf(page.id)}>
     <Game key={`${page.id}${page.round}`} focus={page.focus} onHome={menu} onCity={city} onSwitch={line} onBox={(plan) => box(page.id, plan)} onRestart={() => { dropLine(page.id).forEach(resettle); forget(page.id); line(page.id); }} />

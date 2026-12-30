@@ -1,12 +1,18 @@
+import { MUTE, readPref, savePref } from './prefs.ts';
+
+const SWING = 3, FULL = 40; // 【變化幾個百分點以上才出聲】【變化多大時最明顯】
+const CALM = 250; // 【剛響過重要的聲音，幾毫秒內不出聲】
+const TRAIN = 1500, DOOR = 12000; // 【進站聲、關門聲至少隔幾毫秒】
+
 /** 音效全部即時合成，不需要音檔。瀏覽器規定要先有操作才能發聲 */
-let ctx: AudioContext | null = null, out: GainNode | null = null, muted = false;
+let ctx: AudioContext | null = null, out: GainNode | null = null, muted = readPref(MUTE, false);
 const wake = () => {
   if (!ctx) { ctx = new AudioContext(); out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination); }
   if (ctx.state === 'suspended') void ctx.resume();
 };
 addEventListener('pointerdown', wake); addEventListener('keydown', wake);
 export const isMuted = () => muted;
-export function setMuted(v: boolean) { muted = v; if (v) crowd(0); }
+export function setMuted(v: boolean) { muted = v; savePref(MUTE, v); if (v) crowd(0); }
 
 function tone(freq: number, at: number, len: number, gain: number, type: OscillatorType = 'triangle') {
   const o = ctx!.createOscillator(), g = ctx!.createGain(), t = ctx!.currentTime + at;
@@ -41,8 +47,11 @@ export function crowd(level: number) {
   hum.gain.gain.setTargetAtTime(v * v * 0.5, ctx.currentTime, 0.25);
   hum.tone.frequency.setTargetAtTime(320 + v * 480, ctx.currentTime, 0.4);
 }
+/** 上一次響起達成目標、撞線、警報的時間：這時不再疊上變鬆變擠的聲音 */
+let loud = -1e9, trained = -1e9, doored = -1e9;
 /** 依重要性：達成目標、撞線出現與解開、人潮散去、施工、列車進站、操作 */
-export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'alarm' | 'doors' | 'warn' | 'fixed' | 'build') {
+export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'more' | 'less' | 'alarm' | 'doors' | 'warn' | 'fixed' | 'build') {
+  if (['goal', 'alarm', 'warn', 'fixed'].includes(kind)) loud = performance.now();
   if (muted || !ctx || ctx.state !== 'running') return;
   if (kind === 'goal') [659.3, 830.6, 987.8, 1318.5].forEach((f, k) => tone(f, k * 0.085, 0.9, 0.22));
   if (kind === 'clear') hiss(0, 1.9, 0.16, 420, 2400);
@@ -54,5 +63,24 @@ export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'alarm' | 'doors
   if (kind === 'fixed') [587.3, 880].forEach((f, k) => tone(f, k * 0.09, 0.45, 0.15));
   // 轉轍器：先一聲悶響，再一聲扣上
   if (kind === 'build') { tone(92, 0, 0.16, 0.3, 'sine'); hiss(0, 0.05, 0.16, 1400, 500); tone(196, 0.09, 0.07, 0.12, 'square'); hiss(0.09, 0.04, 0.12, 3200, 1500); }
-  if (kind === 'tap') tone(520, 0, 0.05, 0.06, 'sine');
+  if (kind === 'tap') tone(520, 0, 0.06, 0.12, 'sine');
+  // 加車往上、減車往下
+  if (kind === 'more' || kind === 'less') (kind === 'more' ? [440, 660] : [440, 330]).forEach((f, k) => tone(f, k * 0.055, 0.09, 0.12, 'sine'));
+}
+/** 改完班表，最擠的地方變鬆就往上、變擠就往下；差得越多，音越多越大聲 */
+export function swing(from: number, to: number) {
+  const d = to - from, big = Math.min(1, Math.abs(d) / FULL);
+  if (Math.abs(d) < SWING) return;
+  // 等同一次更新裡的達成目標、撞線先響
+  setTimeout(() => {
+    if (muted || !ctx || ctx.state !== 'running' || performance.now() - loud < CALM) return;
+    const l = d < 0 ? [523.3, 659.3, 784, 1046.5] : [293.7, 246.9, 207.7, 174.6];
+    l.slice(0, 2 + Math.round(big * 2)).forEach((f, k) => tone(f, k * 0.075, d < 0 ? 0.35 : 0.3, 0.09 + big * 0.07, d < 0 ? 'triangle' : 'sine'));
+  }, 60);
+}
+/** 列車進站。班次密時不會連成一片；doors 是要不要接著關門聲 */
+export function arrive(doors: boolean) {
+  const t = performance.now();
+  if (t - trained > TRAIN) { trained = t; play('train'); }
+  if (doors && t - doored > DOOR) { doored = t; setTimeout(() => play('doors'), 350); }
 }

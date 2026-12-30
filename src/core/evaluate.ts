@@ -8,6 +8,7 @@ import { flips, hops, isEnd, slowOnly, stopsAt, within } from './route.ts';
 import { ratioAt } from './cars.ts';
 import { missingTurns } from './hardware.ts';
 import { ringResult } from './ring.ts';
+import { loose } from './mates.ts';
 import { price } from './trust.ts';
 import type { Level } from '../data/line.ts';
 
@@ -28,7 +29,7 @@ function meanMinutes(od: number[][], time: number[][], from: number[], to: numbe
 
 /** 色帶順序只影響畫面。計算時一律依 id 排序，避免重新排序後班表跟著變。from 是沿用的班表各車種的停車秒數：夠用就照同一份時刻行駛，不夠的站才延長 */
 export function evaluate(line: Line, level: Level, plan: Plan, q: Params, from?: Result['dwell']): Result {
-  const p = tuned(plan.hardware, q), order = orderOf(plan);
+  const p = tuned(plan.hardware, q), order = orderOf(plan); plan = loose(line, plan);
   return restore(order, settle(line, level, sorted(plan, order), p, from && order.map((k) => from[k])));
 }
 /** 依 id 排序時，第幾個是原本的第幾種車 */
@@ -79,6 +80,7 @@ const BUDGET = 4500, DEPTH = 3, WIDE = 6, SITES = 3, ALIKE = { peak: 5, far: 1 }
 export function advise(line: Line, level: Level, plan: Plan, r: Result, p: Params, points: number, hint: number[] = []): Advice | null {
   // 慢車借用袋狀軌等快車時，也會和掉頭的車搶位置，同樣可用待避線解決
   if (!r.conflicts.some((c) => c.kind !== 'turn') || !plan.services.some((x) => x.skip.length)) return null;
+  plan = loose(line, plan);
   const hw = plan.hardware, until = Date.now() + BUDGET, q = tuned(hw, p);
   const services = [...plan.services].sort((a, b) => (a.id < b.id ? -1 : 1)), timed = services.map((s) => ({ ...s, dwell: r.dwell[plan.services.indexOf(s)] }));
   const cost = (add: number[]) => add.reduce((a, i) => a + price(line, 'passing', i).total, 0);
@@ -169,12 +171,13 @@ export function tally(line: Line, level: Level, plan: Plan, trains: Train[], p: 
   up.crowd.forEach((r, service) => r.forEach((w, section) => { const v = line.against?.includes(section) ? down.crowd[service][section] : w; if (v !== null && (!peak || v > peak.value)) peak = { value: v, service, section }; }));
   const nth = { 1: 0, [-1]: 0 } as Record<1 | -1, number>;
   return {
-    riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k] }; }),
+    riders: trains.map((t) => { const a = t.dir === line.peakDir ? up : down, k = nth[t.dir]++; return { on: a.on[k], off: a.off[k], ...(t.link && a.stay && { stay: a.stay[k] }) }; }),
     up, down, peak,
     need: plan.services.map((s, k) => Array.from({ length: n }, (_, i) =>
       i > s.from && i < s.to && stopsAt(s, i, line) ? Math.ceil(p.doorBase + Math.max(up.exchange[k][i], down.exchange[k][i]) / (p.doorRate * (line.cars ? Math.min(ratioAt(line, s, i, 1), ratioAt(line, s, i, -1)) : 1)) + (s.couple?.at === i ? line.cars?.time ?? 0 : 0) + (line.flip?.at === i && flips(line, s) ? line.flip.time : 0)) : null)),
     farMin: meanMinutes(od, (level.far.back ? down : up).time, level.far.from, level.far.to),
     ...(line.ring && { ring: ringResult(line, plan, trains, od, (line.peakDir < 0 ? up : down).off, (line.peakDir < 0 ? down : up).on) }),
+    ...((up.across ?? down.across) && { across: up.across ?? down.across }),
     localMin: meanMinutes(od, up.time, level.local.from, level.local.to ?? null),
     ...(line.slowOnly && { spotMin: Object.fromEntries(line.slowOnly.flat().map((i) => [i, meanMinutes(od, up.time, [i], null)])) }),
   };

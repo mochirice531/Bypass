@@ -10,6 +10,7 @@ import { tuneKey, type Tune } from '../core/box.ts';
 import { linkedKey, withThrough, type LinkJob, type LinkStat } from '../core/through.ts';
 import { JUNCTIONS, sideOfLine } from '../data/junctions.ts';
 import { useLine } from './line.ts';
+import { runsAt } from '../data/lines/JO.ts';
 
 /** src 是玩家編輯的班表；plan 另外填入系統自動設定的停車秒數，供顯示與檢查使用 */
 export interface Evaluated { src: Plan; plan: Plan; result: Result; /** 有直通車時，另一條線的結果與直通車的成效 */ twin?: Evaluated; stat?: LinkStat }
@@ -179,9 +180,10 @@ export function useReference(base: SurgeBase | null): Reference | null {
 
 /** 在背景算一條路線的一個時段，用來檢查別人的檔案、題目的解法與工坊的即時混雜率。超過時間就停止，回報 null */
 export function tryLine(def: LineDef, plan: Plan, limit: number, done: (e: Evaluated | null) => void, period: PeriodId = 'am') {
-  const w = open(), end = (e: Evaluated | null) => { clearTimeout(t); w.terminate(); done(e); }, t = setTimeout(() => end(null), limit);
-  w.onmessage = (e: MessageEvent<{ result: Result }>) => end(evaluated(planAt(plan, period), e.data.result));
+  const w = open(), own = runsAt(plan, period), end = (e: Evaluated | null) => { clearTimeout(t); w.terminate(); done(e); }, t = setTimeout(() => end(null), limit);
+  w.onmessage = (e: MessageEvent<{ result: Result }>) => end(evaluated(own, e.data.result));
   w.onerror = () => end(null);
-  w.postMessage({ id: 0, line: def.id, plan, slot: period, ...(def.own && { own: def.own }), ...(def.box && { box: def.box }), ...(def.part && { part: def.part }) });
+  // 環狀線早晚各排一次，不沿用早上的停車時間
+  w.postMessage({ id: 0, line: def.id, ...(def.line.ring ? { plan: own, period } : { plan, slot: period }), ...(def.own && { own: def.own }), ...(def.box && { box: def.box }), ...(def.part && { part: def.part }) });
   return () => { clearTimeout(t); w.terminate(); };
 }

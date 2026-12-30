@@ -1,9 +1,12 @@
+import { planAt } from '../../core/day.ts';
 import { tripTime } from '../../core/schedule.ts';
+import type { RingEvent } from '../../core/ringSurge.ts';
 import { HOUR, PARAMS } from '../../core/params.ts';
 import { perHour } from '../../core/timetable.ts';
 import type { Departs, Hardware, Line, Plan, Service } from '../../core/types.ts';
 import { FLOWS } from '../flow/JO.ts';
-import { defineLine, type Level, type LineSpec } from '../line.ts';
+import type { PeriodId } from '../periods.ts';
+import { defineLine, type Level, type LineSpec, type Route } from '../line.ts';
 import { JO_FACTS, JO_FORKS, JO_STATIONS } from '../stations/JO.ts';
 
 export const RING: [number, number] = [0, 19];
@@ -25,6 +28,8 @@ export const KINDS: Record<Kind, { name: string; end: string; color: string; to:
   W: { name: '和歌山', end: '從天王寺離開', color: '#E08A00', to: WAKAYAMA, skip: SMALL },
   N: { name: '奈良', end: '從天王寺離開', color: '#2E8B57', to: NARA, skip: SMALL },
 };
+/** 左上角的「看哪一條線」：環，以及離開環的四個方向 */
+export const ROUTES: Route[] = ([['L', 'O', '環狀線'], ['W', 'R', '阪和線、和歌山'], ['A', '空', '関西空港'], ['N', 'Q', '大和路線、奈良'], ['S', 'P', 'ゆめ咲線、桜島']] as const).map(([k, code, name]) => ({ end: KINDS[k].to, code, name, color: KINDS[k].color, ink: '#fff' }));
 /** 【一輪幾秒】【一輪幾格】現實以 15 分鐘為一個循環 */
 export const ROUND = 900, SLOTS = 5;
 /** 【最短間隔之外，再多留幾秒】慢車、跟在慢車後面的快車、跟在快車後面的快車。站上人多時會多停一下，快車載的人多，留得比較多 */
@@ -92,8 +97,14 @@ export function planOf(slots: Slot[], stop = false): Plan {
 /** 存檔裡的一輪：五格各一個字母 */
 export const readSlots = (x: string): Slot[] => [...x] as Slot[];
 export const isSlots = (x: unknown): x is string => typeof x === 'string' && x.length === SLOTS && /^[LSAWNX]+$/.test(x) && x.includes('L');
+/** 沙盒與題目可以沒有一直繞的車，但至少要有一班車。這樣的班表會寫明不能開 */
+const anySlots = (x: unknown): x is string => typeof x === 'string' && x.length === SLOTS && /^[LSAWNX]+$/.test(x) && /[^X]/.test(x);
 /** 早上與晚上的五格，換成存檔用的班表 */
 export const planFrom = (slots: NonNullable<Plan['slots']>): Plan => ({ ...planOf(readSlots(slots.am), slots.stop), slots });
+/** 沙盒與題目的班表只看五格，每一班的時刻重新排，檔案裡寫的時刻不採用。五格的寫法不對時是 null */
+export const fromSlots = (p: Plan): Plan | null => { const s = p.slots; return s && anySlots(s.am) && anySlots(s.pm) ? planFrom({ am: s.am, pm: s.pm, ...(s.stop === true && { stop: true as const }) }) : null; };
+/** 某個時段實際行駛的班表。環狀線早上與晚上各有五格，其他路線照各時段的班次 */
+export const runsAt = (p: Plan, id: PeriodId): Plan => (p.slots ? planOf(readSlots(id === 'am' || id === 'noon' ? p.slots.am : p.slots.pm), p.slots.stop) : planAt(p, id));
 /** 達成幾級之後，格子裡能放什麼。空格只在晚上用，見 GAP_AT */
 export const OPEN: [Kind, number][] = [['L', 0], ['W', 0], ['N', 1], ['A', 2], ['S', 2]];
 /** 【達成幾級後，晚上可以空出格子】【達成幾級後，快車可以每站都停】 */
@@ -121,6 +132,14 @@ export const level: Level = {
   far: { label: '関西空港到大阪', from: [AIRPORT], to: [OSAKA], back: true },
   local: { label: '野田、芦原橋、今宮', from: SMALL, to: ring, max: 99 },
 };
+/** 【人數與時間】是假設值，依試算訂出：不派車、只開進環、只來回，三種連按的打法都過不了，見 tests/parkClosing.test.ts */
+export const CLOSING: RingEvent = {
+  id: 'park-closing', name: '樂園打烊', hour: 21, from: 30, fork: NISHI, yard: SAKURAJIMA,
+  story: '晚上 9 點，樂園打烊了。人分成兩波走進ユニバーサルシティ站，都要到環上去。',
+  tip: '往大阪的人占七成，其他人都要在西九条換車。',
+  waves: [{ people: 6500, from: 2 * 60, peak: 9 * 60, to: 20 * 60 }, { people: 7000, from: 24 * 60, peak: 32 * 60, to: 44 * 60 }],
+  north: 0.7, end: 58 * 60, limit: 2500, hub: 3400, rush: 700, grace: 180, hubGrace: 120, trains: 4, background: 0.6, near: 80, dwell: 60, turn: 180, best: 2, good: 3,
+};
 const templates: LineSpec['templates'] = {
   full: { name: '環', color: KINDS.L.color, from: 0, to: RING[1], skip: [], departs: perHour(4), auto: true },
   short: { name: '桜島', color: KINDS.S.color, from: NISHI, to: SAKURAJIMA, skip: [], departs: perHour(4), auto: true },
@@ -130,7 +149,7 @@ export const JO = defineLine({
   id: 'JO', base, color: '#D93A25', ink: '#fff', flows: FLOWS, dirs: { am: 1, noon: 1, pm: -1, night: -1 }, params: own,
   question: '環上每 15 分鐘只有五格。每一班都一直繞，郊外來的人就全部要在天王寺換車。', opening: 96, change: 10600, ways: ['內圈', '外圈'],
   level, evening: { home: true, goals: [{ peak: 130, change: 4500, small: 13.5, thrown: 1000, reserve: 10, trust: 2, teach: '晚上人比較少，可以空出格子。空兩格之後，飛出去的車也要跟著變少' }], far: { label: '大阪到関西空港', from: [OSAKA], to: [AIRPORT] }, local: level.local },
-  templates, extraColors: ['#8E6BB0', '#7A756C'], surges: [], links: {}, facts: JO_FACTS, train: { cars: 8, doors: 3 },
+  templates, extraColors: ['#8E6BB0', '#7A756C'], surges: [], closing: CLOSING, links: {}, facts: JO_FACTS, train: { cars: 8, doors: 3 },
   fiction: '每小時 20 班、奈良與桜島每小時 8 班是遊戲的設定。大和路線的車都只開到天王寺，不到 JR 難波；特急與貨車沒有畫，也沒有占用班次。現實中直達車在天王寺到新今宮之間走另外的軌道，遊戲算成一直在環上，會比較擠。紀州路快速都算到和歌山。支線只算有畫出來的車站，沒有畫的站沒有人上車。',
 });
 export const lineAt = JO.lineAt;

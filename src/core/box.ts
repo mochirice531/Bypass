@@ -2,7 +2,7 @@ import type { LineDef } from '../data/line.ts';
 import type { SurgeEvent } from '../data/events.ts';
 import { leavesOf } from './route.ts';
 import type { Dir, Line } from './types.ts';
-import { unitOf } from './cars.ts';
+import { unitName } from './cars.ts';
 
 /** 沙盒：計算和主線共用同一份，只換掉路線的人數與車輛上限，也沒有任何要求 */
 export const BOX = {
@@ -75,15 +75,18 @@ export function boxEvent(def: LineDef, e: BoxEvent): SurgeEvent {
 export const firstEvent = (def: LineDef): BoxEvent => { const { busy } = def.line, i = busy ? busy.indexOf(Math.max(...busy)) : 0; return { i, people: Math.max(BOX.crowd.min, Math.min(BOX.crowd.max, Math.round(((def.like?.limit ?? 3000) * 2) / BOX.crowd.step) * BOX.crowd.step)), hour: 20, minutes: 20 }; };
 
 /** 可以釘選的數字，都是越小越好 */
-export type Pin = 'crowd' | 'far' | 'wait' | 'fleet' | 'fund';
-const DIGITS: Record<Pin, number> = { crowd: 0, far: 1, wait: 1, fleet: 0, fund: 0 };
-export const unitText = (pin: Pin, line: Line) => ({ crowd: '%', far: ' 分', wait: ' 分', fleet: ` ${unitOf(line)}`, fund: ' 億' })[pin];
+/** 後三個只有環狀線才有：要換車的人、被甩出去的人、快車跳過的小站要幾分 */
+export type Pin = 'crowd' | 'far' | 'wait' | 'fleet' | 'fund' | 'change' | 'thrown' | 'small';
+const DIGITS: Record<Pin, number> = { crowd: 0, far: 1, wait: 1, fleet: 0, fund: 0, change: 0, thrown: 0, small: 1 };
+export const unitText = (pin: Pin, line: Line) => ({ crowd: '%', far: ' 分', wait: ' 分', fleet: ` ${unitName(line)}`, fund: ' 億', change: ' 人', thrown: ' 人', small: ' 分' })[pin];
 export const show = (pin: Pin, v: number) => v.toFixed(DIGITS[pin]);
+/** 給人看的寫法：人數寫千分位 */
+export const said = (pin: Pin, v: number) => (pin === 'change' || pin === 'thrown' ? Math.round(v).toLocaleString('en-US') : show(pin, v));
 /** 新舊兩版差多少。用畫面上看到的數字算；good 是 null 表示一樣 */
 export function gap(pin: Pin, from: number, to: number, unit: string): { good: boolean | null; text: string } {
   const a = +show(pin, from), b = +show(pin, to);
   if (a === b) return { good: null, text: '一樣' };
   const good = b < a, d = Math.abs(b - a), pct = a ? Math.round((d / a) * 100) : 0;
   // 原本是 0，或差不到 1% 時，改寫差多少
-  return { good, text: pct ? `${good ? '好' : '差'}了 ${pct}%` : `${good ? '少' : '多'} ${show(pin, d)}${unit}` };
+  return { good, text: pct ? `${good ? '好' : '差'}了 ${pct}%` : `${good ? '少' : '多'} ${said(pin, d)}${unit}` };
 }

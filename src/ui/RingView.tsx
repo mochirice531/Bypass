@@ -6,8 +6,9 @@ import { trackDrag } from './drag.ts';
 import { drawn, NARROW, type Spot } from './shape.ts';
 import { after, armPath, ARMS, dialAt, dialTo, lapOf, near, poseAt, rootOf, seenAt, stepOf, TAP, toward } from './ringShape.ts';
 import { KINDS } from '../data/lines/JO.ts';
-import { crowdShade } from './LineView.tsx';
-import { play } from './sound.ts';
+import { above, onRoute } from '../core/route.ts';
+import { crowdShade, PALE } from './LineView.tsx';
+import { arrive, crowd as murmur, play } from './sound.ts';
 import { fmt } from './text.ts';
 import './ring.css';
 
@@ -19,6 +20,7 @@ const PAGE = 3; // 【按一次箭頭轉幾站】
 const DROPS = 4, FOLK = 9; // 【同時最多幾處有人下車】【畫幾個人】
 const NEAR = 3; // 【跟車時，挑離開環之前至少還有幾站的車】
 const LOW = 350; // 【畫面高度不到幾像素，支線排密一點】
+const FULL = 160; // 【經過的車多擠時，人聲最大】
 const POOL = 90; // 【最多同時畫幾班車】
 
 type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is: 'seek'; to: number } | { is: 'follow'; id: string };
@@ -26,15 +28,15 @@ type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is
 const ARM: Record<string, { color: string; name?: string }> = { R: { color: KINDS.W.color, name: '阪和線' }, S: { color: KINDS.A.color }, Q: { color: KINDS.N.color, name: '大和路線' }, P: { color: KINDS.S.color, name: 'ゆめ咲線' } };
 
 /** 無盡的環：電腦左右拖，手機上下拖，往哪邊都沒有盡頭 */
-export function RingView({ line, plan, result, look, chase, playing = true, hold, tip, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 正在介紹：停在天王寺，不要自己轉 */ hold?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
+export function RingView({ clock, pace = SPEED, crowds, focus = null, line, plan, result, look, chase, playing = true, ambient = false, hold, tip, pick, onPick }: { /** 疏運的時刻，由外面決定從幾點開始 */ clock?: { current: number }; pace?: number; /** 疏運時寫在車站旁的人數 */ crowds?: Record<number, { n: number; over: boolean }>; /** 正在看開往哪一站的那一條線，其他的變淡 */ focus?: number | null; line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 聽正中間那一站的月台 */ ambient?: boolean; /** 正在介紹：停在天王寺，不要自己轉 */ hold?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), lap = lapOf(line);
   const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), low = !vert && size.h < LOW, arms = vert ? ARMS.tall : low ? ARMS.low : ARMS.wide;
   /** 帶子離左邊（直排）或上面（橫排）多遠 */
   const base = vert ? 112 : Math.max(104, (size.h - (low ? 270 : 340)) / 2 + 104);
   const links = useMemo(() => rotate(line, plan, result.trains, line.params!), [line, plan, result]);
-  const view = useRef(0), move = useRef<Move>({ is: calm || hold ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
-  const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), drops = useRef<{ g: SVGGElement | null; i: number }[]>(Array.from({ length: DROPS }, () => ({ g: null, i: 0 }))), turn = useRef(0), before = useRef(new Map<string, number>()), runs = useRef(playing), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
-  runs.current = playing;
+  const view = useRef(clock ? look?.i ?? 0 : 0), move = useRef<Move>({ is: calm || hold ? 'rest' : 'drift' }), own = useRef(8 * 3600), time = clock ?? own, [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
+  const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), drops = useRef<{ g: SVGGElement | null; i: number }[]>(Array.from({ length: DROPS }, () => ({ g: null, i: 0 }))), turn = useRef(0), before = useRef(new Map<string, number>()), runs = useRef(playing), ears = useRef(ambient), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
+  runs.current = playing; ears.current = ambient;
   /** 每班車在哪一站離開環。不離開、沒有人要下車的是 null */
   const leave = useMemo(() => result.trains.map(({ run, dir }) => { const x = run.findIndex((r, i) => r.i <= lap && (run[i + 1]?.i ?? 0) > lap); return dir > 0 && x > 0 ? run[x].i : null; }), [result, lap]);
   /** 有人被留在月台上：在那一站跳出人數，人從車上掉下來 */
@@ -61,15 +63,21 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
     if (car) go({ is: 'follow', id: car.id });
   }, [chase, result, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** 這種車在不在看的那條線上 */ const lit = (k: number) => focus === null || onRoute(line, plan.services[k], focus), /** 這一站在不在那條線上 */ shows = (i: number) => focus === null || above(line, i, focus) || i < lap;
+  const crowd = (i: number, side: 'up' | 'down') => Math.max(0, ...result[side].crowd.map((c, k) => (lit(k) ? c[i] ?? 0 : 0))), load = (i: number) => Math.max(crowd(i, 'up'), crowd(i, 'down'));
   /** 每一格都由 view 直接算出位置，不累加，拖幾圈都不會跑掉 */
   useEffect(() => {
     if (!size.w) return;
-    let id = 0, old = performance.now();
+    let id = 0, old = performance.now(), hushed = 0;
+    pool.current.forEach((g) => { if (g) g.dataset.id = ''; });
     const draw = (now: number) => {
       const dt = Math.min(0.05, (now - old) / 1000), m = move.current;
-      old = now; if (runs.current) time.current += dt * SPEED;
+      old = now; if (runs.current) time.current += dt * pace;
       const seen = seenAt(line, result, links, time.current), was = before.current;
       for (const s of seen) { const to = leave[s.k], people = result.ring?.by[s.k] ?? 0, old = was.get(s.id); if (to !== null && s.v === to && old !== undefined && old !== to && people >= 1) { drop(to, people); if (m.is === 'follow' && m.id === s.id) play('doors'); } }
+      const mid = ((Math.round(view.current) % lap) + lap) % lap;
+      if (runs.current && seen.some((s) => s.v <= lap && s.v % lap === mid && was.has(s.id) && was.get(s.id) !== s.v)) arrive(ears.current);
+      if (now - hushed > 400) { hushed = now; murmur(ears.current && runs.current ? 0.18 + 0.32 * Math.min(1, load(mid) / FULL) : 0); }
       was.clear(); for (const s of seen) was.set(s.id, s.v);
       if (m.is === 'drift') view.current += DRIFT * dt;
       if (m.is === 'glide') { view.current += m.v * dt; m.v *= Math.exp(-SLOW * dt); if (Math.abs(m.v) < 0.05) move.current = { is: 'rest' }; }
@@ -89,7 +97,7 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
         const s = seen[k];
         if (!s) { if (g.dataset.id) { g.dataset.id = ''; g.style.display = 'none'; } return; }
         const { x, y, angle } = poseAt(line, s, v, step, vert, arms), X = x + (vert ? base : long / 2), Y = y + (vert ? long / 2 : base), out = X < -30 || X > size.w + 30 || Y < -30 || Y > size.h + 30;
-        if (g.dataset.id !== s.id) { g.dataset.id = s.id; const sv = plan.services[result.trains[s.k].service]; g.style.color = sv.color; }
+        if (g.dataset.id !== s.id) { g.dataset.id = s.id; const sv = plan.services[result.trains[s.k].service]; g.style.color = sv.color; g.style.opacity = lit(result.trains[s.k].service) ? '' : String(PALE.train); }
         g.style.display = out ? 'none' : ''; g.classList.toggle('on', s.id === on);
         if (!out) g.setAttribute('transform', `${at(X, Y)} rotate(${angle.toFixed(1)})${s.v > lap ? '' : ' scale(1.25)'}`);
       });
@@ -99,8 +107,8 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
       id = requestAnimationFrame(draw);
     };
     id = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(id);
-  }, [line, plan, result, links, leave, size, step, long, vert, base, lap, arms]);
+    return () => { cancelAnimationFrame(id); murmur(0); };
+  }, [focus, line, plan, result, links, leave, size, step, long, vert, base, lap, arms, time, pace]);
 
   // 滾輪要擋住整頁捲動，所以不能用被動的監聽
   useEffect(() => {
@@ -134,14 +142,13 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
   };
   const key = (e: React.KeyboardEvent) => { const n = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (n) { e.preventDefault(); by(n); } };
 
-  const crowd = (i: number, side: 'up' | 'down') => Math.max(0, ...result[side].crowd.map((c) => c[i] ?? 0));
   const xy = ([a, b]: Spot): Spot => (vert ? [b, a] : [a, b]), rail = (l: Spot[]) => drawn(l.map(xy));
   let top = { v: 0, i: 0 };
   for (let i = 0; i < lap; i++) for (const s of ['up', 'down'] as const) if (crowd(i, s) > top.v) top = { v: crowd(i, s), i };
   const out = line.stations.map((_, i) => i).filter((i) => i > lap);
-  const name = (i: number) => line.stations[i].name, station = (i: number, x: number, y: number, label: [number, number, 'start' | 'middle' | 'end'], big: boolean) => <g key={i} data-i={i} role="button" tabIndex={-1} aria-label={name(i)} className={`rs ${big ? 'big' : ''} ${pick === i ? 'on' : ''}`} transform={`translate(${x} ${y})`}>
+  const name = (i: number) => line.stations[i].name, station = (i: number, x: number, y: number, label: [number, number, 'start' | 'middle' | 'end'], big: boolean) => <g key={i} data-i={i} role="button" tabIndex={-1} aria-label={name(i)} className={`rs ${big ? 'big' : ''} ${pick === i ? 'on' : ''}`} opacity={shows(i) ? undefined : PALE.name} transform={`translate(${x} ${y})`}>
     <rect className="hit" x={label[2] === 'end' ? -92 : -20} y={label[2] === 'middle' ? -54 : -16} width={label[2] === 'middle' ? 40 : 112} height={label[2] === 'middle' ? 72 : 32} />
-    {i < lap ? <><rect className="no" x="-14" y="-15" width="28" height="30" rx="6" /><text className="code" y="-2.5" textAnchor="middle">{line.stations[i].code[0]}</text><text className="code num" y="10.5" textAnchor="middle">{line.stations[i].code.slice(1)}</text></> : <><rect className="no" x="-13" y="-13" width="26" height="26" rx="6" style={{ stroke: ARM[line.stations[i].code[0]].color }} /><text className="code num" y="5" textAnchor="middle">{line.stations[i].code[0]}</text></>}<text x={label[0]} y={label[1]} textAnchor={label[2]}>{name(i)}</text></g>;
+    {i < lap ? <><rect className="no" x="-14" y="-15" width="28" height="30" rx="6" /><text className="code" y="-2.5" textAnchor="middle">{line.stations[i].code[0]}</text><text className="code num" y="10.5" textAnchor="middle">{line.stations[i].code.slice(1)}</text></> : <><rect className="no" x="-13" y="-13" width="26" height="26" rx="6" style={{ stroke: ARM[line.stations[i].code[0]].color }} /><text className="code num" y="5" textAnchor="middle">{line.stations[i].code[0]}</text></>}<text x={label[0]} y={label[1]} textAnchor={label[2]}>{name(i)}</text>{crowds?.[i] && <g className={`folk5 ${crowds[i].over ? 'over' : ''}`} transform={`translate(${vert ? (label[2] === 'end' ? -62 : 62) : 0} ${vert ? 26 : i < lap ? 46 : -62})`}><rect x="-36" y="-12" width="72" height="24" rx="12" /><text y="5" textAnchor="middle">{fmt(Math.round(crowds[i].n / 10) * 10)} 人</text></g>}</g>;
   const roots = [...new Set(out.map((i) => rootOf(line, i)))];
   const Arrow = ({ n }: { n: number }) => <button type="button" className={`ra ${n < 0 ? 'prev' : 'fore'}`} aria-label={vert ? (n < 0 ? '往上轉' : '往下轉') : n < 0 ? '往左轉' : '往右轉'} onClick={() => by(n)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4l8 8-8 8" /></svg></button>;
   return <div ref={box} className={`ring ${vert ? 'tall' : ''}`} onPointerDown={down} onClick={tap}>
@@ -155,8 +162,8 @@ export function RingView({ line, plan, result, look, chase, playing = true, hold
         </g>)}
         {/* 車站與支線畫在軌道上面，另外一層，才不會被隔壁那一段蓋住 */}
         {Array.from({ length: lap }, (_, i) => <g key={i} ref={(g) => { cells.current[lap + i] = g; }}>
-          {out.filter((j) => rootOf(line, j) === i).map((j) => <path key={j} className="arm" d={rail(armPath(line, arms, j))} style={{ stroke: ARM[line.stations[j].code[0]].color }} />)}
-          {!vert && out.filter((j) => rootOf(line, j) === i && line.stations[j].code.endsWith('1') && ARM[line.stations[j].code[0]].name).map((j) => { const { color, name } = ARM[line.stations[j].code[0]], [x, y] = arms[j]; return <g key={`t${j}`} className="tag" transform={`translate(${x - 13} ${y + 38})`}><rect width="22" height="20" rx="3.5" style={{ fill: color }} /><text className="in" x="11" y="14.5" textAnchor="middle">{line.stations[j].code[0]}</text><text x="28" y="14.5">{name}</text></g>; })}
+          {out.filter((j) => rootOf(line, j) === i).map((j) => <path key={j} className="arm" opacity={shows(j) ? undefined : PALE.band} d={rail(armPath(line, arms, j))} style={{ stroke: ARM[line.stations[j].code[0]].color }} />)}
+          {!vert && out.filter((j) => rootOf(line, j) === i && line.stations[j].code.endsWith('1') && ARM[line.stations[j].code[0]].name).map((j) => { const { color, name } = ARM[line.stations[j].code[0]], [x, y] = arms[j]; return <g key={`t${j}`} className="tag" opacity={shows(j) ? undefined : PALE.name} transform={`translate(${x - 13} ${y + 38})`}><rect width="22" height="20" rx="3.5" style={{ fill: color }} /><text className="in" x="11" y="14.5" textAnchor="middle">{line.stations[j].code[0]}</text><text x="28" y="14.5">{name}</text></g>; })}
           {out.filter((j) => rootOf(line, j) === i).map((j) => { const [x, y] = xy(arms[j]); return station(j, x, y, vert ? [36, 4.5, 'start'] : arms[j][1] > arms[20][1] ? [-20, 4.5, 'end'] : [0, -36, 'middle'], false); })}
           {station(i, 0, 0, vert ? [-36, 5, 'end'] : [0, -38, 'middle'], roots.includes(i))}
         </g>)}

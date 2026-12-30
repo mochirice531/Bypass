@@ -6,6 +6,8 @@ import type { Dir, Line, Plan, Service } from './types.ts';
  * 這種路線的車輛以「節」計算：車輛上限、用車與預備車都是。
  */
 export const unitOf = (line: Pick<Line, 'cars'>) => (line.cars ? '節' : '組');
+/** 畫面上的寫法：環狀線一列一列派車，寫「列」 */
+export const unitName = (line: Pick<Line, 'cars' | 'ring'>) => (line.ring ? '列' : unitOf(line));
 /** 加掛以外的長度 */
 export const carsOf = (line: Pick<Line, 'cars'>, s: Pick<Service, 'cars'>) => s.cars ?? line.cars!.base;
 /** 加掛的那幾節掛著開的範圍 */

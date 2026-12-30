@@ -10,6 +10,7 @@ import { tripTime } from '../core/schedule.ts';
 import type { Template } from '../data/line.ts';
 import { useLine } from './line.ts';
 import { trackDrag } from './drag.ts';
+import { kindsIn } from '../core/mates.ts';
 import { withService } from '../core/services.ts';
 import { ownRate, setRate, withoutService } from '../core/day.ts';
 import { periodOf, type PeriodId } from '../data/periods.ts';
@@ -21,6 +22,8 @@ import { play } from './sound.ts';
 
 /** 排序用：停得越少越前面，區間車在最後 */
 const fast = (s: { skip: number[] }, id: string) => (id === 'short' ? -1 : s.skip.length);
+/** 拆成兩半的車，加開時只列一個：急行（羽田側）＋急行（横浜側）→ 急行（羽田 ⇄ 横浜） */
+const both = (a: string, b: string) => { const side = (s: string) => /（(.+?)側?）/.exec(s)?.[1] ?? s; return `${a.replace(/（.*/, '')}（${side(a)} ⇄ ${side(b)}）`; };
 export type Edit = (fn: (p: Plan) => Plan, replace?: boolean) => void;
 
 /** 點名稱就能改。Enter 或點別處完成，Esc 取消 */
@@ -45,9 +48,9 @@ interface Props {
 export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelect, timing, onTiming, daily, tail, focus = null }: Props) {
   /** 車種多的路線，每種車各一個按鈕 */
   const def = useLine(), kinds = Object.keys(def.templates).sort((a, b) => fast(def.templates[b as Template], b) - fast(def.templates[a as Template], a)) as Template[], many = kinds.length > 3, rows = useRef<HTMLDivElement>(null), name = (i: number) => line.stations[i].name, lost = missingTurns(line, plan);
-  const set = (k: number, patch: Partial<Service>) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
-  const drop = (s: Service) => { play('tap'); edit((p) => withoutService(p, s.id)); if (selected === s.id) onSelect(plan.services.find((v) => v.id !== s.id)!.id); };
-  const add = (type: Template) => { const { id } = withService(def, plan, type); edit((p) => withService(def, p, type).plan); onSelect(id); };
+  const set = (k: number, patch: Partial<Service>) => { const s = plan.services[k], n = patch.departs ? patch.departs[0].length - s.departs[0].length : 0; play(n > 0 ? 'more' : n < 0 ? 'less' : 'tap'); edit((p) => ({ ...p, services: p.services.map((s, i) => (i === k ? { ...s, ...patch } : s)) })); };
+  const drop = (s: Service) => { play('less'); edit((p) => withoutService(p, s.id)); if (selected === s.id) onSelect(plan.services.find((v) => v.id !== s.id && v.id !== s.mate)!.id); };
+  const add = (type: Template) => { const { id } = withService(def, plan, type); play('more'); edit((p) => withService(def, p, type).plan); onSelect(id); };
   /** 拖動把手排序；放開前的移動合併成一步 */
   const drag = (e: React.PointerEvent, id: string) => {
     if (e.button) return;
@@ -76,24 +79,24 @@ export function ServicePanel({ line, plan, shown, tools, edit, selected, onSelec
               <svg viewBox="0 0 12 18" aria-hidden="true"><path d="M2 4h8M2 9h8M2 14h8" /></svg>
             </button>
             <i style={{ background: paint(s) }} />{daily ? <b>{s.name}</b> : <NameField service={s} onName={(text) => edit((p) => { const services = rename(p.services, s.id, text); return services === p.services ? p : { ...p, services }; })} />}
-            {tools.has('stops') && !daily ? <span className="ends" data-hint={`ends-${s.id}`}>
+            {s.mate ? <span className={tools.has('stops') && !daily ? 'ends' : undefined} title={`在${name(s.from)}換方向，接著開${plan.services.find((v) => v.id === s.mate)?.name ?? '另一半'}`}><span>{name(s.from)}</span><span aria-hidden="true">⇄</span>{tools.has('stops') && !daily ? <select aria-label={`${s.name}訖站`} value={s.to} onChange={(e) => set(k, setEnd(s, 'to', +e.target.value, line))}>{opt('to', (i) => i > s.from && linked(line, i, s.to))}</select> : name(s.to)}</span> : tools.has('stops') && !daily ? <span className="ends" data-hint={`ends-${s.id}`}>
               <select aria-label={`${s.name}起站`} value={s.from} onChange={(e) => set(k, setEnd(s, 'from', +e.target.value, line))}>{opt('from', (i) => i !== s.to && above(line, i, s.to))}</select>
               <span aria-hidden="true">⇄</span>
               <select aria-label={`${s.name}訖站`} value={s.to} onChange={(e) => set(k, setEnd(s, 'to', +e.target.value, line))}>{opt('to', (i) => i > s.from && (linked(line, i, s.from) || line.parent !== undefined))}</select>
             </span> : <span>{name(s.from)} ⇄ {name(s.to)}</span>}
-            <span className="tt"><Headway service={s} onSet={(departs, auto) => set(k, { departs, auto })} />{tools.has('times') && <button className="txt" aria-expanded={timing === s.id} aria-label={`${s.name}時刻`} onClick={() => onTiming(timing === s.id ? null : s.id)}>時刻</button>}{line.cars && !daily && <button className="txt len" aria-expanded={timing === `${s.id}:cars`} aria-label={`${s.name}的長度，現在 ${lengthText(line, s)}`} title="改長度、加掛與讓路的站" onClick={() => onTiming(timing === `${s.id}:cars` ? null : `${s.id}:cars`)}>長度 {lengthText(line, s)}</button>}</span>
-            {lost.some((x) => x.service === k) ? <span className="warn">{lost.filter((x) => x.service === k).map((x) => name(x.station)).join('、')}無法掉頭</span> : <span className="mute">單程約 {Math.round(tripTime(line, { ...s, dwell: { ...shown?.plan.services.find((v) => v.id === s.id)?.dwell, ...s.dwell } }, paramsOf(line)) / 60)} 分</span>}
-            {plan.services.length > 1 && <button className="txt quiet cut" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
+            <span className="tt"><Headway service={s} onSet={(departs, auto) => set(k, { departs, auto })} />{tools.has('times') && !s.mate && <button className="txt" aria-expanded={timing === s.id} aria-label={`${s.name}時刻`} onClick={() => onTiming(timing === s.id ? null : s.id)}>時刻</button>}{line.cars && !daily && <button className="txt len" aria-expanded={timing === `${s.id}:cars`} aria-label={`${s.name}的長度，現在 ${lengthText(line, s)}`} title="改長度、加掛與讓路的站" onClick={() => onTiming(timing === `${s.id}:cars` ? null : `${s.id}:cars`)}>長度 {lengthText(line, s)}</button>}</span>
+            {lost.some((x) => x.service === k) ? <span className="warn">{lost.filter((x) => x.service === k).map((x) => name(x.station)).join('、')}無法掉頭</span> : <span className="mute">單程約 {Math.round(tripTime(line, { ...s, dwell: { ...shown?.plan.services.find((v) => v.id === s.id)?.dwell, ...s.dwell } }, paramsOf(line)) / 60)} 分{shown?.result.across && s.mate && s.mate > s.id ? `，${Math.round(shown.result.across.direct / 10) * 10} 人不必換車` : ''}</span>}
+            {kindsIn(plan.services) > 1 && <button className="txt quiet cut" aria-label={`${s.name}${daily ? '停開' : '刪除'}`} onClick={(e) => { e.stopPropagation(); drop(s); }}>{daily ? '停開' : '刪除'}</button>}
             {line.cars && !daily && timing === `${s.id}:cars` && <CarsPanel line={line} plan={plan} service={s} onSet={(next) => { play('tap'); edit((p) => ({ ...p, services: p.services.map((v) => (v.id === s.id ? next : v)) })); }} />}
             {!daily && tools.has('stops') && s.id === selected && laneParts(s, line, plan.hardware.platform).length > 0 && <div className="lanes"><span className="mute">走快車軌</span>{laneParts(s, line, plan.hardware.platform).map((x) => <button key={x.from} aria-pressed={x.fast} onClick={(e) => { e.stopPropagation(); play('tap'); set(k, setLane(s, x.stations, !x.fast, line, plan.hardware.platform)); }}>{name(x.from)} ─ {name(x.to)}</button>)}</div>}
-            {timing === s.id && tools.has('times') && <Timeline line={line} service={s} shown={shown} onSet={(departs, auto) => set(k, { departs, auto })} />}
+            {timing === s.id && !s.mate && tools.has('times') && <Timeline line={line} service={s} shown={shown} onSet={(departs, auto) => set(k, { departs, auto })} />}
           </div>
         );
       })}
-      {off.map((s) => <div key={s.id} className="svc off"><span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span><span className="mute">這次停開</span><span /><button className="txt" aria-label={`${s.name}恢復行駛`} onClick={() => { play('tap'); edit((p) => ({ ...p, services: daily!.services.flatMap((v) => p.services.find((x) => x.id === v.id) ?? (v.id === s.id ? v : [])) })); }}>恢復行駛</button></div>)}
+      {off.map((s) => <div key={s.id} className="svc off"><span /><i style={{ background: paint(s) }} /><b>{s.name}</b><span>{name(s.from)} ⇄ {name(s.to)}</span><span className="mute">這次停開</span><span /><button className="txt" aria-label={`${s.name}恢復行駛`} onClick={() => { play('tap'); edit((p) => ({ ...p, services: daily!.services.flatMap((v) => p.services.find((x) => x.id === v.id) ?? (v.id === s.id || v.id === s.mate ? v : [])) })); }}>恢復行駛</button></div>)}
       {tail}
-      {!daily && plan.services.length < MAX_SERVICES && <div className="bar">
-        {many ? <><span className="mute">加開</span>{kinds.filter((t) => !plan.services.some((s) => s.id.replace(/\d+$/, '') === t)).map((t) => { const v = def.templates[t]; return <button key={t} className="txt kind" aria-label={`加開${v.name}`} title={def.terms?.[v.name]} onClick={() => add(t)}><i style={{ background: paint(v) }} />{v.name}</button>; })}</> : <>
+      {!daily && kindsIn(plan.services) < MAX_SERVICES && <div className="bar">
+        {many ? <><span className="mute">加開</span>{kinds.filter((t) => !(def.templates[t].mate! < t) && !plan.services.some((s) => s.id.replace(/\d+$/, '') === t)).map((t) => { const v = def.templates[t], label = v.mate ? both(v.name, def.templates[v.mate as Template].name) : v.name; return <button key={t} className="txt kind" aria-label={`加開${label}`} title={v.mate ? `${def.terms?.[v.name]}。兩半一起加` : def.terms?.[v.name]} onClick={() => add(t)}><i style={{ background: paint(v) }} />{label}</button>; })}</> : <>
           <button className="txt" data-hint="add-short" onClick={() => add('short')}>加開區間車</button>
           {tools.has('express') && <button className="txt" data-hint="add-express" onClick={() => add('express')}>加開快車</button>}
           {!plan.services.some((s) => s.id.startsWith('full')) && <button className="txt" data-hint="add-full" onClick={() => add('full')}>加開全程車</button>}

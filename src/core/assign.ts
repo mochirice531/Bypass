@@ -4,6 +4,7 @@ import { ratioAt } from './cars.ts';
 import { ahead, forksOf, linked, meetOf, parentOf, pathOf, stopsAt } from './route.ts';
 import { circles, reroute } from './ring.ts';
 import { rotate } from './rotation.ts';
+import { mateLinks } from './mates.ts';
 
 const SAMPLE = 150; // 每 2.5 分鐘一批旅客
 const KEEP = 9; // 每批旅客最多比較幾種走法
@@ -44,9 +45,15 @@ function assignTree(line: Line, od: number[][], plan: Plan, trains: Train[], p: 
     if (h === undefined) { lost += v; return; }
     inn[o][h] += v; out[h][q] += v; twice += v; split.push([o, h, q]);
   }));
-  const r = both(inn, out), [a, b] = line.peakDir > 0 ? [r[1], r[0]] : r;
+  // 有車從一條支線直接開到另一條：在那一站換方向的人，兩段放在一起分配，才能坐在車上不下來
+  const links = mateLinks(plan, trains), hub = links.length ? plan.services.find((s) => s.mate)!.from : -1, pairs = od.map((r) => r.map(() => 0));
+  for (const [o, h, q] of split) if (h === hub) pairs[o][q] = od[o][q];
+  const near = hub >= 0 && split.some(([, h]) => h === hub) ? { line, plan, trains, p, at: hub, k: 1 } : null, t = near && assignLinked({ ...near, od: inn }, { ...near, od: out }, pairs, links)(iters);
+  if (t) { t.a.stay = t.stay[0]; t.b.stay = t.stay[1]; t.a.across = { direct: t.cross.direct, change: t.cross.change }; }
+  const r: [Assignment, Assignment] = !t ? both(inn, out) : line.peakDir > 0 ? [t.b, t.a] : [t.a, t.b], [a, b] = line.peakDir > 0 ? [r[1], r[0]] : r;
   a.stranded += lost; b.riders -= twice;
-  for (const [o, h, q] of split) a.time[o][q] = b.time[o][q] = a.time[o][h] + p.transferTime + b.time[h][q];
+  if (t) for (const [o, h, q] of split) if (h === hub && t.cross.time[o][q]) a.time[o][q] = b.time[o][q] = t.cross.time[o][q];
+  for (const [o, h, q] of split) if (!a.time[o][q]) a.time[o][q] = b.time[o][q] = a.time[o][h] + p.transferTime + b.time[h][q];
   return r;
 }
 

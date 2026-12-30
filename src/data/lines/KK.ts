@@ -72,12 +72,14 @@ const main: LineSpec = {
 
 // 空港線接進來以後：同一份班表、同一次計算。支線從京急蒲田分出去，編號接在金沢文庫後面
 const AIRPORT = KK_ALL.length - 1, T3 = AIRPORT - 1, SKIP = only(KAMATA), AIR = Array.from({ length: AIRPORT - LAST }, (_, k) => KK_BRANCH + k);
-/** 停車站依維基百科「京急空港線」（2026-12-29 查閱）。從機場往横浜的車要在京急蒲田換方向，還沒有做 */
+/** 停車站依維基百科「京急空港線」（2026-12-29 查閱）。横浜和羽田之間的急行在京急蒲田換方向，拆成兩半來寫，見 core/mates.ts */
 const airport = {
   'express-h': { name: '特急（羽田）', color: '#EA0104', pattern: 'stripe', from: 0, to: AIRPORT, skip: only(KAMATA + 1, 3, 7, KAMATA), departs: perHour(6), auto: true, cars: 8 },
   'express-j': { name: '快特（羽田）', color: '#379412', pattern: 'stripe', from: 0, to: AIRPORT, skip: [...SKIP, ...AIR.filter((i) => i < T3)], departs: perHour(3), auto: true, cars: 8 },
   'express-a': { ...templates['express-a'], to: AIRPORT, skip: [...SKIP, KAMATA, ...AIR.filter((i) => i < T3)] },
   'express-s': { name: '空港線普通', color: '#999999', pattern: 'dot', from: KAMATA, to: AIRPORT, skip: [], departs: perHour(4), auto: true, cars: 6 },
+  'express-y': { name: '急行（横浜側）', color: '#0D83C3', pattern: 'stripe', from: KAMATA, to: LAST, skip: only(LAST, ...EXP).filter((i) => i > KAMATA), departs: perHour(3), auto: true, cars: 8, mate: 'express-w' },
+  'express-w': { name: '急行（羽田側）', color: '#0D83C3', pattern: 'stripe', from: KAMATA, to: AIRPORT, skip: [], departs: perHour(3), auto: true, cars: 8, mate: 'express-y' },
 } satisfies Partial<LineSpec['templates']>;
 /** 散場站是支線的終點。人數與時間是假設值 */
 const late: SurgeEvent = {
@@ -97,8 +99,8 @@ const joined: LineSpec = {
     start: { services: [{ ...level.start.services[0], departs: perHour(8), couple: { at: SHIMMACHI, cars: 4, side: 'to' } }, level.start.services[1], { id: 'express-h', ...airport['express-h'] }], hardware: { ...level.start.hardware, points: { ...level.start.hardware.points, [KK_BRANCH - 1]: 'x', [AIRPORT - 1]: 'x' } } } },
   /** 接上以後煙火的人多一成：人數照舊時，有一種班表不派車也過得了 */
   surges: [{ ...fireworks, waves: fireworks.waves.map((w) => ({ ...w, people: 8400 })) }, late], emergency: { ...outage, cut: { ...outage.cut!, services: [...outage.cut!.services, { id: 'express-s', ...airport['express-s'] }] } },
-  fiction: `${main.fiction}從機場往横浜的直達車要在京急蒲田換方向，還沒有做，這些人要在京急蒲田換車。京急各線的標誌都是淺藍色，空港線的顏色是遊戲用來分辨的。`,
-  terms: { ...main.terms, 'エアポート快特': '從品川直達羽田空港的兩座航廈，中間都不停', '特急（羽田）': '停法和特急一樣，過了京急蒲田每一站都停', '快特（羽田）': '只停京急蒲田和兩座航廈', 空港線普通: '每一站都停，只在京急蒲田和羽田空港之間來回' },
+  fiction: `${main.fiction}横浜和羽田之間的直達車，在京急蒲田換方向至少停 3 分鐘，這個時間是推估的。京急各線的標誌都是淺藍色，空港線的顏色是遊戲用來分辨的。`,
+  terms: { ...main.terms, 'エアポート快特': '從品川直達羽田空港的兩座航廈，中間都不停', '特急（羽田）': '停法和特急一樣，過了京急蒲田每一站都停', '快特（羽田）': '只停京急蒲田和兩座航廈', 空港線普通: '每一站都停，只在京急蒲田和羽田空港之間來回', '急行（横浜側）': '横浜和羽田直達車的一半：從京急蒲田往金沢文庫，停法和急行一樣', '急行（羽田側）': '横浜和羽田直達車的另一半：在京急蒲田換方向，接著開往羽田空港，每一站都停' },
   routes: [{ end: LAST, code: '本', name: '京急本線', color: '#1C7FB6', ink: '#fff' }, { end: AIRPORT, code: '空', name: '京急空港線', color: '#0E8F8A', ink: '#fff' }],
 };
 /** 前幾級只排本線；接進來以後換成有支線的這一份。兩份共用進度與目標 */

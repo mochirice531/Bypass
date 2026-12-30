@@ -3,6 +3,7 @@ import type { Task } from '../core/task.ts';
 import type { Plan } from '../core/types.ts';
 import type { LineDef, LineId } from '../data/line.ts';
 import { baseOf, LINES } from '../data/lines/index.ts';
+import { fromSlots } from '../data/lines/JO.ts';
 import { isOwn, systemOf } from '../data/network.ts';
 import { ownLine } from '../data/own.ts';
 import { openTask, packTask } from '../data/taskFile.ts';
@@ -23,9 +24,9 @@ let list: Quest[] | null = null;
 /** 題目裡的自製路線只登錄，不放進「我的路線」 */
 export const lineFor = (t: Task): LineDef => { if (t.draft && !LINES[t.line]) register(t.line as `u-${string}`, ownLine(t.draft)); return baseOf(t.line, t.joined); };
 function progress(task: Task, x: Record<string, unknown>): Quest {
-  const { plan } = checks(lineFor(task)), first = begin(task, x.mine === true), slots = Array.isArray(x.slots) ? SLOTS.map((_, k) => { const p = (x.slots as unknown[])[k]; return plan(p) ? (p as Plan) : null; }) : first.slots, w = x.won;
+  const def = lineFor(task), { plan } = checks(def), /** 環狀線由五格重新排 */ read = (p: unknown): Plan | null => (!plan(p) ? null : def.line.ring ? fromSlots(p as Plan) : (p as Plan)), first = begin(task, x.mine === true), slots = Array.isArray(x.slots) ? SLOTS.map((_, k) => read((x.slots as unknown[])[k])) : first.slots, w = object(x.won) ? x.won : {}, won = read(w.plan);
   if (!slots.some(Boolean)) slots[0] = task.start;
-  return { ...first, slots, at: whole(x.at, 0, 2) && slots[x.at] ? x.at : slots.findIndex(Boolean), tries: whole(x.tries, 0, 9999) ? x.tries : 0, seen: x.seen === 1 || x.seen === 2 ? x.seen : 0, won: object(w) && plan(w.plan) && whole(w.fleet, 0, 9999) ? { plan: w.plan as Plan, fleet: w.fleet } : null, cold: x.cold === true };
+  return { ...first, slots, at: whole(x.at, 0, 2) && slots[x.at] ? x.at : slots.findIndex(Boolean), tries: whole(x.tries, 0, 9999) ? x.tries : 0, seen: x.seen === 1 || x.seen === 2 ? x.seen : 0, won: won && whole(w.fleet, 0, 9999) ? { plan: won, fleet: w.fleet } : null, cold: x.cold === true };
 }
 /** 壞掉的略過，其他照常讀進來 */
 function read(text: string | null): Quest[] {

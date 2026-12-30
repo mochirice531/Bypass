@@ -86,6 +86,8 @@ export interface Service {
   couple?: { at: number; cars: number; side: 'from' | 'to' };
   /** 只在這些站停下來讓快車先過；沒有寫就由系統挑 */
   yields?: number[];
+  /** 從一條支線開到另一條支線的車，拆成兩種車來寫，都從分岔站開始；這裡是另一半的代號。兩半的班次相同，在分岔站換方向後接成同一班，見 mates.ts */
+  mate?: string;
   /** 直通車在這條線上的一半：from 是跨線的站，在那裡不掉頭，直接開進另一條線。只由 through.ts 產生，不存檔 */
   link?: true;
 }
@@ -157,6 +159,8 @@ export interface Assignment {
   stranded: number;
   /** 各起訖平均旅行時間（秒，含等車），[起][訖] */
   time: number[][];
+  /** 有接成同一班的車時才有：[這個方向的第幾班車] 坐著過分岔站、沒有下車的人 */
+  stay?: number[]; across?: { direct: number; change: number };
 }
 
 /** 一班車在各站的上下車人數，索引為站 */
@@ -182,6 +186,8 @@ export interface Result {
   /** 只有環狀線才有：要換車的人、被甩出去的人 */
   ring?: RingResult;
   localMin: number;
+  /** 有從支線直接開到另一條支線的車時才有：每小時坐到底、不必換車的人，以及仍然在分岔站換車的人 */
+  across?: { direct: number; change: number };
   /** 只有慢車軌有月台的站：從各站上車的人平均幾分到 */
   spotMin?: Record<number, number>;
 }

@@ -500,7 +500,7 @@ export const NetView = memo(function NetView(props: Props) {
     </>;
     if (near && tools.has('stops')) hits = <>{bands.map(({ s, k: service }, j) => stations.map((st, i) => {
       if (!linked(def.line, i, s.to)) return null; // 另一條支線的站：要換支線，用下面的起訖站
-      if (s.link && i <= s.from) return null; // 直通車在跨線站固定停車，也不開往另一頭
+      if ((s.link || s.mate) && i <= s.from) return null; // 直通車在跨線站固定停車，也不開往另一頭；拆成兩半的車也離不開分岔站
       const on = stopsAt(s, i, def.line), least = on && stations.filter((_, v) => stopsAt(s, v, def.line)).length <= 2, label = least ? `${s.name}至少要停兩站` : on ? `${s.name}取消停靠${st.name}` : `${s.name}停靠${st.name}`;
       return <path key={`${s.id}-${i}`} className="nv-hit" d={cell(i, O(j))} strokeWidth={pitch} aria-label={label} aria-pressed={on} {...activate(() => onToggleStop(service, i))}><title>{label}</title></path>;
     }))}

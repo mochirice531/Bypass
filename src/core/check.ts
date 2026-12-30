@@ -1,6 +1,7 @@
 import { PERIODS } from '../data/periods.ts';
 import type { LineDef } from '../data/line.ts';
 import { MAX_SERVICES } from './edit.ts';
+import { kindsIn, paired } from './mates.ts';
 import { linked } from './route.ts';
 import { THRU } from './through.ts';
 import type { Service } from './types.ts';
@@ -22,8 +23,8 @@ export function checks({ line, level, templates, params }: LineDef) {
   const service = (x: unknown): boolean => object(x) && typeof x.id === 'string' && x.id !== THRU && x.link === undefined && x.id.length < 40 && typeof x.name === 'string' && x.name.length < 40 && typeof x.color === 'string' && /^#[0-9a-f]{6}$/i.test(x.color) && (x.pattern === undefined || x.pattern === 'stripe' || x.pattern === 'dot')
     && station(x.from) && station(x.to) && (x.from as number) < (x.to as number) && linked(line, x.from as number, x.to as number) && list(x.skip, station) && Array.isArray(x.departs) && x.departs.length === 2 && x.departs.every((l) => list(l, second) && l.length <= 40)
     && typeof x.auto === 'boolean' && (x.dwell === undefined || (object(x.dwell) && Object.entries(x.dwell).every(([k, v]) => station(+k) && whole(v, 0, 600))))
-    && lengths(x);
-  const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && (x as unknown[]).length <= (line.ring ? RING_SERVICES : MAX_SERVICES) && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
+    && lengths(x) && (x.mate === undefined || (typeof x.mate === 'string' && !!line.parent));
+  const services = (x: unknown): boolean => list(x, service) && (x as unknown[]).length > 0 && kindsIn(x as Service[]) <= (line.ring ? RING_SERVICES : MAX_SERVICES) && (x as Service[]).every((s) => !s.mate || paired(line, x as Service[], s)) && new Set((x as Service[]).map((s) => s.id)).size === (x as unknown[]).length;
   /** 各時段的班次：時段與車種都要存在。開局班表會替還沒加開的車種先留班次，所以預設的車種也算 */
   const times = (x: unknown, ids: string[]): boolean => object(x) && Object.entries(x).every(([id, own]) => PERIODS.some((p) => p.id === id && id !== 'am') && object(own)
     && Object.entries(own).every(([k, v]) => (ids.includes(k) || k in templates) && whole(v, 0, 40)));

@@ -1,5 +1,6 @@
 import type { LineDef, Template } from '../data/line.ts';
 import { MAX_SERVICES } from './edit.ts';
+import { kindsIn } from './mates.ts';
 import type { Hardware, Plan, Service } from './types.ts';
 
 /** 第幾級做完以後，支線可以接進來；沒有分成兩份的路線是 null */
@@ -17,7 +18,7 @@ export function joinPlan(def: LineDef, p: Plan): Plan {
   if (!def.early || reaches(def, p)) return p;
   const old = def.early.templates as Record<string, Omit<Service, 'id'>>, own = def.level.start, fresh = own.services.filter((s) => endsOf(def).includes(s.to) && !p.services.some((v) => v.id === s.id));
   const longer = p.services.map((s) => { const k = s.id.replace(/\d+$/, '') as Template, t = def.templates[k as keyof LineDef['templates']]; return t && old[k] && t.to !== old[k].to && s.to === old[k].to ? { ...s, to: t.to, skip: t.skip } : s; });
-  return { ...p, services: [...longer, ...(longer.some((s) => endsOf(def).includes(s.to)) ? [] : fresh.slice(0, Math.max(0, MAX_SERVICES - longer.length)))], hardware: { ...p.hardware, points: { ...own.hardware.points, ...p.hardware.points } } };
+  return { ...p, services: [...longer, ...(longer.some((s) => endsOf(def).includes(s.to)) ? [] : fresh.slice(0, Math.max(0, MAX_SERVICES - kindsIn(longer))))], hardware: { ...p.hardware, points: { ...own.hardware.points, ...p.hardware.points } } };
 }
 
 /** 不能改建的路線：舊進度的軌道換成開局的樣子。已經相同就不變 */

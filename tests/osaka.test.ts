@@ -5,7 +5,12 @@ import { judge } from '../src/core/goals.ts';
 import { figuresOf, ringExtras } from '../src/core/ringGoals.ts';
 import type { Line } from '../src/core/types.ts';
 import { PARENT, ROWS } from '../tools/forecast/JO.rows.ts';
-import { canon, gapsOf, isSlots, JO, planFrom, planOf, readSlots, ROUND } from '../src/data/lines/JO.ts';
+import { canon, gapsOf, isSlots, JO, KINDS, planFrom, planOf, readSlots, ROUND, ROUTES, runsAt, type Kind } from '../src/data/lines/JO.ts';
+import { LINES } from '../src/data/lines/index.ts';
+import { openTask } from '../src/data/taskFile.ts';
+import { TASKS } from '../src/data/tasks.ts';
+import { newLine, parseBox } from '../src/ui/box.ts';
+import { onRoute } from '../src/core/route.ts';
 
 const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
 /** 某個時段的一輪：判定、數字與進階要求 */
@@ -56,4 +61,21 @@ describe.each([12, 30])('旅行距離改成 %i 公里', (far) => {
     for (const [s, n] of [['LLLLW', 1], ['LLLNN', 2], ['ALLLN', 4], ['ALLLW', 4], ['ANLLL', 4]] as const) { const { v, f } = run(s, 'am', false, at(8)); expect(v.blocked).toBeNull(); expect(v.achieved, `${s} ${JSON.stringify(f)}`).toBeGreaterThanOrEqual(n); }
     for (const s of ['LLWXX', 'LLNXX', 'ALLXX']) { const { v, f } = run(s, 'pm', false, at(18)); expect(v.achieved, `${s} ${JSON.stringify(f)}`).toBe(1); }
   }, 60000);
+});
+describe('大阪的沙盒與題目', () => {
+  const { slots: _, ...none } = JO.level.start, box = (p: unknown) => parseBox(JSON.stringify({ kind: 'bypass-sandbox', v: 1, lines: { JO: { ...newLine(JO), slots: [p, null, null] } } })).lines.JO!.slots[0];
+  it('沙盒存檔只看五格，時刻重新排；格子寫壞的換成開局', () => {
+    const p = planFrom({ am: 'WWWWW', pm: 'LXXNX', stop: true });
+    expect(box({ ...p, services: JO.level.start.services })).toEqual(p);
+    for (const bad of [none, { ...p, slots: { am: 'LLLLZ', pm: 'LLLLL' } }, { ...p, slots: { am: 'XXXXX', pm: 'LLLLL' } }]) expect(box(bad)).toEqual(JO.level.start);
+    expect(newLine(JO).pin).toBe('change');
+  });
+  it('早上與晚上各跑自己的五格', () => { const p = planFrom({ am: 'LLLLW', pm: 'LLNXX' }), am = runsAt(p, 'am'), pm = runsAt(p, 'pm'); expect(am.services.some((s) => s.id === 'W')).toBe(true); expect(pm.services.some((s) => s.id === 'N')).toBe(true); expect(pm.services.some((s) => s.id === 'W')).toBe(false); expect(runsAt(LINES.R!.level.start, 'am')).toEqual(LINES.R!.level.start); });
+  it('題目只收早上與晚上，也只收環狀線的要求', () => {
+    const t = JSON.parse(JSON.stringify(TASKS.find((x) => x.line === 'JO')!)), r = openTask({ ...t, start: { ...t.start, services: t.answer.services } }); if ('error' in r) throw new Error(r.error);
+    expect(r.task.start).toEqual(JO.level.start);
+    for (const x of [{ period: 'noon' }, { needs: [{ kind: 'wait', max: 3 }] }, { start: none }]) expect(openTask({ ...t, ...x })).toHaveProperty('error');
+    expect(openTask({ ...JSON.parse(JSON.stringify(TASKS[0])), needs: [{ kind: 'change', max: 3 }] })).toHaveProperty('error');
+  });
+  it('看哪一條線：一直繞的車只算環，開去郊外的車只算那一條', () => { const on = (k: Kind) => ROUTES.filter((r) => onRoute(JO.line, KINDS[k], r.end)).map((r) => r.code).join(''); expect(on('L')).toBe('O'); expect(on('W')).toBe('R'); expect(on('N')).toBe('Q'); expect(on('S')).toBe('P'); });
 });

@@ -1,11 +1,12 @@
 import { BOX, fleetRange, type Tune } from '../core/box.ts';
 import { checks, object, whole } from '../core/check.ts';
 import { awake } from '../core/day.ts';
-import { breaks, NEEDS, TASK, type Limits, type Need, type Task } from '../core/task.ts';
+import { breaks, kindsOf, RING_PERIODS, TASK, type Limits, type Need, type Task } from '../core/task.ts';
 import type { Plan } from '../core/types.ts';
 import { LIMITS, openDraft } from './file.ts';
 import type { LineDef, LineId } from './line.ts';
 import { baseOf, LINES } from './lines/index.ts';
+import { fromSlots } from './lines/JO.ts';
 import { isOwn, type OwnId } from './network.ts';
 import { ownLine, revOf, SHOP, type Draft } from './own.ts';
 import { PERIODS, type PeriodId } from './periods.ts';
@@ -24,17 +25,18 @@ export function openTask(x: unknown): { task: Task; def: LineDef } | { error: st
   let def: LineDef, draft: Draft | undefined;
   if (object(x.draft)) { const r = openDraft(x.draft); if ('error' in r) return r; draft = taskDraft(r.draft!); def = ownLine(draft); }
   else { if (typeof x.line !== 'string' || isOwn(x.line) || !Object.hasOwn(LINES, x.line)) return { error: '這一題用的路線，這個版本還沒有。請重新整理頁面再試。' }; def = baseOf(x.line as LineId, x.joined === true); }
-  const { tune: t, limits: l, needs } = x, n = def.line.stations.length, inside = (v: unknown, r: { min: number; max: number }): v is number => typeof v === 'number' && v >= r.min && v <= r.max;
+  const { ring } = def.line, /** 環狀線的班表由五格重新排 */ read = (p: unknown): Plan | null => (!checks(def).plan(p) ? null : ring ? fromSlots(p as Plan) : awake(p as Plan)), { tune: t, limits: l, needs } = x, n = def.line.stations.length, inside = (v: unknown, r: { min: number; max: number }): v is number => typeof v === 'number' && v >= r.min && v <= r.max;
   if (!object(t) || !inside(t.people, BOX.people) || !whole(t.fleet, fleetRange(def).min, fleetRange(def).max) || !object(t.stations) || !Object.entries(t.stations).every(([i, v]) => whole(+i, 0, n - 1) && inside(v, BOX.station))) return no('條件');
   if (!object(l) || !(l.fund === null || whole(l.fund, 0, 999)) || typeof l.passing !== 'boolean' || typeof l.services !== 'boolean') return no('限制');
-  if (!Array.isArray(needs) || !needs.length || needs.length > TASK.needs || new Set(needs.map((v) => object(v) && v.kind)).size !== needs.length || !needs.every((v) => object(v) && Object.hasOwn(NEEDS, String(v.kind)) && (v.kind !== 'wait' || def.meets) && inside(v.max, { min: 0, max: 999 }))) return no('要求');
-  if (!PERIODS.some((p) => p.id === x.period)) return no('時段');
-  const { plan } = checks(def); if (!plan(x.start)) return no('開局');
+  const kinds: string[] = [...kindsOf(def), 'crowd'];
+  if (!Array.isArray(needs) || !needs.length || needs.length > TASK.needs || new Set(needs.map((v) => object(v) && v.kind)).size !== needs.length || !needs.every((v) => object(v) && kinds.includes(v.kind as string) && inside(v.max, { min: 0, max: v.kind === 'change' || v.kind === 'thrown' ? 99999 : 999 }))) return no('要求');
+  if (!PERIODS.some((p) => p.id === x.period) || (ring && !RING_PERIODS.includes(x.period as PeriodId))) return no('時段');
+  const start = read(x.start); if (!start) return no('開局');
   const task: Task = {
-    id: x.id, title: x.title, text: x.text, author: x.author as string, line: def.id, ...(draft && { draft }), ...(def.early && { joined: true as const }), tune: { people: t.people, fleet: t.fleet, stations: t.stations as Tune['stations'] }, start: awake(x.start as Plan), period: x.period as PeriodId,
+    id: x.id, title: x.title, text: x.text, author: x.author as string, line: def.id, ...(draft && { draft }), ...(def.early && { joined: true as const }), tune: { people: t.people, fleet: t.fleet, stations: t.stations as Tune['stations'] }, start, period: x.period as PeriodId,
     limits: { fund: l.fund as Limits['fund'], passing: l.passing, services: l.services }, needs: needs.map((v: Need) => ({ kind: v.kind, max: v.max })),
   };
-  if (x.answer !== undefined) { if (!plan(x.answer) || breaks(def, task, x.answer as Plan)) return no('解法'); task.answer = awake(x.answer as Plan); }
+  if (x.answer !== undefined) { const answer = read(x.answer); if (!answer || breaks(def, task, answer)) return no('解法'); task.answer = answer; }
   return { task, def };
 }
 export function readTaskFile(text: string): ReturnType<typeof openTask> {

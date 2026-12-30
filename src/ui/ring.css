@@ -50,6 +50,7 @@
 .cell5 b{font-size:18px;line-height:1.25;font-weight:800}.cell5 small{font-size:12px;line-height:1.35}
 .cell5 .no{position:absolute;right:9px;top:6px;font-size:12px;font-weight:700}
 .cell5.gap{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--rule)}
+.cell5.pale{opacity:.35}.cell5.pale:is(:hover,:focus-visible){opacity:1}
 .cell5.held{z-index:2;cursor:grabbing;box-shadow:0 8px 20px #0005}
 .cell5.hint5{animation:pulse 1.6s ease-in-out infinite}
 .cells .away{margin:0}
@@ -73,3 +74,17 @@
 /* 天色和其他路線的「路線」畫面相同 */
 .app.ringed{background:linear-gradient(#DDEDF9,#fff 62%)}.app.ringed[data-period=pm]{background:linear-gradient(#D9D8EC,#FBE9DD 48%,#fff 82%)}
 .ringed main:has(.ring){background:none}.ringed .dock{background:#fff}
+/* 樂園打烊：兩個月台、兩種派法、預備車 */
+.closing{display:grid;grid-template-columns:minmax(200px,1.1fr) 1fr 1fr minmax(130px,.6fr);gap:10px 14px;padding:14px 28px}
+.gauges{display:grid;gap:10px;align-content:center}
+.gauge5{display:grid;grid-template-columns:1fr auto;gap:3px 10px;align-items:baseline}.gauge5 b{font-size:18px}.gauge5 small{font-size:12px;font-weight:400}
+.gauge5 i{grid-column:1/-1;height:10px;border-radius:5px;background:var(--fill);overflow:hidden}.gauge5 em{display:block;height:100%;background:var(--ink)}
+.gauge5.over b{color:var(--out)}.gauge5.over em{background:var(--r3)}
+.go5{display:grid;gap:3px;align-content:center;min-height:96px;padding:10px 14px;border-radius:var(--r);background:var(--ink);color:#fff;text-align:left}
+.go5 b{font-size:20px;line-height:1.25}.go5 small{font-size:12.5px;line-height:1.4}.go5 span{font-size:var(--t-note);font-weight:700}
+.go5:disabled{background:var(--fill);color:var(--ink);opacity:.75;cursor:default}
+.yard5 h3{margin:0;font-size:var(--t-note)}.yard5 ul{list-style:none;display:grid;gap:3px;margin:4px 0 0;padding:0;font-size:12.5px}
+.yard5 li{padding:1px 8px;border-radius:var(--r);background:var(--fill);color:var(--mute);min-height:20px}.yard5 .on{background:var(--ink);color:#fff}
+.closing-name{display:grid;align-content:center;padding:0 4px}.closing-name b{font-size:20px}.closing-name span{font-size:var(--t-note)}
+.folk5{pointer-events:none}.folk5 rect{fill:var(--ink)}.rs .folk5 text{fill:#fff;stroke:none;font-size:13.5px;font-weight:800}.folk5.over rect{fill:var(--r3)}
+@media(max-width:900px){.closing{grid-template-columns:1fr 1fr;padding:8px 12px;gap:8px}.gauges,.yard5{grid-column:1/-1}.gauges{grid-template-columns:1fr 1fr}.gauge5{grid-template-columns:1fr}.go5{min-height:84px;padding:8px 10px}.go5 b{font-size:17px}.yard5{display:flex;align-items:center;gap:10px}.yard5 ul{display:flex;flex-wrap:wrap;margin:0}.closing-name b{font-size:17px}}

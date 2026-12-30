@@ -1,7 +1,7 @@
 import { Info } from './Info.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HOUR } from '../core/params.ts';
-import { play } from './sound.ts';
+import { play, swing } from './sound.ts';
 import { setPlaying, setRate, setTime, useClock, usePlaying, useRate, useSkim, useTime } from './clock.ts';
 import { PauseIcon, PlayIcon } from './icons.tsx';
 
@@ -40,6 +40,12 @@ export function useClash(id: string, at: number[] | null): Burst | null {
     else if (at.length) { setBurst(null); if (!was.at.length) play('warn'); }
   }, [id, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return burst;
+}
+
+/** 最擠的地方變鬆還是變擠，用聲音說。id 換了（換時段、進疏運）就重新開始比 */
+export function useSwing(id: string, v: number | null) {
+  const old = useRef<{ id: string; v: number } | null>(null);
+  useEffect(() => { if (v === null) return; const was = old.current; old.current = { id, v }; if (was?.id === id) swing(was.v, v); }, [id, v]);
 }
 
 /** 混雜率跟著月台上的人一起降下來，到慶祝時才停 */

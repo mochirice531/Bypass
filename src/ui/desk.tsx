@@ -13,6 +13,7 @@ import type { Theme } from '../theme.ts';
 import { PICT, type BoardItem } from './Board.tsx';
 import { DwellInfo, Effect, SectionInfo, TrainInfo } from './Cards.tsx';
 import { Clock, PlayButton, RateButton } from './Chrome.tsx';
+import { live, rushing, usePlaying } from './clock.ts';
 import type { Crowd } from './DayStrip.tsx';
 import { LineKey, type conflictSummary } from './Diagram.tsx';
 import { SectionGear } from './Hardware.tsx';
@@ -20,11 +21,13 @@ import { ArrowIcon, ClockIcon, DiagramIcon, HardIcon, MenuIcon, PlatformIcon, Ro
 import { useLine, useTheme } from './line.ts';
 import { LineView, type Mode, type Pick } from './LineView.tsx';
 import { PlatformView } from './Platform.tsx';
-import { FOLK, readPref, savePref } from './prefs.ts';
+import { AMBIENT, FOLK, readPref, savePref } from './prefs.ts';
 import { cityNow, download, importSave } from './save.ts';
-import { isMuted, play, setMuted } from './sound.ts';
+import { arrive, crowd, isMuted, play, setMuted } from './sound.ts';
 import type { Day, Evaluated } from './useEvaluation.ts';
 import type { Surge, SurgeActs } from './useSurge.ts';
+
+const FILL = 900; // 【月台等幾人時，人聲最大】
 
 /** 主線、沙盒與大阪環狀線的主畫面共用的部分：版面、按鍵、改班表與設施的動作、頁首頁尾、字卡 */
 
@@ -100,7 +103,7 @@ export const worksOf = (line: Line, edit: Edit, build: (fn: (h: Hardware) => Har
   /** sec 是 null 時改回自動 */ dwell: (id: string, at: number[], sec: number | null) => edit((p) => ({ ...p, services: p.services.map((s) => { if (s.id !== id) return s; const dwell = { ...s.dwell }; for (const i of at) if (sec === null) delete dwell[i]; else dwell[i] = sec; return { ...s, dwell }; }) })),
 });
 /** 共用軌道的線：正在看開往哪一站的那一條，null 是全部一起看。只影響畫面，不影響班表 */
-export function useGaze({ line, routes }: LineDef, plan: Plan, off: boolean, onSelect: (id: string) => void, hide: () => void) {
+export function useGaze({ line, routes }: { line: Line; routes?: LineDef['routes'] }, plan: Plan, off: boolean, onSelect: (id: string) => void, hide: () => void) {
   const [gaze, setGaze] = useState<number | null>(null), route = off ? undefined : routes?.find((r) => r.end === gaze);
   const watch = (end: number | null) => { play('tap'); hide(); setGaze(end); const own = end !== null && plan.services.find((s) => onRoute(line, s, end)); if (own) onSelect(own.id); };
   return { gaze, route, watch };
@@ -167,6 +170,21 @@ export function Details({ pop, plan, partPlan, part, shown, now, dir, tools, lef
 export function useSoundItem(): BoardItem {
   const [quiet, setQuiet] = useState(isMuted);
   return { icon: quiet ? PICT.mute : PICT.sound, name: `音效：${quiet ? '關' : '開'}`, en: quiet ? 'Sound Off' : 'Sound On', pressed: !quiet, act: () => { setMuted(!quiet); setQuiet(!quiet); } };
+}
+/** 站內聲音的開關 */
+export function useAmbient(): [boolean, BoardItem] {
+  const [ambient, setAmbient] = useState(() => readPref(AMBIENT, true));
+  return [ambient, { icon: PICT.bell, name: `站內聲音：${ambient ? '開' : '關'}`, en: 'Station Sounds', pressed: ambient, act: () => { setAmbient(!ambient); savePref(AMBIENT, !ambient); } }];
+}
+/** 聽 i 這一站：列車進站；ambient 時再加上月台的人聲與關門聲 */
+export function useStation(on: boolean, ambient: boolean, dir: Dir, i: number | null) {
+  const moving = usePlaying();
+  useEffect(() => {
+    if (!on || !moving || i === null) return;
+    live.onArrive = (d, k) => { if (d === dir && k === i && !rushing()) arrive(ambient); };
+    const id = ambient ? setInterval(() => crowd(0.18 + 0.32 * Math.min(1, live.waiting(dir, i) / FILL)), 400) : 0;
+    return () => { live.onArrive = null; if (id) { clearInterval(id); crowd(0); } };
+  }, [on, ambient, moving, dir, i]);
 }
 /** 各站人數的開關 */
 export function useFolk(): [boolean, BoardItem] {

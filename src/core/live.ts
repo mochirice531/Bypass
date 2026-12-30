@@ -300,8 +300,8 @@ export class Live {
 }
 
 /** 直通車到跨線的站就離開這條線；反方向從那裡開進來 */
-export const crosses = (r: Pick<Ride, 'service' | 'dir'>) => !!r.service.link && r.dir < 0;
-const joins = (r: Pick<Ride, 'service' | 'dir'>) => !!r.service.link && r.dir > 0;
+export const crosses = (r: Pick<Ride, 'dir' | 'stay'>) => r.stay !== undefined && r.dir < 0;
+const joins = (r: Pick<Ride, 'dir' | 'stay'>) => r.stay !== undefined && r.dir > 0;
 
 /** 掉頭要幾秒 */
 export const backOf = (t: Pick<Turning, 'ride'>) => t.ride.turn?.secs ?? PARAMS.turnback;

@@ -1,9 +1,11 @@
 import type { LineDef, LineId } from '../data/line.ts';
 import { periodOf, type PeriodId } from '../data/periods.ts';
 import type { Draft } from '../data/own.ts';
-import { show, tuned, unitText, type Pin, type Tune } from './box.ts';
-import { crowdOf, planAt } from './day.ts';
+import { runsAt } from '../data/lines/JO.ts';
+import { said, show, tuned, unitText, type Pin, type Tune } from './box.ts';
+import { crowdOf } from './day.ts';
 import { judge, waitOf } from './goals.ts';
+import { figuresOf } from './ringGoals.ts';
 import { spentOn, works } from './trust.ts';
 import type { Plan, Result } from './types.ts';
 
@@ -15,7 +17,7 @@ export const TASK = {
   clue: 3, // 【交卷幾次沒過，可以看出題者用了多少】
   answer: 5, // 【交卷幾次沒過，可以看完整解法】
 };
-export type NeedKind = Extract<Pin, 'crowd' | 'far' | 'wait' | 'fleet'>;
+export type NeedKind = Exclude<Pin, 'fund'>;
 export interface Need { kind: NeedKind; max: number }
 export interface Limits { /** 比開局多用幾億；null 是不限 */ fund: number | null; /** 不能新蓋待避線與增建軌道 */ passing: boolean; /** 不能加新的車種 */ services: boolean }
 export interface Task {
@@ -36,12 +38,20 @@ export function breaks(def: LineDef, t: Pick<Task, 'start' | 'limits'>, p: Plan)
   if (limits.fund !== null && spent > limits.fund) return limits.fund ? `這一題最多用 ${limits.fund} 億，這樣要 ${spent} 億。` : '這一題不能蓋任何設施。';
   return null;
 }
-export const NEEDS: Record<NeedKind, string> = { crowd: '最擠', far: '遠程旅客', wait: '轉乘平均等', fleet: '車輛' };
+export const NEEDS: Record<NeedKind, string> = { crowd: '最擠', far: '遠程旅客', wait: '轉乘平均等', fleet: '車輛', change: '要換車', thrown: '被甩出去', small: '三個小站' };
+/** 環狀線與其他路線各看哪些數字 */
+export const kindsOf = (def: LineDef): NeedKind[] => (def.line.ring ? ['change', 'crowd', 'thrown', 'small', 'far', 'fleet'] : [def.meets ? 'wait' : 'crowd', 'far', 'fleet']);
+export const needName = (def: LineDef, period: PeriodId, kind: NeedKind) => (kind === 'far' ? def.levelOf(period).far.label : NEEDS[kind]);
+/** 環狀線的班表，早上與晚上才分得出來 */
+export const RING_PERIODS: PeriodId[] = ['am', 'pm'];
 /** def 是套用條件後的路線 */
-export function valueOf(def: LineDef, period: PeriodId, kind: NeedKind, r: Result): number { return kind === 'crowd' ? crowdOf(r) : kind === 'far' ? r.farMin : kind === 'wait' ? waitOf(def.lineOf(period), r) : r.fleet; }
+export function valueOf(def: LineDef, period: PeriodId, kind: NeedKind, r: Result): number {
+  if (def.line.ring) { const f = figuresOf(def.lineOf(period), def.levelOf(period), r); return kind === 'fleet' ? r.fleet : kind === 'crowd' ? f.peak : kind === 'wait' ? 0 : f[kind]; }
+  return kind === 'crowd' ? crowdOf(r) : kind === 'far' ? r.farMin : kind === 'wait' ? waitOf(def.lineOf(period), r) : r.fleet;
+}
 /** 和畫面上看到的數字比，不看四捨五入前的小數 */
 export const met = (n: Need, v: number) => +show(n.kind, v) <= n.max;
-export const needText = (n: Need, def: LineDef, period: PeriodId) => `${n.kind === 'far' ? def.levelOf(period).far.label : NEEDS[n.kind]} ${show(n.kind, n.max)}${unitText(n.kind, def.line)}以下`;
+export const needText = (n: Need, def: LineDef, period: PeriodId) => `${needName(def, period, n.kind)} ${said(n.kind, n.max)}${unitText(n.kind, def.line)}以下`;
 
 export interface Marked { /** 班表不能開，或違反限制 */ blocked: string | null; values: { need: Need; value: number; ok: boolean }[]; passed: boolean }
 export function mark(def: LineDef, t: Task, plan: Plan, e: { plan: Plan; result: Result }): Marked {
@@ -50,7 +60,7 @@ export function mark(def: LineDef, t: Task, plan: Plan, e: { plan: Plan; result:
   return { blocked, values, passed: !blocked && values.every((x) => x.ok) };
 }
 /** 出題者用了多少，給解不開的人看 */
-export const clueOf = (def: LineDef, t: Task, r: Result) => ({ fleet: r.fleet, works: works(def.line, t.start.hardware, t.answer!.hardware), services: planAt(t.answer!, t.period).services.length });
+export const clueOf = (def: LineDef, t: Task, r: Result) => ({ fleet: r.fleet, works: works(def.line, t.start.hardware, t.answer!.hardware), services: runsAt(t.answer!, t.period).services.length });
 /** 不能改建的路線，以前出的題目如果可以蓋設施，照題目的 */
 export const looseFor = (base: LineDef, t: Pick<Task, 'limits'>): LineDef => (base.level.fixed && t.limits.fund !== 0 ? { ...base, level: { ...base.level, fixed: undefined } } : base);
 export const taskLine = (base: LineDef, t: Pick<Task, 'tune'>) => tuned(base, t.tune);
