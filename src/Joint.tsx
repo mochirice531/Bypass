@@ -60,7 +60,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
     {j && !desk && <Other j={j} k={otherOf(j.at)} onLook={() => acts.look(otherOf(j.at))} />}
     <main ref={main}>
       <div className="stage" style={{ '--w': `${size.width}px` } as React.CSSProperties}>
-        {!j ? <p className="wait" role="status">{halt ?? '正在計算兩條線的班表。'}</p>
+        {!j ? <p className={`wait ${halt ? '' : 'late'}`} role="status">{halt ?? '正在計算兩條線的班表。'}</p>
           : desk ? <Desk {...{ e, j, acts }} />
             : <LineContext value={LINES[j.sides[j.at].id]!}><PlatformView key={`${j.at}${j.round}`} ev={view!} width={size.width} room={size.tall - (j.bound[j.at] ? 356 : 300)} />
               <div className="panel"><Heading j={j} acts={acts} /><SurgePanel key={j.at} ev={view!} acts={acts} width={size.width} /></div></LineContext>}

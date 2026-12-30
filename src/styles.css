@@ -214,6 +214,8 @@ footer{flex:none;background:var(--line);color:var(--on-line);display:flex;align-
 .goals .lost{text-decoration:line-through;opacity:.6}
 .goals .got{font-weight:800}
 .check{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:square}
+/* 【等半秒才寫「正在計算」】多半更快就算完，寫了只會閃一下 */
+.late{animation:late 0s .5s both}@keyframes late{from{opacity:0}to{opacity:1}}
 dl{display:flex;align-items:flex-end;gap:0 24px;white-space:nowrap;font-variant-numeric:tabular-nums}
 dt{font-size:var(--t-note);line-height:1.3}footer dt{margin-bottom:4px}
 dd{height:30px;font-size:var(--t-title);font-weight:700;line-height:30px}

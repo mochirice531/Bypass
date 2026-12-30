@@ -41,10 +41,12 @@ export interface Hint {
   /** 新手教學的下一步：還沒做到就會再出現，不記進「看過的提示」 */
   step?: true;
 }
+/** 【停手幾秒後指出下一步】太短會打斷剛按下的動作，太長會以為沒有下一步 */
+const SOON = 0.8;
 const calm = (n: Now) => !n.surge;
 const opening = (n: Now) => calm(n) && n.best === 0 && !n.short && n.full > 0, begun = (n: Now) => n.best > 0 || n.short;
 export const HINTS: Hint[] = [
-  { id: 'rate', target: 'rate', title: '混雜率 {rate}%', more: '100% 是剛好載滿，越大越擠。先降到 180%', tour: true, look: true, mode: 'route', idle: 1.6, ready: opening, done: begun },
+  { id: 'rate', target: 'rate', title: '混雜率 {rate}%', more: '100% 是剛好載滿，越大越擠。先降到 180%', tour: true, look: true, mode: 'route', idle: SOON, ready: opening, done: begun },
   { id: 'jam', target: '[data-spot="{spot}"]', title: '{name}塞爆了', more: '車太滿，每小時約 {left} 人上不了車', tour: true, look: true, mode: 'route', ready: (n) => opening(n) && n.jam, done: begun },
   { id: 'system', target: 'mode-system', title: '人太多，就改班表', more: '上面的按鈕能切換畫面，「運行系統」用來改班表', act: '運行系統', tour: true, mode: 'route', ready: opening, done: begun },
   { id: 'short', target: 'add-short', title: '先加開區間車', more: '只跑最擠的那一段，車來得更密', act: '加開區間車', tour: true, mode: 'system', ready: opening, done: begun },
@@ -76,9 +78,9 @@ export interface Course {
   loops: number; /** 正打開哪一站的面板 */ open: number | null; /** 打開的那一站有待避線 */ built: boolean;
   names: { site: string; fleet: string; /** 最擠的那一段 */ busy?: string; /** 現在的混雜率 */ rate?: number };
 }
-const step = (target: string, title: string, more: string, rest: Partial<Hint> = {}): Hint => ({ id: 'step', target, title, more, idle: 1.2, step: true, ready: () => true, ...rest });
+const step = (target: string, title: string, more: string, rest: Partial<Hint> = {}): Hint => ({ id: 'step', target, title, more, idle: SOON, step: true, ready: () => true, ...rest });
 /** 編排班表的一步：照亮那種車的 ＋ 或 − */
-const tap = (target: string, title: string, more: string, idle = 1.2) => step(target, title, more, { mode: 'system', idle });
+const tap = (target: string, title: string, more: string, idle = SOON) => step(target, title, more, { mode: 'system', idle });
 const NAME = { full: '全程車', short: '區間車', express: '快車' };
 /**
  * 新手教學的下一步。畫面下方沒有提示條，所以每一步都直接照亮要按的按鈕或車站。

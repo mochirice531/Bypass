@@ -13,6 +13,7 @@ import { JUNCTIONS, type Junction } from '../data/junctions.ts';
 import { awake } from '../core/day.ts';
 import type { Through } from '../core/through.ts';
 import type { Record1 } from './Surge.tsx';
+import { readPref, SKIP } from './prefs.ts';
 
 /** 一條路線的進度 */
 export interface Progress {
@@ -166,7 +167,9 @@ export function learnedOf(of: (id: SystemId) => CitySave): boolean {
   const [home] = SYSTEM_IDS, first = SYSTEMS[home].first, p = of(home).lines[first];
   return SYSTEM_IDS.some((s) => Object.keys(of(s).lines).some((id) => id !== first)) || (!!p && (p.all || Object.keys(p.records).length > 0 || p.best >= LINES[first]!.course.goals.length));
 }
-export const learned = () => learnedOf(saveOf);
+/** 按了「跳過教學」。不算學完，主選單仍留著教學的入口 */
+export const skipped = () => saving && readPref(SKIP, false) && !learnedOf(saveOf);
+export const learned = () => learnedOf(saveOf) || skipped();
 export const saw = (id: string) => { if (!city.seen.includes(id)) keep({ seen: [...city.seen, id] }); };
 
 /** 這條路線自己的目標與任務拿到的額度 */

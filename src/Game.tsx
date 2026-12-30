@@ -753,7 +753,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
         <div className="status rest" role="status">{trouble ? <><span className="warn">{periodOf(trouble).name}的班表還不能開，路線上照上一版行駛。</span><button className="txt fwd" onClick={() => tuneAt(trouble)}>去處理<NextIcon /></button></> : need ? <><span className="warn">{need.message}</span><button className="txt" onClick={openCross}>看直通車</button></> : farDown ? <><span className="warn">{farDef!.line.name}{farDown.why ? `：${farDown.why}` : `${farDown.text}。`}</span><button className="txt" onClick={openCross}>看直通車</button></> : <button className="txt" onClick={() => go('system')}>改班表</button>}</div>
       ) : hush ? null : (
         <div className={`status ${trouble ? 'blocked' : ''}`} role="status">
-          <span><Say text={note || (error ? '計算發生錯誤，請用選單復原上一步。' : wave ? (show.current < 3000 ? '新班表上路。' : '新班表上路，看看月台。') : guide?.text ?? '正在計算班表。')} /></span>
+          <span className={!note && !error && !wave && (guide?.text ?? '正在計算').startsWith('正在計算') ? 'late' : undefined}><Say text={note || (error ? '計算發生錯誤，請用選單復原上一步。' : wave ? (show.current < 3000 ? '新班表上路。' : '新班表上路，看看月台。') : guide?.text ?? '正在計算班表。')} /></span>
           {note ? <button className="txt" onClick={() => setNote('')}>知道了</button> : !error && !wave && guide?.act && <button className={`txt ${guide.pulse ? 'pulse' : ''} ${guide.go ? 'fwd' : ''}`} disabled={pending} onClick={guide.act}>{guide.label}{guide.go && <NextIcon />}</button>}
         </div>
       )}
