@@ -28,7 +28,8 @@ import { Diagram, joinsOf, LineKey } from './ui/Diagram.tsx';
 import { LongTrains, Signals, SectionGear } from './ui/Hardware.tsx';
 import { ArrowIcon, ClockIcon, Coin, DiagramIcon, HardIcon, MenuIcon, NextIcon, PlatformIcon, RouteIcon, Say, SystemIcon } from './ui/icons.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
-import { branchStarts, colOf, LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
+import { LineView, type Mode, type Pick, type Strip } from './ui/LineView.tsx';
+import { lookTo, NARROW } from './ui/shape.ts';
 import { Meets } from './ui/Meets.tsx';
 import { keepOwn, ownItem } from './ui/own.ts';
 import { Poster } from './ui/Poster.tsx';
@@ -155,8 +156,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
     if (!flow || flow === live.flow) return;
     if (!running.current) {
       running.current = true; restartFlow(flow, 24 * 60); setPlaying(!calm);
-      const s = branchStarts(line), i = line.parent && el.clientWidth < 900 ? forksOf(line)[0] : shown?.result.peak?.section ?? 0;
-      el.scrollLeft = ((colOf(s, i) + 0.5) / (line.stations.length + s.length)) * el.scrollWidth - el.clientWidth / 2;
+      lookTo(el, line.parent && el.clientWidth < 900 ? forksOf(line)[0] : (shown?.result.peak?.section ?? 0) + 1, { center: true });
     } else if (jump.current) { jump.current = false; restartFlow(flow); } else changeFlow(flow, 0, 2600); // 切換三格時，列車馬上照那一份跑
   }, [...ready, verdicts]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -197,7 +197,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
   const enter = () => { if (!ready1) return; setPop(null); setNote(''); setDiagram(false); enterSurge(ready1, mode, kept.current?.key === eventKey ? kept.current.v : undefined); box.current!.scrollTop = 0; };
   const leave = () => { const v = leaveSurge(); if (v) kept.current = { key: eventKey, v }; setPop(null); };
   const scene = ev ? (ev.phase !== 'plan' && look === 'platform' ? 'platform' : 'track') : null;
-  useLayoutEffect(() => { const el = box.current!; if (scene === 'track') { const s = branchStarts(line); el.scrollLeft = ((colOf(s, ev!.base.event.place) + 0.5) / (line.stations.length + s.length)) * el.scrollWidth - el.clientWidth / 2; } }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const el = box.current!; if (scene === 'track' && el.clientWidth >= NARROW) lookTo(el, ev!.base.event.place, { center: true }); }, [scene]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 畫面 ----
   const crowds = useMemo(() => HOURS.map((h): Crowd | null => { const e = day.view(slotOf(h)); if (!e) return null; const v = crowdBy(e.result), up = lineAt(h).peakDir < 0; return { in: up ? v[0] : v[1], out: up ? v[1] : v[0] }; }), ready); // eslint-disable-line react-hooks/exhaustive-deps
@@ -254,7 +254,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
           <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={pop?.kind === 'menu'} onClick={(e) => open({ kind: 'menu' }, e.currentTarget)}><MenuIcon /></button>
         </div>
       </header>
-      {tips && <div className="tips"><ol><li>「運行系統」可以改多久一班、停哪些站</li><li>下面的色帶越黑，那一段越擠</li><li>要求寫在最下面，都做到就按「交卷」</li></ol><button className="txt on" onClick={() => setTips(false)}>知道了</button></div>}
+      {tips && <div className="tips"><ol><li>「運行系統」可以改多久一班、停哪些站</li><li>灰色的格子越黑，那一段越擠</li><li>要求寫在最下面，都做到就按「交卷」</li></ol><button className="txt on" onClick={() => setTips(false)}>知道了</button></div>}
       <main ref={box} onScroll={() => { if (pop) setPop(null); }}>
         <div className={`stage ${diagram && !ev ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
           {ev ? <>
@@ -263,7 +263,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
           </> : diagram ? part && <>
             <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : part.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />{part.result.conflicts.length > hits && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {part.result.conflicts.length - hits} 處</button>}</div>
             <Diagram line={line} shown={part} dir={dir} width={width} />
-          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} />}
+          </> : <LineView {...{ theme, mode, dir, width, marks }} showCrowd={showCrowd && !meeting} line={cur} plan={partPlan} shown={seen} flow={folk || (tab === 'set' && width >= 700) ? counts : null} room={tall - below} onPick={open} onToggleStop={tapStop} onLane={tapLane} strip={mode !== 'route' ? strip : 'crowd'} onStrip={setStrip} onFillDwell={fillDwell} tools={ALL} below={tab === 'system' ? '看班表' : tab === 'hard' ? '看額度' : tab === 'set' ? '看條件' : undefined} />}
           {!ev && !diagram && tab === 'system' && <div className="panel system">
             {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
             <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。</> : `點車站加入或取消停靠，最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</p>

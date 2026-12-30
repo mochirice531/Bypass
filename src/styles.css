@@ -39,6 +39,10 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .stripbar{position:absolute;left:0;width:100%;pointer-events:none}
 .stripbar>div{position:sticky;left:16px;width:max-content;max-width:calc(var(--w) - 32px);display:flex;align-items:center;gap:10px;pointer-events:auto;font-size:12px}
 .stripbar .txt{height:26px;font-size:12px}
+/* 直排的路線圖：上緣固定一列按鈕；疏運時路線圖自己捲動 */
+.viewbar{position:sticky;top:0;left:0;z-index:1;display:flex;align-items:center;gap:8px;width:var(--w);min-height:52px;padding:4px 64px 4px 12px;background:linear-gradient(#fff 80%,#fff0)}
+.viewbar .txt{display:inline-flex;align-items:center;gap:5px}.viewbar .txt,.viewbar .mini button{height:38px}
+.window{flex:none;overflow:auto;overscroll-behavior:contain;border-bottom:1px solid var(--rule)}
 .zoomable{user-select:none;touch-action:pan-x pan-y;cursor:grab}
 .zoomable.dragging,.zoomable.dragging *{cursor:grabbing}
 .zoomable .stripbar{cursor:auto}

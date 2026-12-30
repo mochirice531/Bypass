@@ -25,7 +25,8 @@ export function FilmView<F extends { flow: Flow; over: Overtake }>({ film, main,
     const el = main.current, stage = el?.querySelector<HTMLElement>('.stage'), spot = stage?.querySelector(`[data-at="${i}"]`);
     if (!el || !stage || !spot) return;
     const mid = (b: DOMRect) => [b.left + b.width / 2, b.top + b.height / 2], view = el.getBoundingClientRect();
-    el.scrollLeft += mid(spot.getBoundingClientRect())[0] - mid(view)[0];
+    const far = mid(spot.getBoundingClientRect());
+    el.scrollLeft += far[0] - mid(view)[0]; el.scrollTop += far[1] - mid(view)[1];
     const [x, y] = mid(spot.getBoundingClientRect()), box = stage.getBoundingClientRect(), [cx, cy] = mid(view);
     stage.style.transformOrigin = `${x - box.left}px ${y - box.top}px`;
     stage.style.transition = 'transform .6s cubic-bezier(.3,.8,.3,1)';
