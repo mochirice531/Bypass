@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Dir } from '../core/types.ts';
 import { leavesOf, linked } from '../core/route.ts';
@@ -64,7 +65,7 @@ export function PlatformView({ ev, width, room }: { ev: Surge; width: number; ro
     </div>
     <Floor {...{ ev, at, lists, H }} W={width} />
     <div className="edge">
-      <span className="mute cap">一個人形約 {PER} 人，<b>黑色是上不了前一班車的人</b>。</span>
+      <span className="mute cap"><b>黑色是上不了前一班車的人</b> <Info>一個人形約 {PER} 人。</Info></span>
       <Feed ev={ev} />
       <Bound dir={low} name={way(low)} here={ends(low).includes(at)} list={lists[1]} />
     </div>

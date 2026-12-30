@@ -16,6 +16,8 @@
 .home nav button{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 20px;text-align:left;font-size:17px;font-weight:700;line-height:1.25}
 .home nav button+button{border-top:1px solid #fff3}
 .home nav button>small{margin-left:auto;font-size:var(--t-note);font-weight:400;color:#FFFC}
+/* 用途說明：有滑鼠時，移上去才出現。手機沒有這個動作，照常顯示 */
+@media(hover:hover){.home nav .help{opacity:0;transition:opacity .15s}.home nav button:hover .help,.home nav button:focus-visible .help{opacity:1}}
 .home nav .go{min-height:92px;background:var(--pick);color:var(--on-pick);font-size:28px;font-weight:800}
 .home nav .go span{flex:1}.home nav .go small{display:block;margin-top:2px;font-size:var(--t-body);font-weight:500;color:inherit}
 .home .go .arrow,.city-go .arrow{width:20px;height:30px;transform:rotate(90deg)}
@@ -105,5 +107,5 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
 .home-foot span{flex:1 0 100%}.home nav button>.code{margin-left:0}
 /* 難度：由低到高的 5 格 */
 .hard-bars{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}.hard-bars i{width:5px;background:#C9C5BD}.hard-bars .on{background:#333}
-.sys-more .sys-hard{display:flex;align-items:center;gap:6px}.sys-more{flex-wrap:wrap}
+.sys-hard{display:flex;align-items:center;gap:6px}
 .home-bad{padding:10px 20px;background:var(--ink);color:#fff}

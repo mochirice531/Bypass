@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import type { ReactNode } from 'react';
 import { farEnd, parentOf, slowOnly } from '../core/route.ts';
 import type { Line, Plan, Points } from '../core/types.ts';
@@ -29,7 +30,7 @@ function Build({ on, cost, left, name, words = ['加蓋', '拆除'], hint, onCli
 
 /** 一種擴建：小圖例、名稱與用途、按鈕 */
 const Item = ({ pic, name, on, why, children, action }: { pic: Picture; name: string; on: boolean; why?: Price; children: ReactNode; action: ReactNode }) => (
-  <div className={`work ${on ? 'on' : ''}`}><Pic kind={pic} /><b>{name}{on && <em>已完成</em>}</b>{action}<div>{why && <Why p={why} />}<small>{children}</small></div></div>
+  <div className={`work ${on ? 'on' : ''}`}><Pic kind={pic} /><b>{name}{on && <em>已完成</em>} <Info label={`${name}的說明`}>{children}</Info></b>{action}{why && <div><Why p={why} /></div>}</div>
 );
 
 /** 靠左行駛時，同一種橫渡線畫出來上下相反 */
@@ -67,7 +68,7 @@ export function SectionGear({ line, plan, i, tools, left, onSet, onQuad }: { lin
         <b>{nameOf(now, lefty).name}</b>
         <ul className="turns">{does.map((t) => <li key={t.text}><span>{t.text}</span><b className={t.ok ? '' : 'mute'}>{t.ok ? `可掉頭・${t.note}` : t.note}</b></li>)}</ul>
         <div className="row"><small>{NOTE[now]}</small><button className="txt quiet cut" onClick={() => onSet(null)}>拆除{cost(now) > 0 && `，空出 ${money(cost(now))}`}</button></div>
-      </> : <small>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</small>}
+      </> : <div className="row"><small>現在不能掉頭</small><Info>正線方向固定，不能掉頭。{tools.has('platform') ? `袋狀軌可以掉頭，要 ${SLOW}。橫渡線搭配旁邊的多月台，只要 ${QUICK}，但會短暫擋到正線。` : '蓋袋狀軌才能掉頭。'}</Info></div>}
     </>}
     {tools.has('works') && old && <>{tools.has('gear') && <hr />}<Item pic="quad" name="快車軌" on action={null}>本來就有四股軌道。點運行系統圖上的「快」「慢」決定誰走外側的快車軌。點中間的車站，可以替快車軌加蓋月台</Item></>}
     {tools.has('works') && !old && <>{tools.has('gear') && <hr />}
@@ -86,7 +87,7 @@ export function StationGear({ line, plan, i, tools, left, meets, onPassing, onPl
     {(!bare || has) && <Item pic="passing" name="待避線" on={has} why={p} action={<Build on={has} cost={p.total + (wide ? COST.platform : 0)} left={left} name="待避線" hint="build-passing" onClick={onPassing} />}>慢車等候，讓通過的快車先走</Item>}
     {tools.has('platform') && has && !bare && <Item pic="platform" name="多月台" on={wide} action={<Build on={wide} cost={COST.platform} left={left} name="多月台" words={['改建', '改回']} onClick={onPlatform} />}>停靠的快車也能超車，旅客在對面換車。旁邊有橫渡線時，{QUICK}就能掉頭</Item>}
     {wide && meets !== null && <div className="row"><span>快慢車在此接續</span><b>{meets ? `每小時 ${meets} 次` : '目前沒有'}</b></div>}
-    {depot && <div className="row"><span>機廠<small>列車可以在這裡掉頭，能停多列，也不擋正線</small></span><b>既有</b></div>}
+    {depot && <div className="row"><span>機廠 <Info>列車可以在這裡掉頭，能停多列，也不擋正線。</Info></span><b>既有</b></div>}
     {(!simple || depot) && <ul className="turns">{ends.map((e) => <li key={e.way}><span>往{e.way}的車以此為終點</span><b className={e.turn ? '' : 'mute'}>{e.turn ? `可掉頭・${depot ? '機廠' : TURN[e.turn.kind]}` : wide && !bare && hw.points[e.near] !== 'siding' ? `還缺${line.stations[e.near].name}─${line.stations[e.near + 1].name}的橫渡線` : '不能掉頭'}</b></li>)}</ul>}
     {!simple && <small>{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}請點兩站之間。</small>}
   </>;
@@ -105,4 +106,4 @@ export function Signals({ plan, left, onToggle }: { plan: Plan; left: number; on
 }
 
 /** 建設額度：總額最大，下面一格一億，深色是已用、黃色是可用 */
-export const Funds = ({ spent, total }: { spent: number; total: number }) => <p className="points"><b>{FUND.name}</b><strong><Coin />{money(total)}</strong><span className="pips" aria-hidden="true">{Array.from({ length: total }, (_, k) => <i key={k} className={k < spent ? 'used' : ''} />)}</span><span>已用 {spent}，<b>可用 {total - spent}</b></span><span className="mute">達成要求就會提高，不會減少。拆掉設施，佔用的額度就空出來。</span></p>;
+export const Funds = ({ spent, total }: { spent: number; total: number }) => <p className="points"><b>{FUND.name}</b><strong><Coin />{money(total)}</strong><span className="pips" aria-hidden="true">{Array.from({ length: total }, (_, k) => <i key={k} className={k < spent ? 'used' : ''} />)}</span><span>已用 {spent}，<b>可用 {total - spent}</b></span><Info>達成要求就會提高，不會減少。拆掉設施，佔用的額度就空出來。</Info></p>;

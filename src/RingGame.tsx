@@ -1,3 +1,4 @@
+import { Info } from './ui/Info.tsx';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dir, Plan, Service } from './core/types.ts';
 import { judge } from './core/goals.ts';
@@ -148,16 +149,16 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     <div className="deck">
       <main ref={main} style={diagram ? undefined : { display: 'flex', overflow: 'hidden', scrollbarGutter: 'auto' }}>
         {shown && (diagram ? <div className="stage top" style={{ '--w': `${width}px` } as React.CSSProperties}>
-          <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : shown.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={shown.plan} />{problems.slice(0, 3).map((p) => <span key={p.text}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}<button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><span className="mute">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</span></div>
+          <div className="panel problems"><b>{hits ? `這個方向有 ${hits} 處撞線` : shown.result.conflicts.length ? '這個方向沒有撞線' : '班表可以成立'}</b><LineKey plan={shown.plan} />{problems.slice(0, 3).map((p) => <span key={p.text}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}<button className="txt" onClick={() => setDir(-dir as Dir)}>看{def.ways![dir > 0 ? 1 : 0]}</button><button className="txt" onClick={() => setDiagram(false)}>回到環</button><Info label="怎麼看這張圖">紅線的兩條都是天王寺。車從一條離開，再從另一條接著開，號碼相同的是同一班。</Info></div>
           <Diagram line={shape} shown={shown} dir={dir} width={width} />
         </div> : <RingView line={shape} plan={shown.plan} result={shown.result} look={look} chase={chase} playing={running} pick={pick} tip={(s) => (s.from !== 0 ? '' : s.to === lap ? '，一直繞' : `，到${s.to === SAKURAJIMA ? '西九条' : '天王寺'}就離開環`)} onPick={(i) => { const el = main.current!.querySelector(`[data-i="${i}"]`); if (el) show({ kind: 'station', i }, el); }} />)}
       </main>
       {!diagram && <section className="dock">{tuning ? <div className="panel system">
-        <div className="cells-top"><b>細調{when === 'am' ? '早上' : '晚上'}的班表</b><span className="mute">改這裡之後，再換格子就會回到自動排好的時刻。</span><span className="acts">{tuned && <button className="txt quiet" onClick={() => setCells(cells)}>改回自動</button>}<button className="txt on" onClick={() => { setTuning(false); setTiming(null); }}>回到五格</button></span></div>
+        <div className="cells-top"><b>細調{when === 'am' ? '早上' : '晚上'}的班表</b><Info>改這裡之後，再換格子就會回到自動排好的時刻。</Info><span className="acts">{tuned && <button className="txt quiet" onClick={() => setCells(cells)}>改回自動</button>}<button className="txt on" onClick={() => { setTuning(false); setTiming(null); }}>回到五格</button></span></div>
         <ServicePanel line={shape} plan={plan} shown={shown} tools={TUNE} edit={(fn) => { const next = fn(plan); if (next !== plan) edit((s) => ({ ...s, tuned: { ...s.tuned, [when]: next.services } })); }} selected={selected} onSelect={setSelected} timing={timing} onTiming={setTiming} />
       </div> : <div className="cells">
         <div>
-          <div className="cells-top"><b>每 15 分鐘開這五班</b><span className="mute">{tuned ? '班表細調過了，換格子會回到自動排好的時刻。' : '點一格換車，拖動換順序。排完再從頭輪。'}</span><span className="acts">{best >= STOP_AT && <button className="txt" aria-pressed={now.stop} onClick={() => { play('tap'); edit((s) => ({ ...s, stop: !s.stop, tuned: {} })); }}>快車：{now.stop ? '每站都停' : '跳過三站'}</button>}{best > 0 && <button className="txt quiet" onClick={() => { setPop(null); setTuning(true); }}>細調班表</button>}</span></div>
+          <div className="cells-top"><b>每 15 分鐘開這五班</b><span className="mute">{tuned ? '班表細調過了' : '點一格換車，拖動換順序'}</span><Info>{tuned ? '換格子會回到自動排好的時刻。' : '五格排完，再從頭輪。'}</Info><span className="acts">{best >= STOP_AT && <button className="txt" aria-pressed={now.stop} onClick={() => { play('tap'); edit((s) => ({ ...s, stop: !s.stop, tuned: {} })); }}>快車：{now.stop ? '每站都停' : '跳過三站'}</button>}{best > 0 && <button className="txt quiet" onClick={() => { setPop(null); setTuning(true); }}>細調班表</button>}</span></div>
           <ol ref={list}>{cells.map((k, i) => <li key={i}><button data-pop className={`cell5 ${k === 'X' ? 'gap' : ''} ${held?.i === i ? 'held' : ''} ${untouched && i === 4 ? 'hint5' : ''}`} style={{ '--c': k === 'X' ? '#fff' : KINDS[k].color, transform: slide(i), transition: held && held.i !== i ? 'transform .15s' : undefined } as React.CSSProperties} aria-label={`第${i + 1}格，${k === 'X' ? '空著' : `${KINDS[k].name}，${KINDS[k].end}`}`} aria-expanded={pop?.kind === 'cell' && pop.i === i} onPointerDown={(e) => grab(e, i)} onClick={(e) => { if (dragged.current) { dragged.current = false; return; } show({ kind: 'cell', i }, e.currentTarget); }}><b>{k === 'X' ? '空著' : KINDS[k].name}</b><small>{k === 'X' ? '不開車' : KINDS[k].end}</small><span className="no">{i + 1}</span></button></li>)}</ol>
         </div>
         <Ends />
@@ -194,11 +195,10 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
         {i === 0 && f && <><div className="row"><span>{when === 'am' ? '從郊外來，在這裡換車' : '要回郊外，在這裡換車'}</span><b>{fmt(f.change)} 人</b></div><div className="row"><span>想繼續繞，車卻離開環</span><b>{fmt(f.thrown)} 人</b></div></>}
         <hr />{by.map((v) => <div key={v.id} className="row"><span>{v.name}</span><b>每小時 {v.departs[0].length} 班</b></div>)}
         {def.facts[s.name] && <><hr /><p>{def.facts[s.name]}</p></>}</>; })()}
-      {pop.kind === 'goals' && <><h2>目標</h2>
+      {pop.kind === 'goals' && <><h2>目標 <Info>時間含等車。達成過的目標會保留。</Info></h2>
         {f && best < ALL && (when === 'pm' || best < MORNING) && <><h3>現在差多少</h3>{([['change', '要換車', ' 人'], ['peak', '最擠', '%'], ['far', def.levelOf(when).far.label, ' 分'], ['small', '野田、芦原橋、今宮', ' 分'], ['thrown', '被甩出去', ' 人'], ['reserve', '留下的列車', ' 列']] as const).filter(([k]) => goal[k] !== undefined && goal[k] !== 999).map(([k, t, u]) => <div key={k} className="row"><span className={lacks.includes(k) ? 'short5' : ''}>{t}<small>目標 {fmt1(goal[k]!)}{u}{k === 'reserve' ? '以上' : '以下'}</small></span><b className={lacks.includes(k) ? 'short5' : ''}>{fmt1(f[k])}{u}</b></div>)}<hr /></>}
         {course.goals.map((g, k) => <div key={k} className="row"><span>{k < MORNING ? `早上第${nth(k + 1)}級` : '晚上'}<small>{goalText(g)}</small></span><b>{k < best ? '達成' : k === best ? '目前' : ''}</b></div>)}
-        {best >= ALL && <><hr /><h3>進階要求<small>早上，順序不限</small></h3>{level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}。最擠 {x.peak}%{x.local && `、換車 ${fmt(x.change!)} 人`}以下</small></span><b>{extra.includes(x.id) ? '達成' : ''}</b></div>)}<div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : ''}</b></div></>}
-        <small>時間含等車。達成過的目標會保留。</small></>}
+        {best >= ALL && <><hr /><h3>進階要求<small>早上，順序不限</small></h3>{level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}。最擠 {x.peak}%{x.local && `、換車 ${fmt(x.change!)} 人`}以下</small></span><b>{extra.includes(x.id) ? '達成' : ''}</b></div>)}<div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : ''}</b></div></>}</>}
       {pop.kind === 'menu' && <Board onClose={() => setPop(null)} note={`${def.source}${def.fiction}${systemNow().own}`} groups={[
         { name: '進度', en: 'Progress', items: [
           { icon: PICT.home, name: '回到主選單', en: 'Main Menu', act: onHome }, { icon: PICT.city, name: '選擇路線', en: 'Choose Line', act: onCity },

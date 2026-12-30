@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import type { DayVerdict } from '../core/goals.ts';
 import { paramsOf } from '../core/params.ts';
 import { tripTime } from '../core/schedule.ts';
@@ -97,5 +98,5 @@ export function JunctionPanel({ cross, plan, room, stat, before, states, need, o
 
 /** 軌道檢視的一列：說明現況並打開面板 */
 export function JunctionItem({ cross: { j, link, ready, through }, onOpen }: { cross: Cross; onOpen: (el: Element) => void }) {
-  return <div className="work cross-item"><svg className="pic" viewBox="0 0 40 28" aria-hidden="true"><path d="M2 7h36M2 21h36M10 21L30 7" /></svg><b>跨線橫渡線{link.built && <em>已完成</em>}</b><button className="txt" data-pop onClick={(e) => onOpen(e.currentTarget)}>{link.built ? '看直通車' : ready ? '看怎麼蓋' : '看條件'}</button><div><small>{j.name}　{link.built ? (through ? '直通車行駛中' : '還沒有直通車') : '讓列車從這條線直接開進另一條線'}</small></div></div>;
+  return <div className="work cross-item"><svg className="pic" viewBox="0 0 40 28" aria-hidden="true"><path d="M2 7h36M2 21h36M10 21L30 7" /></svg><b>跨線橫渡線{link.built && <em>已完成</em>}</b><button className="txt" data-pop onClick={(e) => onOpen(e.currentTarget)}>{link.built ? '看直通車' : ready ? '看怎麼蓋' : '看條件'}</button><div><small>{j.name}{link.built ? (through ? '　直通車行駛中' : '　還沒有直通車') : <> <Info>讓列車從這條線直接開進另一條線。</Info></>}</small></div></div>;
 }

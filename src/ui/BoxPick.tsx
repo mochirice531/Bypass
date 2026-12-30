@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect } from 'react';
 import type { LineId } from '../data/line.ts';
 import { LINES } from '../data/lines/index.ts';
@@ -17,8 +18,7 @@ export function BoxPick({ onPick, onBack, onShop }: { onPick: (id: LineId) => vo
     return () => removeEventListener('keydown', key);
   }, [onBack]);
   return <div className="box-pick">
-    <header className="city-top"><h1>沙盒：選一條路線</h1><button className="back" onClick={onBack}>返回<small>Back</small></button></header>
-    <p>不限建設額度，人數與車輛自己調。這裡的班表另外存，不影響主線。</p>
+    <header className="city-top"><h1>沙盒：選一條路線 <Info>不限建設額度，人數與車輛自己調。這裡的班表另外存，不影響主線。</Info></h1><button className="back" onClick={onBack}>返回<small>Back</small></button></header>
     {/* 環狀線的五格還沒接進沙盒 */ SYSTEM_IDS.filter((s) => SYSTEMS[s].order.some(able)).map((s) => <section key={s}><h2 lang={SYSTEMS[s].theme.lang}>{SYSTEMS[s].name}</h2><div>{SYSTEMS[s].order.filter(able).map((id) => {
       const { line } = LINES[id]!, p = lines[id], n = p?.slots.flatMap((x, k) => (x ? [SLOTS[k]] : []));
       return <button key={id} onClick={() => onPick(id)}><Badge id={id} /><b>{line.name}{id === last && <em>上次</em>}</b><small>{n ? `班表${n.join('、')}` : `${line.stations.length} 站${mainPlan(id) ? '，可以拿主線的班表' : ''}`}</small></button>;

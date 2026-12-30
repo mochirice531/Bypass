@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Dir, Line, Plan, Result, Train } from '../core/types.ts';
 import { HOUR, paramsOf } from '../core/params.ts';
@@ -675,8 +676,8 @@ export const LineView = memo(function LineView(props: Props) {
     </svg>
     {!vert && (zoomable || (showCrowd && (!tight || tools.has('dwell')))) && <div className="stripbar" style={{ top: (tree ? H - barH - 2 : surge ? L[0].plat + high + 22 : L[0].barY) * z }}><div>
       {minis}
-      {showCrowd && strip === 'dwell' && <><span className="mute">單位：秒。{lacking ? '黑底是不夠上下車的站。' : inline ? '' : '加號表示有列車在此待避，會停更久。'}</span>{refill}</>}
-      {showCrowd && strip === 'crowd' && <span className="mute">一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，<b>黑點是上不了車的人</b>。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : inline ? '色帶上的數字是那一段的混雜率 %。' : '格子裡是混雜率 %。'}</span>}
+      {showCrowd && strip === 'dwell' && <><span className="mute">單位：秒{lacking ? '。黑底是不夠上下車的站' : ''}</span>{!lacking && !inline && <Info>加號表示有列車在此待避，會停更久。</Info>}{refill}</>}
+      {showCrowd && strip === 'crowd' && <><span className="mute dots"><i />上不了車的人</span><Info label="圖上的圓點與顏色">一個圓點約 {CROWD.perDot * (route ? AIRY : 1)} 人，黑點是上不了車的人。{route ? '色帶越深，那一段越擠。點列車或車站看細節。' : inline ? '色帶上的數字是那一段的混雜率 %。' : '格子裡是混雜率 %。'}</Info></>}
       {zoomable && <span className="zoom" role="group" aria-label="縮放路線" title="按住 Ctrl 滾動滑鼠也能縮放，拖曳可以左右移動">
         {spreadBy > 1 && <><span className="mute">拖曳可以移動</span><button className="txt" onClick={() => zoomBy(1 / spreadBy)}>還原</button></>}
         <button className="txt" aria-label="縮小" disabled={spreadBy <= 1} onClick={() => zoomBy(1 / 1.3)}>−</button>

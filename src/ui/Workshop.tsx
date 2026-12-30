@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { judge } from '../core/goals.ts';
 import { PER_HOUR } from '../core/params.ts';
@@ -41,16 +42,15 @@ export function Workshop({ id, onEdit, onPlay, onBack, onList }: { /** 正在編
     <div className="shop-list">
       <p className="wide-only">挑一條範本改成自己的路線。列車已經在跑，邊改邊看哪裡擠。</p>
       <p className="narrow-only">手機可以匯入路線、玩範本和改班表。改車站請用電腦。</p>
-      <div className="shop-acts" style={{ marginTop: 12 }}><button className="txt" onClick={bring}>匯入路線檔</button><small>副檔名是 .bypass.json，最多 1 MB</small></div>
+      <div className="shop-acts" style={{ marginTop: 12 }}><button className="txt" onClick={bring}>匯入路線檔</button><Info>副檔名是 .bypass.json，最多 1 MB。</Info></div>
       {owns().length > 0 && <><h2>我的路線</h2><ul className="mine">{owns().map((x) => { const { line } = LINES[x.id]!; return <li key={x.id}>
         <span className="who"><Badge id={x.id} /><b>{line.name}</b><small>{line.stations.length} 站{x.draft?.author && `，作者 ${x.draft.author}`}，玩家自製</small></span>
         <button className="txt on fwd" onClick={() => onPlay(x.id)}>進沙盒玩<NextIcon /></button>
         {x.draft && <button className="txt wide-only" onClick={() => onEdit(x.id)}>編輯</button>}
         <button className="txt" onClick={() => exportOwn(x)}>匯出檔案</button>
         <button className="txt quiet cut" onClick={() => { if (confirm(`要刪除「${line.name}」嗎？沙盒裡這條線的班表也會刪掉，不能復原。想留著可以先匯出檔案。`)) { dropBox(x.id); dropOwn(x.id); again((v) => v + 1); } }}>刪除</button></li>; })}</ul></>}
-      <h2>從範本開始</h2>
+      <h2>從範本開始 <Info>範本的名字、形狀與人數都是虛構的。</Info></h2>
       <div className="samples">{SAMPLES.map((_, k) => <span key={k} style={{ display: 'contents' }}>{card(k, onEdit, 'wide-only')}{card(k, onPlay, 'narrow-only')}</span>)}</div>
-      <p style={{ marginTop: 14 }}><small>範本的名字、形狀與人數都是虛構的。</small></p>
     </div>
   </div>;
 }
@@ -107,7 +107,7 @@ function Editor({ from, onPlay, onBack }: { from: Draft; onPlay: (id: OwnId) => 
           <div><div className="shop-field"><span>大小</span><Seg label="大小" items={SIZE_NAMES.map((t, k) => [k, t] as [number, string])} now={s.people === undefined ? s.size : -1} onPick={(size) => { const { people: _, ...x } = s; edit({ ...d, stops: d.stops.map((o, i) => (i === picked ? { ...x, size } : o)) }); }} /><small>一天約 {(peopleOf(s) * 1000).toLocaleString('en-US')} 人上下車</small></div>
             <div className="shop-field"><span>類型</span><Seg label="類型" items={Object.entries(KINDS) as [Kind, string][]} now={s.kind} onPick={(kind) => put({ kind })} /></div></div>
           <div className="shop-acts" style={{ alignContent: 'start' }}><button className="txt" disabled={!canBranch(d, picked)} title={canBranch(d, picked) ? undefined : '起點、終點不能接，支線最多 4 條'} onClick={() => { play('tap'); const n = d.stops.length; edit(addBranch(d, picked)); setPicked(n); }}>從這裡接支線</button><button className="txt quiet cut" onClick={() => remove(picked)}>拿掉這一站</button>
-            <p><small>拖車站改距離，按「＋」加站。白色是住宅區，黑色是上班的地方，灰色兩種都有。</small></p></div></>}
+            <p><small>拖車站改距離，按「＋」加站</small> <Info>白色是住宅區，黑色是上班的地方，灰色兩種都有。</Info></p></div></>}
         {tab === 'line' && <>
           <div><label className="shop-field"><span>路線名稱</span><input value={d.name} maxLength={SHOP.name} onChange={(e) => patch({ name: e.target.value }, 'name')} /></label>
             <label className="shop-field"><span>英文名稱</span><input value={d.en} maxLength={SHOP.name} placeholder="可以空白" onChange={(e) => patch({ en: e.target.value }, 'en')} /></label>
@@ -122,14 +122,14 @@ function Editor({ from, onPlay, onBack }: { from: Draft; onPlay: (id: OwnId) => 
           <div><div className="shop-field"><span>最高時速</span><Num label="最高時速" value={d.speed} range={SHOP.speed} onSet={(speed) => patch({ speed })} /><small>公里</small></div>
             <div className="shop-field"><span>車輛上限</span><Num label="車輛上限" value={d.fleet ?? now?.def.level.fleet ?? 20} range={SHOP.fleet} onSet={(fleet) => patch({ fleet })} />{d.fleet !== undefined ? <small>組　<button className="txt quiet" onClick={() => { const { fleet: _, ...x } = d; edit(x); }}>改回自動估計</button></small> : <small>組，現在是自動估計的</small>}</div></div>
           <div><textarea aria-label="貼上表格" value={text} placeholder={'從試算表貼上。一列一站：\n站名　和前一站的距離（公里）　一天人數　類型'} onChange={(e) => setText(e.target.value)} />
-            <div className="shop-acts"><button className="txt" disabled={!text.trim()} onClick={() => paste(pasteStops(d, text))}>當成車站清單</button><button className="txt" disabled={!text.trim()} onClick={() => paste(pasteOd(d, text))}>當成各站之間的人數</button></div><small>各站之間的人數：列是上車站，欄是下車站，一整天。</small></div>
+            <div className="shop-acts"><button className="txt" disabled={!text.trim()} onClick={() => paste(pasteStops(d, text))}>當成車站清單</button><button className="txt" disabled={!text.trim()} onClick={() => paste(pasteOd(d, text))}>當成各站之間的人數</button><Info>各站之間的人數：列是上車站，欄是下車站，一整天。</Info></div></div>
           <div className="shop-table">{d.od && <p>現在用的是貼上的各站人數，下面的「一天人數」不影響計算。<button className="txt quiet" onClick={() => { const { od: _, ...x } = d; edit(x); }}>改回推估</button></p>}
             <table><thead><tr><th>站名</th><th>和前一站（公里）</th><th>一天人數（千人）</th></tr></thead><tbody>{d.stops.map((x, i) => <tr key={i}><td><input aria-label={`第 ${i + 1} 站的站名`} maxLength={SHOP.name} value={x.name} onChange={(e) => edit({ ...d, stops: d.stops.map((o, k) => (k === i ? { ...o, name: e.target.value } : o)) }, `name${i}`)} /></td><td className="n">{i > 0 && <Num label={`${x.name}的距離`} step={0.1} value={x.gap} range={SHOP.gap} onSet={(gap) => edit({ ...d, stops: d.stops.map((o, k) => (k === i ? { ...o, gap } : o)) })} />}</td><td className="n"><Num label={`${x.name}的人數`} step={0.1} value={peopleOf(x)} range={SHOP.people} onSet={(people) => edit({ ...d, stops: d.stops.map((o, k) => (k === i ? { ...o, people } : o)) })} /></td></tr>)}</tbody></table></div></>}
         {tab === 'from' && <>
           <div><div className="shop-field"><span>這條路線</span><Seg label="真實或虛構" items={[['no', '虛構的'], ['yes', '照真實的路線']]} now={d.real ? 'yes' : 'no'} onPick={(v) => patch({ real: v === 'yes' })} /></div>
             <label className="shop-field"><span>作者</span><input value={d.author} maxLength={SHOP.name} placeholder="暱稱，可以空白" onChange={(e) => patch({ author: e.target.value }, 'author')} /></label></div>
           <div><label className="shop-field"><span>資料來源</span><textarea value={d.source} maxLength={SHOP.source} placeholder="站距與人數從哪裡來，可以空白" onChange={(e) => patch({ source: e.target.value }, 'source')} /></label></div>
-          <p><small>檔案只有這裡填的內容，不會寫進你的姓名、電子郵件或電腦資訊。別人打開時會看到「玩家自製，不是官方作品」。{d.real && '請不要放官方標誌與路線圖，資料來源請自己確認。'}</small></p></>}
+          <p><small>{d.real ? '請不要放官方標誌與路線圖，資料來源請自己確認。' : '檔案只有這裡填的內容'}</small> <Info>檔案只有這裡填的內容，不會寫進你的姓名、電子郵件或電腦資訊。別人打開時會看到「玩家自製，不是官方作品」。</Info></p></>}
       </div>
     </div>
     <footer className="shop-bar"><div className="now" role="status"><span>現在最擠</span><strong>{value === null ? '—' : `${value}%`}</strong></div><p>{hint}</p>

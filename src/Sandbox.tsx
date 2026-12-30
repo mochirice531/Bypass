@@ -1,3 +1,4 @@
+import { Info } from './ui/Info.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BOX, boxEvent, firstEvent, fleetRange, gap, plainTune, show, tuned, tuneKey, unitText, type BoxEvent, type Pin, type Tune } from './core/box.ts';
 import { unitOf } from './core/cars.ts';
@@ -278,16 +279,16 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
         {ev && <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>}
         {!ev && !diagram && tab === 'system' && <div className="panel system">
           {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
-          <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。</> : `點車站加入或取消停靠，最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</p>
+          <p className="hint">{period.id !== 'am' ? `${period.name}只能改多久一班` : '點車站，加入或取消停靠'} <Info label="編排班表的規則">{period.id !== 'am' ? '沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。' : `最外側的停靠站就是起訖站。${spots.length ? `中途能掉頭：${spots.map(name).join('、')}。` : ''}`}</Info></p>
           {((canStagger && !jammed) || spread.busy) && say?.act !== untie && <p className="knock" role="status"><span>有 {part!.result.conflicts.length} 處撞線。班次數量不變，試著把幾班車提早一點出發。</span><button className="txt on" disabled={spread.busy} onClick={spread.start}>{spread.busy ? '正在找' : '自動錯開'}</button></p>}
           {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: part, tools: ALL, edit, selected, timing }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected }} id={period.id} open onSelect={setSelected} />}
         </div>}
         {!ev && !diagram && tab === 'hard' && <div className="panel">
-          <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong><span className="mute">{!t ? '沙盒不限額度，數字留著方便比較。' : t.limits.fund === null ? '這一題不限額度。' : t.limits.fund ? `這一題最多用 ${t.limits.fund} 億。` : '這一題不能蓋任何設施。'}</span></p>
+          <p className="points"><b>{FUND.name}</b><strong><Coin />已用 {money(spent)}</strong>{!t ? <Info>沙盒不限額度，數字留著方便比較。</Info> : <span className="mute">{t.limits.fund === null ? '這一題不限額度。' : t.limits.fund ? `這一題最多用 ${t.limits.fund} 億。` : '這一題不能蓋任何設施。'}</span>}</p>
           {def.longer && <LongTrains plan={plan} left={left} onToggle={() => build((h) => ({ ...h, long: !h.long }))} />}
           {def.signal && <Signals plan={plan} left={left} onToggle={() => build((h) => { const { signal, ...rest } = h; return signal ? rest : { ...h, signal: true }; })} />}
           {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
-          <p className="hint"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。位置為示意。</p>
+          <p className="hint">點車站或兩站之間，蓋設施 <Info label="蓋設施的規則"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。位置為示意。</Info></p>
         </div>}
         {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onMake={() => setSheet('make')} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
       </section>}
@@ -337,8 +338,8 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
         ]} />}
         {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <>
           <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={[]} tools={ALL} left={left} shown={part} far={levelOf(period.id).far.label} site={sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => build((h) => ({ ...h, passing: flick(h.passing, pop.i), platform: h.platform.filter((x) => x !== pop.i) }))} onPlatform={() => build((h) => (h.passing.includes(pop.i) || slowOnly(line, pop.i) ? { ...h, platform: flick(h.platform, pop.i) } : h))} />
-          {mode === 'route' && !t && <><hr /><label className="row box-row"><span>這一站的人數</span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
-            <div className="row"><small>整天進出這一站的人一起變。</small><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div></>}
+          {mode === 'route' && !t && <><hr /><label className="row box-row"><span>這一站的人數 <Info>整天進出這一站的人一起變。</Info></span><input type="range" {...BOX.station} value={people} onChange={(e) => setStation(pop.i, +e.target.value)} /><b>{times(people)}</b></label>
+            <div className="row"><button className="txt" onClick={() => { setEvent({ ...(event ?? firstEvent(main)), i: pop.i }); go('set'); }}>在這裡放人潮</button></div></>}
         </>)}
         {pop.kind === 'gear' && <SectionGear {...{ line, plan }} tools={ALL} left={left} i={pop.i} onSet={(v) => setPoints(pop.i, v)} onQuad={() => build((h) => ({ ...h, quad: flick(h.quad, pop.i) }))} />}
         {pop.kind === 'dwell' && partPlan.services[pop.service] && <DwellInfo i={pop.i} service={partPlan.services[pop.service]} shown={part} onSet={(l, v) => setDwell(partPlan.services[pop.service].id, l, v)} onAuto={() => setDwell(partPlan.services[pop.service].id, [pop.i], null)} />}
@@ -360,11 +361,11 @@ function Conditions({ tune, tweak, setStation, event, setEvent, changed, state, 
       <label className="box-row"><span>全線人數</span><input type="range" {...BOX.people} value={tune.people} onChange={(e) => tweak({ people: +e.target.value })} /><b>{times(tune.people)}</b><small>{was} 1 倍</small></label>
       <div className="box-row"><span>單站人數</span><div className="box-chips">{own.length ? own.map(([i, v]) => <button key={i} className="txt" aria-label={`${line.stations[+i].name} ${times(v)}，改回原本`} title="改回原本" onClick={() => setStation(+i, 1)}>{line.stations[+i].name} {times(v)}<i aria-hidden="true">×</i></button>) : <span className="mute">點上面的車站調整。</span>}</div></div>
       {changed && <button className="txt quiet" onClick={onReset}>全部改回{was}的條件</button>}
-      <p className="mute">覺得這個狀況有趣？</p><button className="txt" onClick={onMake}>做成題目給朋友解</button>
+      <button className="txt" onClick={onMake}>做成題目給朋友解</button>
     </section>
     <section>
-      <h3>突然湧入的人潮</h3>
-      {!event ? <><p className="mute">在任何一站放一場人潮，用省下的預備車載走。</p><button className="txt" onClick={() => setEvent(firstEvent(main))}>放一場人潮</button></> : <>
+      <h3>突然湧入的人潮 <Info>在任何一站放一場人潮，用省下的預備車載走。</Info></h3>
+      {!event ? <><button className="txt" onClick={() => setEvent(firstEvent(main))}>放一場人潮</button></> : <>
         <div className="box-row two"><span>哪一站</span><span className="ends"><select aria-label="湧入的車站" value={event.i} onChange={(e) => put({ i: +e.target.value })}>{line.stations.map((s, i) => <option key={i} value={i}>{s.name}</option>)}</select><select aria-label="幾點" value={event.hour} onChange={(e) => put({ hour: +e.target.value })}>{HOURS.map((h) => <option key={h} value={h}>{h}:{BOX.lead}</option>)}</select></span></div>
         <label className="box-row"><span>人數</span><input type="range" {...BOX.crowd} value={event.people} onChange={(e) => put({ people: +e.target.value })} /><b>{fmt(event.people)} 人</b></label>
         <label className="box-row"><span>湧入多久</span><input type="range" {...BOX.minutes} value={event.minutes} onChange={(e) => put({ minutes: +e.target.value })} /><b>{event.minutes} 分</b></label>

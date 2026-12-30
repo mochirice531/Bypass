@@ -25,14 +25,14 @@ export function Menu({ onLine, onStart, onBox, onShop, onTasks, onFile, bad }: {
         {lesson ? <button className="go" onClick={() => onLine(lesson)}><span>新手教學<small>{begun ? '接著上次的地方' : '幾分鐘學會看混雜率、改班表與疏運'}</small></span><ArrowIcon /></button> : <>
           <button className="go" onClick={onStart}><span>開始遊戲<small>選擇鐵路系統</small></span><ArrowIcon /></button>
           {last && def && <button onClick={() => onLine(last.id)}>繼續上次<small>{def.line.name}，目標 {last.best} / {def.course.goals.length}</small><Badge id={last.id} /></button>}
-          {skipped() && <button onClick={() => { savePref(SKIP, false); onLine(first); }}>新手教學<small>幾分鐘學會看混雜率、改班表與疏運</small></button>}
-          <button onClick={onTasks}>挑戰<small>解別人出的題，也能自己出題</small></button>
-          <button disabled={!free} onClick={onBox}>沙盒<small>{free ? '不限額度，人數與車輛自己調' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
-          <button disabled={!free} onClick={() => onShop()}>路線工坊<small>{free ? '改一條自己的路線，傳給朋友玩' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
-          <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small>Settings</small></button>
+          {skipped() && <button onClick={() => { savePref(SKIP, false); onLine(first); }}>新手教學<small className="help">幾分鐘學會看混雜率、改班表與疏運</small></button>}
+          <button onClick={onTasks}>挑戰<small className="help">解別人出的題，也能自己出題</small></button>
+          <button disabled={!free} onClick={onBox}>沙盒<small className={free ? 'help' : undefined}>{free ? '不限額度，人數與車輛自己調' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
+          <button disabled={!free} onClick={() => onShop()}>路線工坊<small className={free ? 'help' : undefined}>{free ? '改一條自己的路線，傳給朋友玩' : `任何一條線達成 ${BOX_AT} 級後開放`}</small></button>
+          <button aria-expanded={open} onClick={() => setOpen(!open)}>設定<small className="help">音效、畫面與進度</small></button>
         </>}
         {lesson && <button onClick={() => { savePref(SKIP, true); onStart(); }}>跳過教學，直接選線<small>之後還能回來學</small></button>}
-        {lesson && <button onClick={onFile}>打開朋友的檔案<small>題目或路線，不必先玩教學</small></button>}
+        {lesson && <button onClick={onFile}>打開朋友的檔案<small className="help">題目或路線，不必先玩教學</small></button>}
       </nav>
       {bad && <p className="home-bad" role="alert">{bad}</p>}
       {open && <div className="home-set">

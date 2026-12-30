@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { above, ahead, farEnd, hops, isFork, leavesOf, within } from '../core/route.ts';
 import type { SurgeEvent } from '../data/events.ts';
@@ -170,7 +171,7 @@ export function SurgePanel({ ev, acts, width }: { ev: Surge; acts: SurgeActs; wi
       </div>
       <div className="scale">{[0, 10, 20, 30, 40, 50, 60, 70, 80].filter((m) => m * 60 <= e.end).map((m) => <em key={m} style={{ left: pct(m * 60) }}>{eventClock(e, m * 60)}</em>)}</div>
       {open ? <>
-        {sel !== null && xs[sel] ? <Edit ev={ev} k={sel} acts={acts} /> : <div className="edit tune"><span className="mute">{xs.length ? '拖動標記改到站時刻，點一下可以微調，或換成別的系統行駛。暫停時也能改。' : '每組預備車跑一趟，最多載約 ' + near(fullOf(base)) + ' 人。'}</span>{xs.length > 0 && <button className="txt quiet cut" onClick={acts.clear}>清空還沒出發的車</button>}</div>}
+        {sel !== null && xs[sel] ? <Edit ev={ev} k={sel} acts={acts} /> : <div className="edit tune"><span className="mute">{xs.length ? '拖動標記改時刻，點一下微調' : '一組最多載約 ' + near(fullOf(base)) + ' 人'}</span><Info>{xs.length ? '點一下標記，還能換成別的系統行駛。暫停時也能改。' : '每組預備車只跑一趟。'}</Info>{xs.length > 0 && <button className="txt quiet cut" onClick={acts.clear}>清空還沒出發的車</button>}</div>}
         <div className="yards" role="group" aria-label="預備車停放處">
           {list.slice(0, few).map((y) => {
             const left = remaining(parking, xs, y.id), depot = base.yards.find((q) => q.kind === 'depot'), pool = depot ? remaining(parking, xs, depot.id) : 0;
@@ -252,7 +253,7 @@ function Send({ ev: { base, parking, xs, phase }, yard, no, left, onSend }: { ev
 function Playhead({ end, into }: { end: number; into: React.RefObject<number> }) { const t = useTime(); into.current = t; return <span className="head" style={{ left: `${(Math.min(t, end) / end) * 100}%` }} />; }
 function Replay({ end, event, onRewind }: { end: number; event: SurgeEvent; onRewind: (t: number) => void }) {
   const t = Math.min(useTime(), end);
-  return <div className="replay"><label>回到 {eventClock(event, t)}<input type="range" min={0} max={end} step={15} value={t} onChange={(e) => seek(+e.target.value)} /></label><button className="txt" disabled={t >= end - 30} onClick={() => onRewind(t)}>從這一刻重來</button><span className="mute">標記上的數字是最擠時的混雜率</span></div>;
+  return <div className="replay"><label>回到 {eventClock(event, t)}<input type="range" min={0} max={end} step={15} value={t} onChange={(e) => seek(+e.target.value)} /></label><button className="txt" disabled={t >= end - 30} onClick={() => onRewind(t)}>從這一刻重來</button><Info>標記上的數字是最擠時的混雜率。</Info></div>;
 }
 
 const SHOW = 280; // 【回報停留多久】遊戲秒

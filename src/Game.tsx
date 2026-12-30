@@ -1,3 +1,4 @@
+import { Info } from './ui/Info.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Dir, Hardware, Plan, Points, Result, Service } from './core/types.ts';
 import { crowdBy, crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
@@ -706,7 +707,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
               <LineKey plan={part.plan} joins={joinsOf(line, part.plan, part.result.trains.filter((t) => t.dir === dir)).length > 0} />
               {problems.slice(0, 3).map((p, k) => <span key={k}>{p.text}{p.count > 1 && `（${p.count} 次）`}</span>)}
               {r!.conflicts.length > here && <button className="txt" onClick={() => setDir(-dir as Dir)}>反方向還有 {r!.conflicts.length - here} 處</button>}
-              {here > 0 && <span className="mute">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</span>}
+              {here > 0 && <Info label="怎麼解決撞線">{r!.conflicts.some((c) => c.kind === 'turn') && '掉頭穿越正線擋到車時，可換成交叉橫渡線、少開幾班，或改用袋狀軌與機廠。'}{r!.conflicts.some((c) => c.kind === 'siding' || c.kind === 'loop') && '同一股側線一次只能停一班車，可減少班次或分散終點。'}{late > 0 && '前車太晚進站時，按「時刻」把前車提早或後車延後，加待避線沒有用。'}{r!.conflicts.filter((c) => c.dir === dir && ['overtake', 'close', 'platform'].includes(c.kind)).length > late && '快車追上慢車時，可在前方加待避線或袋狀軌，或減少班次。'}</Info>}
             </div>
             <Diagram line={line} shown={part} dir={dir} width={width} junction={junction} />
           </> : net ? <NetView {...{ mode, dir, width, tools, marks, junction }} plan={partPlan} shown={view1} room={tall - below} others={around.others} pale={around.pale} locked={around.locked} onLine={switchTo} onMove={hidePop} onPick={open} onToggleStop={tapStop} onLane={tapLane} />
@@ -717,14 +718,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       {docked && <section ref={dock.ref} key={docked} className={`dock ${dock.wide ? 'wide' : ''} ${meeting || docked === 'surge' ? 'tall' : ''}`} onScroll={hidePop}>
         {ev && !table && <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>}
         {table && ev && <div className="panel">
-          <p className="hint">這份班表只用在這次疏運，平常班表不變。點車站加入或取消停靠，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')}。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && (asIs ? '這份班表讓快車每站都停會撞線，所以照平常的停靠站。' : '疏運時快車預設每站都停，預備車才排得進去。')}</p>
-          <p className="sum"><span>預備車 <b>{halt || busy ? '—' : `${ev.base.reserve} 組`}</b></span><span>比平常多開 <b>{halt || busy ? '—' : `${ev.base.added} 組`}</b></span><span className="mute">少開的車會變成預備車；多開的車算進出動組數。</span>{temp && <button className="txt quiet" onClick={resetTemp}>改回預設</button>}</p>
+          <p className="hint">點車站，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')} <Info>這份班表只用在這次疏運，平常班表不變。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && (asIs ? '這份班表讓快車每站都停會撞線，所以照平常的停靠站。' : '疏運時快車預設每站都停，預備車才排得進去。')}</Info></p>
+          <p className="sum"><span>預備車 <b>{halt || busy ? '—' : `${ev.base.reserve} 組`}</b></span><span>比平常多開 <b>{halt || busy ? '—' : `${ev.base.added} 組`}</b></span><Info>少開的車會變成預備車；多開的車算進出動組數。</Info>{temp && <button className="txt quiet" onClick={resetTemp}>改回預設</button>}</p>
           <ServicePanel {...{ line, plan: temp ?? usual!, shown: used0, tools, edit: editTemp, selected, timing }} onSelect={setSelected} onTiming={setTiming} daily={usual!} />
         </div>}
         {!ev && !diagram && mode === 'system' && (
           <div className="panel system">
             {def.meets && <Meets line={cur} shown={part} edit={period.id === 'am' ? edit : undefined} />}
-            <p className="hint">{period.id !== 'am' ? <><b>{period.name}</b>{tools.has('day') ? '只能改多久一班，沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。' : `照早尖峰的班表行駛。達成早尖峰${num(MORNING)}級後，就能另外設定多久一班。`}</> : tools.has('stops') ? `${line.slowOnly ? '點色帶上的「快」「慢」換軌道。走快車軌的車，只能停快車軌有月台的站。' : ''}點車站加入或取消停靠，最外側的停靠站就是起訖站。拖動左側把手可排序。` + (spots.length ? `中途能掉頭：${spots.map((i) => name(i) + (plan.hardware.depot.includes(i) ? '（機廠）' : '')).join('、')}。` : '中途還沒有能掉頭的站，要先在軌道檢視蓋袋狀軌。') : '用加減調整多久一班，按下立刻生效。'}{tools.has('surge') && `班表每小時重複。${ALL_EVENTS.some((e) => !sudden(e)) ? '疏運時可以另外排一份臨時班表。' : ''}`}</p>
+            <p className="hint">{period.id !== 'am' ? tools.has('day') ? `${period.name}只能改多久一班` : `達成早尖峰${num(MORNING)}級後，才能改${period.name}` : tools.has('stops') ? line.slowOnly ? '點車站改停靠，點「快」「慢」換軌道' : '點車站，加入或取消停靠' : '用加減調整多久一班'} <Info label="編排班表的規則">{period.id !== 'am' ? <>{tools.has('day') ? '沒有改的沿用早尖峰。停靠站、起訖站與軌道全天共用。' : '現在照早尖峰的班表行駛。'}</> : tools.has('stops') ? `${line.slowOnly ? '走快車軌的車，只能停快車軌有月台的站。' : ''}最外側的停靠站就是起訖站。拖動左側把手可排序。` + (spots.length ? `中途能掉頭：${spots.map((i) => name(i) + (plan.hardware.depot.includes(i) ? '（機廠）' : '')).join('、')}。` : '中途還沒有能掉頭的站，要先在軌道檢視蓋袋狀軌。') : '按下立刻生效。'}{tools.has('surge') && `班表每小時重複。${ALL_EVENTS.some((e) => !sudden(e)) ? '疏運時可以另外排一份臨時班表。' : ''}`}</Info></p>
             {(knock || ((canStagger || spread.busy) && (note || guide?.act !== untie.act))) && <p className="knock" role="status"><span>{knock ?? `有 ${part!.result.conflicts.length} 處撞線。班次數量不變，試著把幾班車提早一點出發。`}</span>{!knock && <button className="txt on" disabled={spread.busy} onClick={spread.start}>{spread.busy ? '正在找' : '自動錯開'}</button>}</p>}
             {period.id === 'am' ? <ServicePanel {...{ line, plan, shown: am, tools, edit, selected, timing, tail }} onSelect={setSelected} onTiming={setTiming} /> : <PeriodPanel {...{ line, plan, edit, selected, tail }} id={period.id} open={tools.has('day')} onSelect={setSelected} />}
           </div>
@@ -734,7 +735,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           {tools.has('works') && def.signal && <Signals plan={plan} left={left} onToggle={toggleSignal} />}
           {cross && (state || known >= ALL) && <JunctionItem cross={cross} onOpen={(el) => open({ kind: 'junction' }, el)} />}
           {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
-          <p className="hint">{tools.has('gear') ? <><b>正線方向固定，不能在正線上掉頭。</b>掉頭要用袋狀軌、機廠、端點站{tools.has('platform') && '，或旁邊有橫渡線的多月台'}。<br />點車站設置待避線，點兩站之間設置{tools.has('works') ? '增建軌道、' : ''}{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}。位置為示意。</> : <>點車站設置待避線，慢車可以在那裡等通過的快車先走。{tools.has('works') && '點兩站之間增建軌道。'}</>}</p></div>}
+          <p className="hint">{tools.has('gear') || tools.has('works') ? '點車站或兩站之間，蓋設施' : '點車站，蓋待避線'} <Info label="蓋設施的規則">{tools.has('gear') ? <><b>正線方向固定，不能在正線上掉頭。</b>掉頭要用袋狀軌、機廠、端點站{tools.has('platform') && '，或旁邊有橫渡線的多月台'}。<br />點車站設置待避線，點兩站之間設置{tools.has('works') ? '增建軌道、' : ''}{tools.has('platform') ? '橫渡線與袋狀軌' : '袋狀軌'}。位置為示意。</> : <>點車站設置待避線，慢車可以在那裡等通過的快車先走。{tools.has('works') && '點兩站之間增建軌道。'}</>}</Info></p></div>}
       </section>}
       </div>
 
@@ -811,23 +812,22 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           ] },
         ]} />}
         {pop.kind === 'goals' && <>
-          <h2>目標</h2>
+          <h2>目標 <Info>時間含等車。達成過的目標會保留，之後改班表也不會消失。</Info></h2>
           {([['早尖峰', level, 0], ['晚尖峰', evening, MORNING]] as const).map(([title, l, from]) => (from === 0 || best >= from) && <div key={title}>
             <h3>{title}<small>{from ? `早尖峰的${num(MORNING)}級也要成立` : toward(line.peakDir)}</small></h3>
-            {best >= from + l.goals.length ? <div className="row"><span>{goalText(from + l.goals.length - 1)}</span><b>全部達成</b></div> : l.goals.map((g, i) => <div key={i} className="row"><span>{goalText(from + i)}<small>{g.teach}</small></span>{from + i < best ? <b>達成</b> : <Money v={g.trust} plus />}</div>)}
+            {best >= from + l.goals.length ? <div className="row"><span>{goalText(from + l.goals.length - 1)}</span><b>全部達成</b></div> : l.goals.map((g, i) => <div key={i} className="row"><span>{goalText(from + i)}{from + i === best && <small>{g.teach}</small>}</span>{from + i < best ? <b>達成</b> : <Money v={g.trust} plus />}</div>)}
           </div>)}
           {part && best < ALL && levelOf(period.id).goals.length > 0 && <><hr /><h3>{period.name}現在</h3>{waitNow !== null && <div className="row"><span>轉乘平均等</span><b>{waitNow.toFixed(1)} 分</b></div>}<div className="row"><span>{levelOf(period.id).far.label}</span><b>{part.result.farMin.toFixed(1)} 分</b></div><div className="row"><span>{levelOf(period.id).local.label}（上限 {levelOf(period.id).local.max} 分）</span><b>{part.result.localMin.toFixed(1)} 分</b></div><div className="row"><span>預備車</span><b>{level.fleet - part.result.fleet} {unit}</b></div></>}
-          {best >= ALL && level.extras.length > 0 && <><hr /><h3>進階要求<small>早尖峰，順序不限。都要先符合{goalText(MORNING - 1).split('，留')[0]}</small></h3>
+          {best >= ALL && level.extras.length > 0 && <><hr /><h3>進階要求 <Info>早尖峰，順序不限。都要先符合{goalText(MORNING - 1).split('，留')[0]}。</Info></h3>
             {level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}</small></span>{extra.includes(x.id) ? <b>達成</b> : <Money v={1} plus />}</div>)}
             {level.extras.length > 1 && <div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : '紀念章'}</b></div>}</>}
           {(lean !== null || fewest !== null) && <hr />}
           {lean !== null && !def.meets && <div className="row"><span>{level.goals[1].peak}% 以下的最少用車</span><b>{lean} {unit}</b></div>}
           {fewest !== null && <div className="row"><span>{num(ALL)}級全達成的最少佔用額度</span><b>{money(fewest)}</b></div>}
-          <small>時間含等車。達成過的目標會保留，之後改班表也不會消失。</small>
         </>}
         {pop.kind === 'guide' && <>
           <h2>新手引導</h2>
-          <label className="row"><span>自動出現<small>用到新東西時，照亮它一次</small></span><input type="checkbox" checked={guided} onChange={(e) => setGuided(e.target.checked)} /></label>
+          <label className="row"><span>自動出現 <Info>用到新東西時，照亮它一次。</Info></span><input type="checkbox" checked={guided} onChange={(e) => setGuided(e.target.checked)} /></label>
           <hr />
           {replayable(now).map((h) => <button key={h.id} className="opt" onClick={() => { setPop(null); if (still && ['trust', 'goals'].includes(h.target)) setMode('system'); showHint(h); }}><b>{h.tour ? '從頭看一次' : h.title}</b><small>{h.tour ? '混雜率、塞爆的車站、怎麼解決' : h.more}</small></button>)}
           {!replayable(now).length && <p className="mute">達成第一個目標後，這裡會出現可以重看的提示。</p>}

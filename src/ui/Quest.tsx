@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { unitOf } from '../core/cars.ts';
 import { planAt } from '../core/day.ts';
@@ -52,7 +53,7 @@ export function Solved({ def, q, plan, result, onPoster, onList, onClose }: { de
   const copy = async () => { const l = await linkOf(t); if (!l) return; try { await navigator.clipboard.writeText(location.origin + location.pathname + l); setNote('連結複製好了，貼給朋友就能玩。'); } catch { setNote('這個瀏覽器不能自動複製，請改用題目檔。'); } };
   return <Sheet title={q.mine ? '自己過關了，可以傳給朋友' : '過關'} onClose={onClose}>
     <div className="solved"><Stamp title={t.title} fleet={result.fleet} seen={q.seen} unit={unit} />
-      {q.mine ? <p>題目檔裡有路線、開局、要求和你的解法。{t.author ? `作者寫的是「${t.author}」。` : '沒有寫作者。'}不會寫進其他個人資料。</p>
+      {q.mine ? <p>{t.author ? `作者寫的是「${t.author}」` : '沒有寫作者'} <Info>題目檔裡有路線、開局、要求和你的解法，不會寫進其他個人資料。</Info></p>
         : <p>{!theirs ? '正在和出題者的班表比較。' : <><b>{less > 0 ? `比出題者少 ${less} ${unit}車` : less < 0 ? `比出題者多用 ${-less} ${unit}車` : '和出題者用一樣多的車'}</b>{same ? '班表也一樣。' : '班表的排法不同。'}</>}</p>}</div>
     <table className="versus"><thead><tr><th /><th>你</th>{!q.mine && <th>出題者</th>}</tr></thead><tbody>
       {rows.map((k) => <tr key={k}><th>{k === 'far' ? def.levelOf(t.period).far.label : NEEDS[k]}</th><td>{text(k, result)}</td>{!q.mine && <td>{text(k, theirs)}</td>}</tr>)}
@@ -88,7 +89,7 @@ export function MakeTask({ def, base, slots, at, tune, now, resultOf, onMake, on
     <section><h3>1　題目</h3>
       <label className="shop-field"><span>題目名稱</span><input value={title} maxLength={TASK.title} onChange={(e) => setTitle(e.target.value)} /></label>
       <label className="shop-field"><span>一句話</span><input value={text} maxLength={TASK.text} placeholder="例如：不蓋待避線，快車要跑在哪裡？" onChange={(e) => setText(e.target.value)} /><small>最多 {TASK.text} 字，還能打 {TASK.text - text.length} 字</small></label></section>
-    <section><h3>2　要求</h3><p className="mute">起點是你現在的成績。最多 {TASK.needs} 項。</p>
+    <section><h3>2　要求 <Info>起點是你現在的成績。最多 {TASK.needs} 項。</Info></h3>
       {!r ? <p>正在計算。</p> : kinds.map((k) => { const v = own(k), step = k === 'far' || k === 'wait' ? 0.1 : 1; return <div key={k} className="need"><label><input type="checkbox" checked={needs[k] !== undefined} onChange={(e) => setNeeds((o) => { const { [k]: _, ...x } = o; return e.target.checked ? { ...x, [k]: v } : x; })} />{k === 'far' ? def.levelOf(period).far.label : NEEDS[k]}<small>你做到 {show(k, v)}{unitText(k, def.line)}</small></label>
         {needs[k] !== undefined && <span className="slide"><input type="range" aria-label={`${NEEDS[k]}的要求`} min={+(v * .7).toFixed(1)} max={+(v * 1.4).toFixed(1)} step={step} value={needs[k]} onChange={(e) => setNeeds((o) => ({ ...o, [k]: +(+e.target.value).toFixed(1) }))} /><b>{show(k, needs[k]!)}{unitText(k, def.line)}以下</b></span>}</div>; })}</section>
     <details className="more"><summary>開局、限制與作者<small>可以不改：從{from}開始，限制照現在的班表</small></summary><div>

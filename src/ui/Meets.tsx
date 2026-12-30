@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import type { CSSProperties } from 'react';
 import type { Dir, Line, Plan, Result } from '../core/types.ts';
 import { HOUR } from '../core/params.ts';
@@ -24,7 +25,7 @@ export function Meets({ line, shown, edit }: { line: Line; shown: { plan: Plan; 
   const all = meetWaits(line, shown.result).filter((w) => w.people >= FEW);
   const move = (dir: Dir, by: number) => { play('tap'); const d = dirIndex(dir); edit!((p) => ({ ...p, services: p.services.map((s) => { const l = actualDeparts(s, shown); return { ...s, auto: false, departs: l.map((v, k) => (k === d ? v.map((t) => norm(t + by)).sort((a, b) => a - b) : v)) as typeof l }; }) })); };
   return <section className="meets" aria-label="對準轉乘">
-    <h3>對準轉乘<small><i className="dot" />一批人走到月台　<i className="bar" />等車　<i className="go" />上車離開。別線幾點到站為示意。</small></h3>
+    <h3>對準轉乘<small><i className="dot" />到月台　<i className="bar" />等車　<i className="go" />離開</small> <Info>圓點是一批人走到月台，橫條是等車的時間，越高人越多，直線是載走他們的車。別線幾點到站為示意。</Info></h3>
     {([-1, 1] as Dir[]).map((dir) => {
       const rows = all.filter((w) => w.dir === dir).sort((a, b) => (a.m.i - b.m.i) * dir), way = ways[dir > 0 ? 0 : 1];
       if (!rows.length) return null;

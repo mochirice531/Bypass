@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sideOf, syncMet, syncRange, syncTable, syncWait, type SyncSide } from '../core/sync.ts';
 import { norm } from '../core/timetable.ts';
@@ -52,7 +53,7 @@ export function SyncCard({ t, onLine }: { t: SyncTask; onLine: (id: LineId) => v
           <details><summary>誰換到哪條線，多等幾分</summary><dl>{t.lines.flatMap((a, x) => t.lines.map((b, y) => x !== y && <div key={a + b}><dt>{names[x]} → {names[y]}</dt><dd>{table.min[x][y][mod(shift[y] - shift[x])].toFixed(1)} 分</dd></div>))}</dl></details>
           <div className="city-ask">{t.lines.map((id) => <button key={id} className="txt" onClick={() => onLine(id)}>看{LINES[id]!.line.name}</button>)}</div>
         </>}
-    <p className="mute">「多等」是和「走到月台時，最快的車剛好要開」相比，晚幾分鐘到目的地。{t.source}</p>
+    <p className="mute">怎麼算「多等」 <Info>和「走到月台時，最快的車剛好要開」相比，晚幾分鐘到目的地。{t.source}</Info></p>
   </aside>;
 }
 

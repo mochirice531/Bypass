@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useMemo } from 'react';
 import { parentOf } from '../core/route.ts';
 import { sectionFlow } from '../core/demand.ts';
@@ -38,7 +39,7 @@ export function DwellInfo({ i, service: s, shown, fixed, onSet, onAuto }: { /** 
   const wait = res ? Math.max(0, ...res.trains.filter((t) => t.service === k).map((t) => { const x = t.run.find((y) => y.i === i); return x ? x.dep - x.arr - set : 0; })) : 0;
   return <>
     <h2>{s.name}・{name(i)}</h2>
-    <div className="row"><span>停車時間</span>{fixed ? <b>{now} 秒</b> : <span className="step">
+    <div className="row"><span>停車時間 <Info>{fixed ? '直通車的停車時間由系統設為足夠上下車的秒數。' : '停得短，列車較快、較省車；停得太短，旅客來不及上下車。'}</Info></span>{fixed ? <b>{now} 秒</b> : <span className="step">
       <button aria-label="縮短 5 秒" disabled={now <= min} onClick={() => onSet([i], Math.max(min, now - step))}>−</button>
       <output>{now} 秒</output>
       <button aria-label="延長 5 秒" disabled={now >= max} onClick={() => onSet([i], Math.min(max, now + step))}>＋</button>
@@ -46,7 +47,6 @@ export function DwellInfo({ i, service: s, shown, fixed, onSet, onAuto }: { /** 
     {need !== null && <div className="row"><span>上下車需要<small>較擁擠的方向，每班約 {fmt(people)} 人</small></span><b className={need > now ? 'warn' : ''}>{need} 秒</b></div>}
     {wait > 0 && <div className="row"><span>待避時最多再等</span><b>{fmt(wait)} 秒</b></div>}
     {!fixed && <div className="row"><button className="txt" onClick={() => onSet(stopsOf(s, line), now)}>每站都停 {now} 秒</button>{manual ? <button className="txt" onClick={onAuto}>改回自動</button> : <span className="mute">自動</span>}</div>}
-    <small>{fixed ? '直通車的停車時間由系統設為足夠上下車的秒數。' : '停得短，列車較快、較省車；停得太短，旅客來不及上下車。'}</small>
   </>;
 }
 

@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { HOUR } from '../core/params.ts';
 import { setPlaying, setRate, setTime, useClock, usePlaying, useRate, useSkim, useTime } from './clock.ts';
@@ -20,8 +21,8 @@ export function ClockPanel({ when }: { when: string }) {
   const time = useTime();
   return <>
     <h2><Clock /></h2>
-    <label className="row">分鐘<input type="range" min={0} max={HOUR - 1} step={30} value={time} onChange={(e) => setTime(+e.target.value)} /></label>
-    <small>現在是平日{when}。路線檢視從早走到晚，走完從清晨重來；編排班表時，停在這個時段的一小時裡循環。換時段請拖動下方的曲線。</small>
+    <label className="row">現在是平日{when}<input type="range" min={0} max={HOUR - 1} step={30} value={time} onChange={(e) => setTime(+e.target.value)} /></label>
+    <div className="row"><small>換時段，拖動下方的曲線。</small><Info>路線檢視從早走到晚，走完從清晨重來；編排班表時，停在這個時段的一小時裡循環。</Info></div>
   </>;
 }
 

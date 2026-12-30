@@ -1,3 +1,4 @@
+import { Info } from './Info.tsx';
 import { useEffect, useState } from 'react';
 import type { JointEvent } from '../data/joint.ts';
 import type { LineId } from '../data/line.ts';
@@ -62,7 +63,7 @@ function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: s
   return <aside className="city-card" aria-live="polite" style={{ '--line': info.color, '--on-line': info.ink } as React.CSSProperties}>
     <div className="city-name"><Badge id={pick} /><h2>{def.line.name}<small>{def.line.name2}</small></h2></div>
     {why && <p className="city-why"><b>{fresh ? '新' : '建議'}</b>{why}</p>}
-    <p>{def.question}{def.note && <small>{def.note}</small>}</p>
+    <p>{def.question}{def.note && <> <Info>{def.note}</Info></>}</p>
     <dl>
       <div><dt>難度</dt><dd><Hard n={HARD[pick]} /></dd></div>
       <div><dt>車站</dt><dd>{def.line.stations.length - (def.line.ring ? 1 : 0)} 站</dd></div>
