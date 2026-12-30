@@ -9,11 +9,11 @@ import { LINES, plainOf } from './data/lines/index.ts';
 import { Conditions, SETTLE, times, type Props } from './Sandbox.tsx';
 import { Board, PICT } from './ui/Board.tsx';
 import { boxNow, boxOf, keepBox, mainPlan, SLOTS, type BoxLine } from './ui/box.ts';
-import { Popover, useClash, useSwing } from './ui/Chrome.tsx';
+import { PauseButton, Popover, useClash, useSwing } from './ui/Chrome.tsx';
 import { calm } from './ui/clock.ts';
 import { Clashes, DiagramButton, Logo, MenuButton, paintOf, useAmbient, useGaze, useKeys, useSoundItem } from './ui/desk.tsx';
 import { conflictSummary, Diagram } from './ui/Diagram.tsx';
-import { ArrowIcon, PauseIcon, PlayIcon, Say } from './ui/icons.tsx';
+import { ArrowIcon, Say } from './ui/icons.tsx';
 import { Info } from './ui/Info.tsx';
 import { Routes } from './ui/LineList.tsx';
 import { LineContext, useLine, useTheme } from './ui/line.ts';
@@ -90,7 +90,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, quest: from, onTas
       <div className="tools">
         <button className="ico" aria-label="復原上一步" title={`復原上一步，還能退 ${hist[at].length - 1} 步`} disabled={hist[at].length < 2} onClick={undo}><i className="undo">{PICT.undo}</i></button>
         <DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); }} />
-        <button className="ico" aria-label={running ? '暫停列車' : '繼續行駛'} title={running ? '暫停列車' : '繼續行駛'} onClick={() => setRunning(!running)}>{running ? <PauseIcon /> : <PlayIcon />}</button>
+        <PauseButton playing={running} onToggle={() => setRunning(!running)} />
         <MenuButton on={pop?.kind === 'menu'} onOpen={(el) => open({ kind: 'menu' }, el)} />
       </div>
     </header>

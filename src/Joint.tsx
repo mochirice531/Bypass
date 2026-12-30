@@ -4,7 +4,7 @@ import { arrived, callOf, crowdest, gone, people, places, type Outcome, type Sur
 import type { JointEvent } from './data/joint.ts';
 import { LINES } from './data/lines/index.ts';
 import { systemFor } from './data/systems.ts';
-import { Clock, RateButton } from './ui/Chrome.tsx';
+import { Clock, PlayButton, RateButton } from './ui/Chrome.tsx';
 import { useClock, useTime } from './ui/clock.ts';
 import { ArrowIcon, ClockIcon, NextIcon, Say, Stars } from './ui/icons.tsx';
 import { Leave } from './ui/desk.tsx';
@@ -57,7 +57,7 @@ export function JointGame({ event: e, got = 0, reward, onLeave, onDone }: { even
         {plan && <button className="share" aria-label="分車" aria-pressed={desk} onClick={() => acts.look('desk')}><span>分車<small>{amount(e, j.pool)} {wordOf(e)}</small></span><ArrowIcon /></button>}
         {SIDES.map((k) => <button key={k} aria-label={`${nameOf(j.sides[k])}，${spotOf(j.parts[k].base)}`} aria-pressed={!desk && j.at === k} onClick={() => acts.look(k)}><Code id={j.sides[k].id} /><span>{spotOf(j.parts[k].base)}<small>{nameOf(j.sides[k])}</small></span><ArrowIcon /></button>)}
       </div>}
-      <div className="tools">{j?.phase === 'run' && <RateButton onSteady={acts.steady} />}{j && <span className="ico wide"><ClockIcon /><Clock /></span>}</div>
+      <div className="tools">{j?.phase === 'run' && <><RateButton onSteady={acts.steady} /><PlayButton urge /></>}{j && <span className="ico wide"><ClockIcon /><Clock /></span>}</div>
     </header>
     {j && !desk && <Other j={j} k={otherOf(j.at)} onLook={() => acts.look(otherOf(j.at))} />}
     <main ref={main}>
@@ -186,6 +186,6 @@ function Status({ e, j, acts, refs, grade, got, reward, onLeave }: { e: JointEve
   const { base: b, out } = parts[f], x = out.fail!;
   return <div className="status win fail" role="status"><strong>{nameOf(sides[f])}沒能載完</strong>
     <span><span>{failText(b.event, x, (i) => spotOf(b, i))}{lack === null || j.tries < 2 ? advise(j, f) : lack === 'short' ? '試算後，這些車很難兩邊都救。平常的夜間班次少開一點，就能多抽一些車。' : `試算後，車全部給${nameOf(sides[lack])}也不夠。經過${spotOf(parts[lack].base)}的平常班次太少，夜間多開幾班再來。`}</span></span>
-    {j.tries >= 2 && !j.helped && lack === null && <button className="txt" disabled={!refs} onClick={() => refs && acts.advised(refs as Refs)}>{refs ? '照建議排一次' : '正在找建議'}</button>}
-    <button className="txt fwd" onClick={onLeave}>回路網圖<NextIcon /></button><button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></div>;
+    <button className="txt" onClick={onLeave}>回路網圖</button>{j.tries >= 2 && !j.helped && lack === null && <button className="txt" disabled={!refs} onClick={() => refs && acts.advised(refs as Refs)}>{refs ? '照建議排一次' : '正在找建議'}</button>}
+    <button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></div>;
 }

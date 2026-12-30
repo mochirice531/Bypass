@@ -9,23 +9,21 @@
 .city-tabs .now{background:var(--pick);color:var(--on-pick)}
 .city-tabs .now>span{padding-right:18px;background:linear-gradient(45deg,#0000 50%,currentColor 50%) 100% 60%/7px 7px no-repeat}
 
-/* 選擇鐵路系統：一個系統一塊告示牌 */
-.systems{display:flex;flex-direction:column;min-height:100%;background:var(--soft)}.systems .city-top{background:#222}
-/* 收起時只有白底的名稱與路網圖；點開才換上那個系統的顏色 */
-.systems ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start;gap:18px;width:100%;max-width:1480px;margin:auto;padding:24px 28px;list-style:none}
-.systems li{background:#fff;scroll-margin:20px}
-.sys-card{display:block;width:100%;color:var(--ink);text-align:left}
+/* 選擇鐵路系統：左邊一個系統一張卡，大小固定；說明與「開始」在右邊（手機在下方），換系統時卡片不會移動 */
+.systems{display:flex;flex-direction:column;height:100%;background:var(--soft)}.systems .city-top{flex:none;background:#222}
+.systems .city-card{background:#fff}
+/* 沒選到的只有白底的名稱與路網圖；選到的才換上那個系統的顏色 */
+.systems ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(250px,(100% - 54px)/4),1fr));align-content:start;gap:18px;overflow:auto;padding:24px 28px;list-style:none}
+.systems li{background:#fff}.sys-card{scroll-margin:12px}
+.sys-card{display:block;width:100%;height:100%;color:var(--ink);text-align:left}
 .systems li :focus-visible{outline-offset:3px}
-.sys-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-height:56px;padding:12px 18px;transition:background .18s,color .18s}.sys-name b{font-size:var(--t-title);font-weight:800;line-height:32px}
-.sys-name em{align-self:center;margin-left:auto;padding:2px 9px;background:var(--ink);color:#fff;font-size:var(--t-note);font-style:normal;font-weight:700}
-.open .sys-name{background:var(--sign);color:#fff}.open .sys-name em{background:#fff;color:#111}
-.systems .net{height:clamp(140px,24dvh,230px);padding:8px 18px 14px}
-.sys-more{animation:sys-open .2s ease-out}@keyframes sys-open{from{opacity:0;transform:translateY(-8px)}}
-.sys-about{padding:0 18px 10px;font-size:var(--t-lead);font-weight:700;line-height:1.5}.sys-about small{display:block;font-size:var(--t-body);font-weight:500;color:var(--mute)}
-.sys-facts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:0 18px 14px;color:var(--mute)}
-.sys-go{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0 18px;background:var(--pick);color:var(--on-pick);font-size:var(--t-title);font-weight:800;text-align:left}.sys-go .arrow{transform:rotate(90deg);width:20px;height:30px}
-@media(hover:hover){.sys-card:hover{box-shadow:inset 0 0 0 2px var(--ink)}.open .sys-card:hover{box-shadow:none}.sys-go:hover{filter:brightness(1.12)}}
-@media(prefers-reduced-motion:reduce){.sys-more{animation:none}.sys-name{transition:none}}
+.sys-name{display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 18px;transition:background .18s,color .18s}.sys-name b{font-size:var(--t-title);font-weight:800;line-height:1.3;white-space:nowrap}
+.sys-name em{margin-left:auto;padding:2px 9px;background:var(--ink);color:#fff;font-size:var(--t-note);font-style:normal;font-weight:700;white-space:nowrap}
+.sys-card[aria-pressed=true]{box-shadow:0 0 0 3px var(--sign)}
+[aria-pressed=true] .sys-name{background:var(--sign);color:#fff}[aria-pressed=true] .sys-name em{background:#fff;color:#111}
+.systems .net{height:clamp(110px,calc((100dvh - 148px)/3 - 52px),230px);padding:8px 18px 14px}
+@media(hover:hover){.sys-card[aria-pressed=false]:hover{box-shadow:inset 0 0 0 2px var(--ink)}}
+@media(prefers-reduced-motion:reduce){.sys-name{transition:none}}
 
 /* 桃園的選單：仿出口資訊牌。頂端與底端深藍近黑、金黃字，牌面金黃，編號在右。顏色照照片估計；開著的項目用照片裡電梯圖示的淺藍 */
 [data-sign=taoyuan] .pop.board{background:#EFB71F}
@@ -58,7 +56,7 @@
 :is([data-sign=hankyu],[data-sign=keikyu]) .pop:has(.plate) .close{color:#fff}
 
 /* 京急：紅色頁尾取自車身；離開選單是黃底黑字；站名牌下面有淺藍與白兩條橫帶 */
-[data-sign=keikyu] footer{background:#C4001A;color:#fff}[data-sign=keikyu] .sys-go{background:#C4001A;color:#fff}
+[data-sign=keikyu] footer{background:#C4001A;color:#fff}
 [data-sign=keikyu] .board-top{background:#152450;border-bottom-color:#7CC4EC}[data-sign=keikyu] .board-foot{background:#FFD400;color:#111}
 [data-sign=keikyu] .plate-name,[data-sign=keikyu] .plate-way{background:var(--sign)}
 [data-sign=keikyu] .plate-way{border-top:5px solid #7CC4EC;box-shadow:inset 0 3px #fff}[data-sign=keikyu] .plate-way svg{stroke:#fff}
@@ -68,7 +66,8 @@
 .poster::backdrop{background:#000A}
 .poster header{height:auto;padding:12px 16px;gap:8px}.poster header h2{margin-right:auto;font-size:var(--t-title)}
 .poster>div{overflow:auto;padding:0 16px 16px}.poster img{display:block;max-width:none}.poster img.whole{width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 116px)}.poster>p{padding:0 16px 10px;color:var(--out)}
-@media(max-width:900px){.systems .city-top{padding-left:18px}.systems ul{padding:14px;gap:12px;grid-template-columns:1fr}.systems .net{height:120px;padding:4px 14px 12px}.city-tabs button{padding:0 12px;font-size:var(--t-lead)}.city-tabs small{display:none}}
+@media(max-width:900px){.systems .city-top{padding-left:18px}.systems .city-body{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}.systems ul{padding:12px;gap:10px;grid-template-columns:1fr 1fr}.systems .net{height:clamp(76px,calc((100dvh - 350px)/4 - 44px),140px);padding:2px 12px 8px}.sys-name{gap:0 6px;min-height:44px;padding:8px 12px}.sys-name b{font-size:var(--t-lead)}.sys-name em{margin:0;padding:1px 6px}
+  .systems .city-card{gap:8px;padding-bottom:14px;box-shadow:0 -1px 0 var(--rule)}.systems .city-name{padding:10px 18px}.systems .city-card>p{line-height:1.45}.systems .city-card dl{display:grid;grid-template-columns:auto auto auto;justify-content:space-between}.systems .city-card dl>div{gap:8px;padding:0;border:0}.systems .city-card dd{font-size:var(--t-lead)}.systems .city-card>.city-go:last-child{position:static;box-shadow:none}.city-tabs button{padding:0 12px;font-size:var(--t-lead)}.city-tabs small{display:none}}
 /* 縮圖太小，路線標只留圓圈 */
 .systems .net-short{display:none}
 /* 倫敦、自製的路線：選單板用自己的深色牌，不用臺北的黃色 */

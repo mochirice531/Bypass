@@ -2,7 +2,7 @@
 .box-tag{padding:0 6px;background:var(--board,#F9D616);color:#111;font-weight:700}
 .undo svg{display:block;width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round;stroke-linejoin:round}
 .slots{display:flex;margin-left:auto}
-.slots button{width:46px;height:46px;border:2px solid var(--on-line);font-size:var(--t-title);font-weight:800}
+.slots button{width:46px;height:var(--b);border:2px solid var(--on-line);font-size:var(--t-title);font-weight:800}
 .slots button+button{border-left:0}
 .slots button[aria-pressed=true]{background:var(--on-line);color:var(--line)}
 .slots .empty{font-weight:500;color:color-mix(in srgb,var(--on-line) 72%,transparent)}
@@ -36,7 +36,7 @@
 @media(max-width:900px){
   .conds{grid-template-columns:1fr;gap:10px}.box-row{grid-template-columns:64px minmax(0,1fr) 72px;gap:8px;min-height:44px}.conds .box-row>small{display:none}
   .boxed .bound{flex:1 1 0;min-width:0}.boxed .bound span{overflow:hidden;text-overflow:ellipsis}.boxed .bound small{display:none}.boxed header .badge .names small{display:block}.boxed h1{font-size:var(--t-lead)}
-  .slots button{width:46px;height:44px}.pins .big{flex:1 0 100%;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 14px;padding:0;border:0}.pins .big dt{grid-column:1/-1}
+  .pins .big{flex:1 0 100%;display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:0 14px;padding:0;border:0}.pins .big dt{grid-column:1/-1}
   .box-pick>p,.box-pick section{padding-left:18px;padding-right:18px}.box-pick section>div{grid-template-columns:1fr}
 }
 @media(max-width:700px){.sign.four button{padding:0 7px 0 6px;gap:4px;font-size:var(--t-body)}.sign.four svg.i{display:none}}

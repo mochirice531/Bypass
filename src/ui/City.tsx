@@ -76,7 +76,7 @@ function LineCard({ pick, why, fresh, ask, go, onLine }: { pick: LineId; why?: s
     </dl>
     {/* 沒玩過教學的人選了其他路線時，提醒一次，不阻擋 */}
     {lack ? <p className="city-lock">其他路線的{FUND.name}加起來達到 {money(UNLOCK[pick]!)} 就開放，還差 <b>{money(lack)}</b>。</p>
-      : ask ? <div className="city-ask"><p><b>建議先玩淡水信義線。</b>它會一步一步介紹工具，其他路線一開始就全部開放。</p><button className="txt on fwd" onClick={() => onLine('R')}>先玩教學<NextIcon /></button><button className="txt fwd" onClick={() => onLine(pick)}>直接開始<NextIcon /></button></div>
+      : ask ? <div className="city-ask"><p><b>建議先玩淡水信義線。</b>它會一步一步介紹工具，其他路線一開始就全部開放。</p><button className="txt" onClick={() => onLine(pick)}>直接開始</button><button className="txt on fwd" onClick={() => onLine('R')}>先玩教學<NextIcon /></button></div>
         : <button className="city-go" onClick={() => go(pick)}>{p ? '繼續' : '開始'}<ArrowIcon /></button>}
   </aside>;
 }

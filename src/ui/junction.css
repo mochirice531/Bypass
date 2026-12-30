@@ -10,4 +10,4 @@
 @media(max-width:900px){.cross select,.svc.thru select{min-height:40px}}
 .cross-open{display:block;width:100%;margin-top:10px}
 .city-card dd .txt{font-size:var(--t-body)}
-.cross .need{display:grid;gap:8px;margin:4px 0 10px;padding:10px 12px;background:var(--soft)}.cross .need p{margin:0}.cross .need b{display:block}.cross .need .txt{justify-self:start;min-height:40px}
+.cross .need{display:grid;gap:8px;margin:4px 0 10px;padding:10px 12px;background:var(--soft)}.cross .need p{margin:0}.cross .need b{display:block}.cross .need .txt{justify-self:start}

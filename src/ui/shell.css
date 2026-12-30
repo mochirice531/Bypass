@@ -22,12 +22,12 @@
 .home nav .go span{flex:1}.home nav .go small{display:block;margin-top:2px;font-size:var(--t-body);font-weight:500;color:inherit}
 .home .go .arrow,.city-go .arrow{width:20px;height:30px;transform:rotate(90deg)}
 .home-set{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#4A4A4A;color:#fff;border-top:1px solid #4A4A4A}
-.home-set button{display:flex;justify-content:space-between;min-height:42px;padding:9px 20px;background:#333;text-align:left}
+.home-set button{display:flex;justify-content:space-between;min-height:var(--b);padding:8px 20px;background:#333;text-align:left}
 .home-set button:nth-of-type(3){grid-column:1/-1}
 .home-set p{grid-column:1/-1;padding:10px 20px;background:#333}
 .home-foot{max-width:34em;margin-top:18px;font-size:var(--t-note);color:var(--mute)}
 
-/* 選擇路線：上方吊牌選城市，中間點路網，右邊是那條線的現況 */
+/* 選擇路線：上方吊牌選城市，中間點路網，右邊是那條線的現況。「開始」固定在右邊那一欄的最下面，選擇系統那一頁也是同一個位置 */
 .city{display:flex;flex-direction:column;height:100%}
 .city-top{height:64px;padding:0 0 0 28px;gap:22px;background:var(--sign);color:#fff}
 .city-top h1{font-size:var(--t-title)}
@@ -39,7 +39,7 @@
 .city-sum+.back{margin-left:0}
 .city-name.event{flex-wrap:wrap;gap:8px 6px}.city-name.event h2{flex:1 0 100%}.city-name.event .code{min-width:32px;height:32px;font-size:16px}
 .city-top :focus-visible,.home nav :focus-visible{outline-color:#8CC2FF;outline-offset:-4px}
-.city-lines dt button{display:flex;align-items:center;gap:6px;min-height:32px;text-align:left;text-decoration:underline #0000;text-underline-offset:4px}.city-lines dt button:hover{text-decoration-color:currentColor}
+.city-lines dt button{display:flex;align-items:center;gap:6px;min-height:var(--b-s);text-align:left;text-decoration:underline #0000;text-underline-offset:4px}.city-lines dt button:hover{text-decoration-color:currentColor}
 .city-lines dt{display:flex;align-items:center;gap:6px;color:var(--ink)}.city-lines dt .code{min-width:26px;height:26px;font-size:13px}.city-lines dd{font-size:var(--t-lead)!important;text-align:right}.city-lines dd small{font-size:var(--t-note);color:var(--mute)}.city-lines dd>small:last-child{display:block}.city-lines dd .ok{color:#111;font-weight:700}
 .city-body{flex:1;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 372px}
 .city-map{align-self:center;justify-self:center;width:100%;height:100%;padding:18px 12px 18px 28px}
@@ -59,8 +59,9 @@
 .city-card dt{font-size:var(--t-body);color:var(--mute)}.city-card dd{height:auto;font-size:var(--t-title);line-height:1.4}
 .city-stars{display:flex;gap:12px}
 .city-lock b{white-space:nowrap}
-.city-go{display:flex;align-items:center;justify-content:space-between;min-height:62px;padding:0 20px;background:var(--ink);color:#fff;font-size:var(--t-title);font-weight:800}
-.city-ask{display:flex;flex-wrap:wrap;gap:8px}.city-ask p{flex:1 0 100%;line-height:1.6}.city-ask .txt{height:42px;padding:0 18px}
+.city-go{display:flex;align-items:center;justify-content:space-between;flex:none;min-height:var(--b-l);padding:0 20px;background:var(--ink);color:#fff;font-size:var(--t-title);font-weight:800}
+.city-ask{display:flex;flex-wrap:wrap;gap:8px}.city-ask p{flex:1 0 100%;line-height:1.6}.city-ask .txt{flex:1;height:var(--b);padding:0 14px}
+.city-card>:is(.city-go,.city-ask):not(:is(.city-go,.city-ask)~*){margin-top:auto}
 
 /* 左上角的路線牌也是切換路線的按鈕 */
 header .badge{display:flex;align-items:center;gap:12px;text-align:left}
@@ -91,13 +92,13 @@ header .badge{display:flex;align-items:center;gap:12px;text-align:left}
   .home{display:flex;flex-direction:column}.home .home-map{order:0;flex:none;width:100%;height:38dvh}
   .home-panel{flex:1;justify-content:flex-start;padding:12px 18px 20px}.home h1{margin-bottom:16px;font-size:34px}.home h1 small{margin-top:4px}
   .city{height:auto;min-height:100%}.city-top{height:58px;padding:0;gap:12px}.city-top h1{font-size:var(--t-lead)}.back{padding:0 16px}
-  .city-sum{padding:4px 8px;font-size:var(--t-note);gap:2px;flex-direction:column}.city-sum span+span{margin:0}.city-body{display:block}.city-map{height:auto;padding:12px}.city-card{overflow:visible}.city-name{padding:14px 18px}.city-card>:not(.city-name){margin-left:18px;margin-right:18px}
+  .city-sum{padding:4px 8px;font-size:var(--t-note);gap:2px;flex-direction:column}.city-sum span+span{margin:0}.city-body{display:block}.city-map{height:auto;padding:12px}.city-card{overflow:visible}.city-card>.city-go:last-child{position:sticky;bottom:12px;box-shadow:0 0 0 12px var(--soft)}.city-name{padding:14px 18px}.city-card>:not(.city-name){margin-left:18px;margin-right:18px}
   .badge .names small{display:none}.beside{left:8px}
 }
 @media(max-height:700px) and (min-width:901px){.home h1{margin-bottom:16px;font-size:36px}.home nav .go{min-height:74px;font-size:var(--t-title)}.home nav button{min-height:46px}}
 
 /* 聲明與資料來源：從首頁打開 */
-.home-foot{display:flex;flex-wrap:wrap;gap:10px 8px}.home-foot span{flex:1 0 100%}.home-foot b{display:block;font-weight:500;font-variant-numeric:tabular-nums}.home-foot .txt{height:40px;font-size:var(--t-body)}
+.home-foot{display:flex;flex-wrap:wrap;gap:10px 8px}.home-foot span{flex:1 0 100%}.home-foot b{display:block;font-weight:500;font-variant-numeric:tabular-nums}.home-foot .txt{height:var(--b);font-size:var(--t-body)}
 .credits{margin:auto;width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;background:#fff;color:var(--ink);overflow:hidden}
 .credits[open]{display:flex;flex-direction:column}.credits::backdrop{background:#000A}
 .credits header{flex:none;height:60px;padding:0 0 0 24px;border:0;background:var(--sign);color:#fff}.credits h2{font-size:var(--t-title);font-weight:800;line-height:1.25}.credits h2 small{display:block;font-size:var(--t-note);font-weight:400}

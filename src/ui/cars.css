@@ -3,14 +3,14 @@
 .lengths>div{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.lengths>div>b{min-width:40px;font-size:var(--t-body)}
 .svc .lengths select{width:auto;max-width:100%}
 .sizes{display:inline-flex;flex-wrap:wrap;gap:4px}
-.sizes button{min-height:34px;padding:0 12px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600}
+.sizes button{min-height:var(--b-s);padding:0 12px;border:1.5px solid var(--ink);background:#fff;color:var(--ink);font-weight:600}
 .sizes button[aria-pressed=true]{background:var(--ink);color:#fff}
-@media(max-width:900px){.sizes button{min-height:40px;padding:0 11px}.lengths select{min-height:40px;max-width:100%}}
+@media(max-width:900px){.sizes button{padding:0 11px}.lengths select{max-width:100%}}
 /* 走快車軌還是慢車軌。電腦上直接點路線圖的「快」「慢」；手機手指比較粗，選中的那一列另外放大按鈕 */
 .lanes{display:none;flex-wrap:wrap;align-items:center;gap:6px 8px;padding-bottom:4px}
-.lanes button{min-height:30px;padding:0 11px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;color:var(--ink);font-weight:600}
+.lanes button{min-height:var(--b-s);padding:0 11px;border:1.5px solid var(--ink);border-radius:var(--r);background:#fff;color:var(--ink);font-weight:600}
 .lanes button[aria-pressed=true]{background:var(--ink);color:#fff}
-@media(max-width:900px){.lanes{display:flex;grid-column:1/-1}.lanes button{min-height:40px}}
+@media(max-width:900px){.lanes{display:flex;grid-column:1/-1}}
 /* 色帶上的「快」「慢」：黑底是快車軌 */
 .lane{cursor:pointer;outline:none}.lane rect:not(.hit){fill:#fff;stroke:#111;stroke-width:1.500}.lane text{font-size:12px;font-weight:800;fill:#111}
 .lane.fast rect:not(.hit){fill:#111}.lane.fast text{fill:#fff}

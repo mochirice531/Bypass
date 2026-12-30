@@ -24,10 +24,9 @@ export function useSpace(phase: Surge['phase'] | undefined, onBegin: () => void)
     return () => removeEventListener('keydown', key);
   }, [phase, playing, onBegin]);
 }
-/** 進行中的按鈕。skip：車都派完了，可以直接看結果 */
+/** 進行中的按鈕。暫停在右上角，和平常同一個位置。skip：車都派完了，可以直接看結果 */
 export function RunButtons({ acts, skip }: { acts: { again: () => void; skip: () => void }; skip: boolean }) {
-  const playing = usePlaying();
-  return <><button className={`txt ${playing ? '' : 'pulse'}`} onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={() => acts.again()}>重來</button>{skip && <button className="txt" onClick={acts.skip}>直接看結果</button>}</>;
+  return <><button className="txt" onClick={() => acts.again()}>重來</button>{skip && <button className="txt" onClick={acts.skip}>直接看結果</button>}</>;
 }
 /** 失敗的原因：哪一站、幾點、還有多少人 */
 export const failText = (e: SurgeEvent, { kind, t, people, i }: NonNullable<Outcome['fail']>, name: (i: number) => string) => (kind === 'platform' ? `${eventClock(e, t)}，${name(i)}月台擠了 ${near(people)} 人，超過上限太久。` : `到了 ${eventClock(e, e.end)}，${name(i)}還有 ${near(people)} 人。`);
@@ -42,7 +41,7 @@ export function Graduate({ grade, name, onStay, onHome }: { grade: number; name:
       <h2 id="grad-title">新手教學完成！</h2>
       <p>大家都平安上車離開了。</p>
       <ul><li><b>混雜率</b>100% 是剛好載滿，越低越不擠</li><li><b>切換畫面</b>路線看人潮，運行系統排班，軌道施工</li><li><b>區間車</b>只跑最擠的那一段</li><li><b>快車</b>少停幾站，慢車在待避線讓它先走</li><li><b>預備車</b>人潮湧出時派上場</li></ul>
-      <div className="acts"><button ref={go} className="txt on fwd" onClick={onStay}>繼續{name}<NextIcon /></button><button className="txt" onClick={onHome}>回主畫面</button></div>
+      <div className="acts"><button className="txt" onClick={onHome}>回主畫面</button><button ref={go} className="txt on fwd" onClick={onStay}>繼續{name}<NextIcon /></button></div>
       <small>這條線的進度會留著，其他路線也能玩了。</small>
     </div>
   </div>;
@@ -69,10 +68,12 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
         {fresh && !o.fail && fresh.tools.map((u) => <span key={u.tool}><b>{u.surges === 1 && `另外${num(surges.length - 1)}件疏運出現了。`}新工具：{u.name}。</b>{u.use}</span>)}
       </span>
       {fresh && !o.fail && fresh.points > 0 && <Pay v={fresh.points} total={total} />}
+      {/* 最該按的那一個固定在最右邊 */ o.fail && <button className="txt" onClick={onLeave}>回平常班表</button>}
       {o.fail && ev.tries >= 2 && b.reserve > 0 && !ev.helped && !hopeless && <button className="txt" disabled={!onHelp} onClick={onHelp ?? undefined}>{onHelp ? '照建議排一次' : '正在找建議'}</button>}
-      {o.fail && !sudden(e) && <button className={`txt ${hopeless ? 'pulse fwd' : ''}`} onClick={onTable}>改臨時班表{hopeless && <NextIcon />}</button>}
-      <button className={`txt ${o.fail && !hopeless ? 'pulse fwd' : ''}`} onClick={() => acts.again()}>{o.fail ? '調整後再試' : '再試一次'}{o.fail && !hopeless && <NextIcon />}</button>
-      <button className={`txt fwd ${o.fail ? '' : 'on'}`} onClick={onLeave}>回平常班表<NextIcon /></button>
+      {o.fail && !sudden(e) && !hopeless && <button className="txt" onClick={onTable}>改臨時班表</button>}
+      <button className={`txt ${o.fail && !(hopeless && !sudden(e)) ? 'pulse fwd' : ''}`} onClick={() => acts.again()}>{o.fail ? '調整後再試' : '再試一次'}{o.fail && !(hopeless && !sudden(e)) && <NextIcon />}</button>
+      {o.fail && !sudden(e) && hopeless && <button className="txt pulse fwd" onClick={onTable}>改臨時班表<NextIcon /></button>}
+      {!o.fail && <button className="txt on fwd" onClick={onLeave}>回平常班表<NextIcon /></button>}
     </div>);
 }
 

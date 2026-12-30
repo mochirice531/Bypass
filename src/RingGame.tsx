@@ -6,12 +6,12 @@ import { figuresOf, lacking, ringExtras, ringPeak, type Figures } from './core/r
 import type { Goal, LineId } from './data/line.ts';
 import { GAP_AT, isSlots, KINDS, OPEN, OSAKA, planFrom, planOf, readSlots, ROUTES, STOP_AT, type Kind, type Slot } from './data/lines/JO.ts';
 import { Board, PICT } from './ui/Board.tsx';
-import { Popover, useClash, useSwing } from './ui/Chrome.tsx';
+import { PauseButton, Popover, useClash, useSwing } from './ui/Chrome.tsx';
 import { opens, sumOf } from './ui/city.ts';
 import { boxOpen } from './ui/box.ts';
 import { calm } from './ui/clock.ts';
 import { conflictSummary, Diagram } from './ui/Diagram.tsx';
-import { ArrowIcon, Check, NextIcon, PauseIcon, PlayIcon, Say } from './ui/icons.tsx';
+import { ArrowIcon, Check, NextIcon, Say } from './ui/icons.tsx';
 import { useLine, useTheme } from './ui/line.ts';
 import { LineList } from './ui/LineList.tsx';
 import { Clashes, DiagramButton, Logo, MenuButton, paintOf, saveItems, useAmbient, useGaze, useKeys, useSoundItem } from './ui/desk.tsx';
@@ -163,7 +163,8 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart, onBox }: { /** �
       <div className="sign" role="group" aria-label="時段">{([['am', '早上', 'Morning'], ['pm', '晚上', 'Evening']] as const).map(([id, text, en]) => <button key={id} aria-label={text} aria-pressed={when === id} disabled={!!ev || (id === 'pm' && best < MORNING)} title={id === 'pm' && best < MORNING ? `達成早上${num(MORNING)}級後開放` : undefined} onClick={() => turn(id)}><span>{text}<small>{en}</small></span><ArrowIcon /></button>)}</div>
       <div className="tools">
         {!ev && <><DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); }} />
-        <button className="ico" aria-label={running ? '暫停列車' : '繼續行駛'} title={running ? '暫停列車' : '繼續行駛'} onClick={() => setRunning(!running)}>{running ? <PauseIcon /> : <PlayIcon />}</button></>}
+        <PauseButton playing={running} onToggle={() => setRunning(!running)} /></>}
+        {ev?.phase === 'run' && <PauseButton playing={ev.playing} urge onToggle={acts.toggle} />}
         <MenuButton on={pop?.kind === 'menu'} onOpen={(el) => show({ kind: 'menu' }, el)} />
       </div>
     </header>

@@ -33,7 +33,7 @@
 @media(hover:hover){.ra:hover,.dial:hover{opacity:.82}}
 @media(max-width:900px){.turn5{gap:8px;height:48px;min-width:0}.turn5 b{min-width:94px;margin-left:4px}.ra{height:48px;margin:0 -6px}.ra svg{width:28px;height:28px}.dial{width:48px;height:48px}.boxed .turn5{gap:5px}.boxed .turn5 b{min-width:76px;margin-left:0;font-size:var(--t-lead)}.boxed .turn5 small{display:none}}
 .rtip{position:absolute;left:14px;top:5px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);min-height:29px;padding:3px 12px;border-radius:var(--r);background:#fff;color:var(--ink);font-weight:600;pointer-events:none}
-.rtip .txt{pointer-events:auto;height:23px}
+.rtip .txt{pointer-events:auto}
 .tall .rtip{top:auto;bottom:12px;left:10px;right:auto}
 /* 有人被留在月台上 */
 .drop{pointer-events:none;opacity:0}

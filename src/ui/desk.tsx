@@ -126,7 +126,7 @@ export const DiagramButton = ({ on, onToggle }: { on: boolean; onToggle: () => v
 export const MenuButton = ({ on, onOpen }: { on: boolean; onOpen: (el: Element) => void }) => <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={on} onClick={(e) => onOpen(e.currentTarget)}><MenuIcon /></button>;
 /** 時鐘與選單。疏運時不能調時刻 */
 export const HeadTools = ({ ev, acts, now, open }: { ev: Surge | null; acts: SurgeActs; /** 打開的是哪一張字卡 */ now?: string; open: (p: { kind: 'clock' | 'menu' }, el: Element) => void }) => <>
-  {ev ? <>{ev.phase === 'run' && <RateButton onSteady={acts.steady} />}<span className="ico wide"><ClockIcon /><Clock /></span></> : <><PlayButton />
+  {ev ? <>{ev.phase === 'run' && <><RateButton onSteady={acts.steady} /><PlayButton urge /></>}<span className="ico wide"><ClockIcon /><Clock /></span></> : <><PlayButton />
     <button className="ico wide" data-pop aria-label="調整時刻" title="調整時刻" aria-expanded={now === 'clock'} onClick={(e) => open({ kind: 'clock' }, e.currentTarget)}><ClockIcon /><Clock /></button></>}
   <MenuButton on={now === 'menu'} onOpen={(el) => open({ kind: 'menu' }, el)} /></>;
 

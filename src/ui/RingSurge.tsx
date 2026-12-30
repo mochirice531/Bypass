@@ -48,16 +48,17 @@ export function RingPanel({ show, acts }: { show: RingShow; acts: RingActs }) {
   </div>;
 }
 export function RingStatus({ show, acts, got }: { show: RingShow; acts: RingActs; got?: Record1 }) {
-  const { base: b, phase, t, run, sent, playing } = show, e = b.event, name = (i: number) => b.line.stations[i].name;
+  const { base: b, phase, t, run, sent } = show, e = b.event, name = (i: number) => b.line.stations[i].name;
   useEffect(() => { if (phase === 'done') return; const key = (k: KeyboardEvent) => { if (k.key !== ' ' || k.repeat || (k.target as Element).closest?.('button,select,input,[role=button]')) return; k.preventDefault(); if (phase === 'plan') acts.begin(); else acts.toggle(); }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); });
   if (phase === 'done') return <div className={`status win ${run.fail ? 'fail' : ''}`} role="status">
     <strong>{run.fail ? '沒能載完' : <>大家都回家了 <Stars n={run.grade} /></>}</strong>
     <span><span>{run.fail ? run.fail.kind === 'platform' ? `${clockOf(e, run.fail.t)}，${name(run.fail.i)}的月台擠了 ${near10(run.fail.people)} 人，超過上限太久。` : `到了 ${clockOf(e, e.end)}，還有 ${near10(run.fail.people)} 人沒上車。` : `${clockOf(e, run.clear!)} 載完，同時最多出動 ${run.used} 列。`}</span>
       <span><b>{run.fail ? !sent.length ? '平常的班次載不完，要派預備車。' : run.fail.i === e.fork ? '換車的人太多。派一列開進環裡，那些人就不必下車。' : sent.every((s) => s.way === 'in') ? '開進環的車不會回來。人潮有兩波，要留車，或派會回來的。' : '早一點派，車到的時候人才剛擠滿。' : run.grade < 3 ? `同時在外面的車不超過 ${e.best} 列，就有 3 顆星。` : '派幾列、派去哪裡，都剛剛好。'}</b></span></span>
-    <button className="txt" onClick={acts.close}>回到班表</button><button className="txt on fwd" onClick={acts.again}>再試一次<NextIcon /></button></div>;
+    {run.fail ? <><button className="txt" onClick={acts.close}>回平常班表</button><button className="txt pulse fwd" onClick={acts.again}>調整後再試<NextIcon /></button></>
+      : <><button className="txt" onClick={acts.again}>再試一次</button><button className="txt on fwd" onClick={acts.close}>回平常班表<NextIcon /></button></>}</div>;
   const soon = e.waves.find((w) => w.from > t), hub = at(run.hub, t) > e.hub, gate = at(run.gate, t) > e.limit;
   const text = phase === 'plan' ? e.story : gate ? `${name(e.from)}的月台超過上限了，快派車。` : hub ? `${name(e.fork)}擠滿等著換車的人，再送人過去會更擠。` : soon ? `${clockOf(e, soon.from)} ${soon === e.waves[0] ? '開始有人走出來。先派一列過去等。' : '還有第二波，記得留車。'}` : '最後一波了，把人都送走。';
-  return <div className="status" role="status"><span><Say text={text} /></span>{phase === 'plan' ? <><button className="txt" onClick={acts.close}>先不要</button><button className="txt fwd pulse" disabled={b.reserve < 1} onClick={acts.begin}>開始<NextIcon /></button></> : <><button className={`txt ${playing ? '' : 'pulse'}`} onClick={acts.toggle}>{playing ? '暫停' : '繼續'}</button><button className="txt" onClick={acts.again}>重來</button></>}{got && phase === 'plan' && <Stars n={got.grade} />}</div>;
+  return <div className="status" role="status"><span><Say text={text} /></span>{got && phase === 'plan' && <Stars n={got.grade} />}{phase === 'plan' ? <><button className="txt" onClick={acts.close}>先不要</button><button className="txt fwd pulse" disabled={b.reserve < 1} onClick={acts.begin}>開始<NextIcon /></button></> : <><button className="txt" onClick={acts.again}>重來</button></>}</div>;
 }
 export function RingFoot({ show, onSlot }: { show: RingShow; onSlot: (el: HTMLElement | null) => void }) {
   const { base: b, t } = show, e = b.event;

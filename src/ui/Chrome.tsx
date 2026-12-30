@@ -13,10 +13,12 @@ export function RateButton({ onSteady }: { onSteady: () => void }) {
 
 export function Clock() { return <time className="now">{useClock()}</time>; }
 
-export function PlayButton() {
-  const playing = usePlaying(), text = playing ? '暫停列車' : '繼續行駛';
-  return <button className="ico" aria-label={text} title={text} onClick={() => setPlaying(!playing)}>{playing ? <PauseIcon /> : <PlayIcon />}</button>;
+/** 暫停與繼續，一律在右上角。停著的時候反白；urge：疏運停著時再閃動，提醒要按它才會繼續 */
+export function PauseButton({ playing, onToggle, urge }: { playing: boolean; onToggle: () => void; urge?: boolean }) {
+  const text = playing ? '暫停列車' : '繼續行駛';
+  return <button className={`ico ${playing ? '' : urge ? 'held pulse' : 'held'}`} aria-label={text} title={text} onClick={onToggle}>{playing ? <PauseIcon /> : <PlayIcon />}</button>;
 }
+export function PlayButton({ urge }: { urge?: boolean }) { const playing = usePlaying(); return <PauseButton {...{ playing, urge }} onToggle={() => setPlaying(!playing)} />; }
 
 export function ClockPanel({ when }: { when: string }) {
   const time = useTime();

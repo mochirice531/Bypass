@@ -6,38 +6,40 @@ import { ArrowIcon, Hard } from './icons.tsx';
 import { Info } from './Info.tsx';
 import { NetMap } from './NetMap.tsx';
 import { cityNow, saveOf, systemNow } from './save.ts';
-import { play } from './sound.ts';
 
-/** 選擇鐵路系統：先只看名稱與路網圖，點開才換上那個系統的顏色，並出現說明與「開始」。全部開放，只建議第一次玩的人先選臺北 */
+const builtOf = (id: SystemId) => SYSTEMS[id].order.filter((x) => LINES[x]);
+
+/** 選擇鐵路系統：左邊選，說明與「開始」固定在右邊（手機在下方），和選擇路線同一種排法。全部開放，只建議第一次玩的人先選臺北 */
 export function Systems({ onPick, onBack }: { onPick: (id: SystemId) => void; onBack: () => void }) {
-  const now = systemNow().id, fresh = SYSTEM_IDS.every((id) => !Object.keys(saveOf(id).lines).length), [open, setOpen] = useState<SystemId | null>(null), list = useRef<HTMLUListElement>(null);
+  const now = systemNow().id, fresh = SYSTEM_IDS.every((id) => !Object.keys(saveOf(id).lines).length), [pick, setPick] = useState<SystemId>(fresh ? 'taipei' : now), go = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (!open) { onBack(); return; } list.current?.querySelector<HTMLElement>('.open .sys-card')?.focus(); setOpen(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onBack(); };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, [onBack, open]);
-  // 焦點移到「開始」：用鍵盤連按兩次 Enter 就能進去
-  useEffect(() => {
-    const el = open && list.current?.querySelector('.open');
-    if (!el) return;
-    el.querySelector<HTMLElement>('.sys-go')?.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  }, [open]);
+  }, [onBack]);
+  const s = SYSTEMS[pick], save = pick === now ? cityNow() : saveOf(pick), built = builtOf(pick), need = built.filter((x) => !UNLOCK[x]), done = need.filter((x) => (save.lines[x]?.best ?? 0) >= LINES[x]!.course.goals.length).length, hard = built.map((x) => HARD[x]), low = Math.min(...hard), top = Math.max(...hard);
   return <div className="systems">
     <header className="city-top"><h1>選擇鐵路系統 <Info>每個系統的進度分開存，隨時可以換。</Info></h1><button className="back" onClick={onBack}>返回<small>Back</small></button></header>
-    <ul ref={list}>{SYSTEM_IDS.map((id) => {
-      const s = SYSTEMS[id], save = id === now ? cityNow() : saveOf(id), built = s.order.filter((x) => LINES[x]), need = built.filter((x) => !UNLOCK[x]), done = need.filter((x) => (save.lines[x]?.best ?? 0) >= LINES[x]!.course.goals.length).length, played = Object.keys(save.lines).length > 0, on = open === id, hard = built.map((x) => HARD[x]), low = Math.min(...hard), top = Math.max(...hard);
-      return <li key={id} className={on ? 'open' : undefined} data-sign={s.theme.sign} style={s.theme.vars as React.CSSProperties}>
-        <button className="sys-card" aria-expanded={on} onClick={() => { play('tap'); setOpen(on ? null : id); }}>
-          <span className="sys-name"><b lang={s.theme.lang}>{s.name}</b>{fresh ? id === 'taipei' && <em>第一次玩，先選這裡</em> : id === now && <em>目前</em>}</span>
-          <NetMap lines={built} pale={s.order.filter((x) => !built.includes(x))} labels="none" tagScale={2} />
+    <div className="city-body">
+      <ul>{SYSTEM_IDS.map((id) => { const x = SYSTEMS[id], lines = builtOf(id); return <li key={id} style={x.theme.vars as React.CSSProperties}>
+        {/* 焦點移到「開始」：用鍵盤連按兩次 Enter 就能進去 */}
+        <button className="sys-card" aria-pressed={pick === id} onClick={(e) => { setPick(id); e.currentTarget.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); go.current?.focus({ preventScroll: true }); }}>
+          <span className="sys-name"><b lang={x.theme.lang}>{x.name}</b>{fresh ? id === 'taipei' && <em>建議</em> : id === now && <em>目前</em>}</span>
+          <NetMap lines={lines} pale={x.order.filter((l) => !lines.includes(l))} labels="none" tagScale={2} />
         </button>
-        {on && <div className="sys-more">
-          <p className="sys-about"><small>{s.en}</small>{s.about}</p>
-          <p className="sys-facts"><span>{built.length < s.order.length ? `${built.length} 條路線可以玩，其他還在準備` : `${built.length} 條路線`}</span><span className="sys-hard">難度 <Hard n={low} />{top > low && <>到 <Hard n={top} /></>}</span><span>完成 {done} / {need.length}</span></p>
-          <button className="sys-go" onClick={() => onPick(id)}>{played ? '繼續' : '開始'}<ArrowIcon /></button>
-        </div>}
-      </li>;
-    })}</ul>
+      </li>; })}</ul>
+      <aside className="city-card" aria-live="polite" style={{ ...s.theme.vars, '--line': 'var(--sign)', '--on-line': '#fff' } as React.CSSProperties}>
+        <div className="city-name"><h2 lang={s.theme.lang}>{s.name}<small>{s.en}</small></h2></div>
+        {fresh && pick === 'taipei' && <p className="city-why"><b>建議</b>第一次玩，從這裡開始。</p>}
+        <p>{s.about}</p>
+        <dl>
+          <div><dt>路線</dt><dd>{built.length} 條</dd></div>
+          <div><dt>難度</dt><dd className="sys-hard"><Hard n={low} />{top > low && <><small>到</small><Hard n={top} /></>}</dd></div>
+          <div><dt>完成</dt><dd>{done} / {need.length}</dd></div>
+        </dl>
+        {built.length < s.order.length && <p className="mute">灰色的路線還在準備。</p>}
+        <button ref={go} className="city-go" onClick={() => onPick(pick)}>{Object.keys(save.lines).length ? '繼續' : '開始'}<ArrowIcon /></button>
+      </aside>
+    </div>
   </div>;
 }

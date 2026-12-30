@@ -325,5 +325,6 @@ function BoxStatus({ ev, acts, onBegin, onLeave }: { ev: Surge; acts: SurgeActs;
   const tip = surgeAdvice(b, xs, o, ev.parking);
   return <div className={`status win ${o.fail ? 'fail' : ''}`} role="status"><strong>{o.fail ? '沒能載完' : '載完了'}</strong>
     <span>{o.fail ? <span>{failText(e, o.fail, name)}{tip}</span> : <span>{eventClock(e, o.clear!)} 載完 {fmt(crowdSize(e))} 人，用了 {o.used} 組。最擠時{name(o.worst.i)}月台有 {near(o.worst.people)} 人。</span>}</span>
-    <button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回沙盒<NextIcon /></button></div>;
+    {o.fail ? <><button className="txt" onClick={onLeave}>回沙盒</button><button className="txt pulse fwd" onClick={() => acts.again()}>調整後再試<NextIcon /></button></>
+      : <><button className="txt" onClick={() => acts.again()}>再試一次</button><button className="txt on fwd" onClick={onLeave}>回沙盒<NextIcon /></button></>}</div>;
 }

@@ -11,6 +11,11 @@ const wake = () => {
   if (ctx.state === 'suspended') void ctx.resume();
 };
 addEventListener('pointerdown', wake); addEventListener('keydown', wake);
+/** 每個按鈕按下去都有聲音：自己沒有出聲的，補一聲操作音 */
+let sounds = 0;
+addEventListener('click', (e) => { const n = sounds; if ((e.target as Element).closest?.('button,summary,[role=button]')) setTimeout(() => { if (sounds === n) play('tap'); }); }, true);
+// 手機的 Safari 要有這個，按住時才會套用按下去的樣式
+addEventListener('touchstart', () => {}, { passive: true });
 export const isMuted = () => muted;
 export function setMuted(v: boolean) { muted = v; savePref(MUTE, v); if (v) crowd(0); }
 
@@ -51,6 +56,7 @@ export function crowd(level: number) {
 let loud = -1e9, trained = -1e9, doored = -1e9;
 /** 依重要性：達成目標、撞線出現與解開、人潮散去、施工、列車進站、操作 */
 export function play(kind: 'goal' | 'clear' | 'train' | 'tap' | 'more' | 'less' | 'alarm' | 'doors' | 'warn' | 'fixed' | 'build') {
+  sounds++;
   if (['goal', 'alarm', 'warn', 'fixed'].includes(kind)) loud = performance.now();
   if (muted || !ctx || ctx.state !== 'running') return;
   if (kind === 'goal') [659.3, 830.6, 987.8, 1318.5].forEach((f, k) => tone(f, k * 0.085, 0.9, 0.22));

@@ -40,6 +40,6 @@
 .nv-bar{position:absolute;right:12px;bottom:12px;left:12px;display:flex;align-items:center;gap:12px;pointer-events:none;font-size:var(--t-note)}
 .nv-bar .mute{padding:3px 8px;background:#fffd}
 .nv-bar .zoom{pointer-events:auto;cursor:auto;padding:3px;background:#fff;border-radius:var(--r)}
-.nv-bar .txt{height:28px;padding:0 10px;font-size:var(--t-note)}
-@media(pointer:coarse),(max-width:900px){.nv-bar .txt{height:36px}.nv-bar .txt[aria-label]{min-width:40px}}
+.nv-bar .txt{padding:0 10px;font-size:var(--t-note)}
+@media(pointer:coarse),(max-width:900px){.nv-bar .txt{height:40px}.nv-bar .txt[aria-label]{min-width:40px}}
 @media(max-width:560px){.nv-bar{top:8px;right:8px;bottom:8px;left:8px;align-items:flex-end;justify-content:flex-end}.nv-bar .mute{position:absolute;left:0;top:0;margin:0}}
