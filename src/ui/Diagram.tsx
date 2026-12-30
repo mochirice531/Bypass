@@ -82,7 +82,7 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
         const pass = plan.hardware.passing.includes(i);
         return <g key={i}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke={pass ? '#000' : '#DDD'} strokeWidth={pass ? 1.5 : 1} /><text x={x0 - 8} y={Y(kmAt(i)) + 4} textAnchor="end" fontSize={12} fontWeight={pass ? 700 : 500}>{s.name}</text></g>;
       })}
-      {line.ring?.map((i) => <g key={`z${i}`}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke="var(--line)" strokeWidth={3} /><text x={x0 - 8} y={Y(kmAt(i)) + 18} textAnchor="end" fontSize={12} fill="#5C5C5C">同一站</text></g>)}
+      {line.ring?.map((i) => <g key={`z${i}`}><line x1={x0} x2={x1} y1={Y(kmAt(i))} y2={Y(kmAt(i))} stroke="var(--line)" strokeWidth={3} /><text x={x0 - 14 - st[i].name.length * 12} y={Y(kmAt(i)) + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">同一站</text></g>)}
       {starts.map((b, k) => { const p = parentOf(line, b), y = Y(base[k + 1]); return <g key={`f${b}`}><line x1={x0} x2={x1} y1={y} y2={y} stroke="#DDD" /><text x={x0 - 8} y={y + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">{st[p].name}</text></g>; })}
       {Object.entries(plan.hardware.points).filter(([, v]) => v === 'siding').map(([k]) => { const y = Y(kmAt(Number(k) + 0.5)); return <g key={k}><line x1={x0} x2={x1} y1={y} y2={y} stroke="#000" strokeWidth={1.2} strokeDasharray="7 4" /><text x={x0 - 8} y={y + 4} textAnchor="end" fontSize={12} fill="#5C5C5C">袋狀軌</text></g>; })}
       {[0, 10, 20, 30, 40, 50, 60].map((m) => (

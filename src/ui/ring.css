@@ -17,18 +17,19 @@
 .peak rect{fill:var(--ink)}.peak text{fill:#fff;font-size:12px;font-weight:700}
 .ra{position:absolute;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 1px 5px #0004}
 .ra svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.ra.prev{left:14px;top:14px}.ra.prev svg{transform:rotate(180deg)}.ra.fore{right:14px;top:14px}
-.tall .ra.prev{left:auto;right:14px}.tall .ra.prev svg{transform:rotate(-90deg)}.tall .ra.fore{top:auto;bottom:98px}.tall .ra.fore svg{transform:rotate(90deg)}
-.dial{position:absolute;right:14px;bottom:12px;width:88px;height:88px;border-radius:50%;background:#fffd;box-shadow:0 1px 5px #0003}
+/* 左右箭頭放在小圓環兩側：放在上面兩角會壓到站名 */
+.ra.prev{right:162px;bottom:34px}.ra.prev svg{transform:rotate(180deg)}.ra.fore{right:14px;bottom:34px}
+.tall .ra.prev{top:14px;right:14px;bottom:auto}.tall .ra.prev svg{transform:rotate(-90deg)}.tall .ra.fore{top:auto;bottom:98px}.tall .ra.fore svg{transform:rotate(90deg)}
+.dial{position:absolute;right:66px;bottom:12px;width:88px;height:88px;border-radius:50%;background:#fffd;box-shadow:0 1px 5px #0003}
 .tall .dial{right:10px;bottom:10px;width:76px;height:76px}
 .dial svg{display:block;width:100%}
 .dial circle{fill:none;stroke:#C9CED3;stroke-width:6}.dial .tick{stroke:#C9CED3;stroke-width:5}
 .dial .arc{fill:none;stroke:var(--line,#E5402B);stroke-width:7;stroke-linecap:round}
 .dial .hot{fill:none;stroke:var(--r3);stroke-width:5}
 .dial .now{fill:#fff;stroke:var(--ink);stroke-width:3}
-.rtip{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 130px);padding:7px 12px;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:600;pointer-events:none}
-.rtip .txt{pointer-events:auto;color:#111}
-.tall .rtip{left:12px;right:98px;max-width:none}
+.rtip{position:absolute;left:14px;top:5px;display:flex;align-items:center;gap:10px;max-width:calc(100% - 28px);min-height:29px;padding:3px 12px;border-radius:var(--r);background:var(--ink);color:#fff;font-weight:600;pointer-events:none}
+.rtip .txt{pointer-events:auto;height:23px;color:#111}
+.tall .rtip{top:auto;bottom:14px;left:12px;right:98px;max-width:none}
 /* 有人被留在月台上 */
 .drop{pointer-events:none;opacity:0}
 .drop rect{fill:var(--r3)}.drop text{fill:#fff;font-size:13.5px;font-weight:800}

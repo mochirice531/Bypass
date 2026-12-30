@@ -30,7 +30,7 @@ type Pop = { rect: DOMRect } & ({ kind: 'menu' | 'goals' | 'lines' } | { kind: '
 interface Win { from: number; to: number; extra: string[]; gains: string[]; opened: string[] }
 
 const START: Set5 = { am: 'LLLLL', pm: 'LLLLL', stop: false, tuned: {} };
-const TUNE = new Set<Tool>(['stops', 'times']), HOLD = 6; // 【按住移動幾像素算拖動】
+const TUNE = new Set<Tool>(['stops', 'times']), HOLD = 6, CLOSE = 4000; // 【按住移動幾像素算拖動】【換車幾人以下，提示只差一點】
 const ENDS: [Kind, number, string][] = [['A', AIRPORT, '天王寺'], ['W', WAKAYAMA, '天王寺'], ['N', NARA, '天王寺'], ['S', SAKURAJIMA, '西九条']];
 const WHAT: Record<Kind, string> = { L: '不離開，一圈又一圈', S: '從天王寺繞到西九条，再開去桜島', A: '繞一圈後，從天王寺開去機場', W: '繞一圈後，從天王寺開去和歌山', N: '繞一圈後，從天王寺開去奈良' };
 /** 讀存檔。格子的寫法不對時從頭開始，成績留著 */
@@ -73,8 +73,9 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     const night = best >= MORNING && pmV && !pmV.v.blocked ? pmV.v.achieved : 0, to = amV.v.blocked ? 0 : amV.v.achieved < MORNING ? amV.v.achieved : MORNING + night;
     const did = best >= ALL && !amV.v.blocked && am.current ? ringExtras(def.lineOf('am'), level, am.current.result) : [], fresh = did.filter((x) => !extra.includes(x)), both = did.length > 1 && !duo;
     if (to > best || fresh.length || both) {
-      const id: When = to > MORNING ? 'pm' : 'am', a = old.current[id], b = (id === 'am' ? amV : pmV!).f, gains = a && a.change !== b.change ? [`要換車的人：${fmt(a.change)} → ${fmt(b.change)}。`] : [];
-      if (a && b.thrown > a.thrown) gains.push(`車離開環，被甩出去的人：${fmt(a.thrown)} → ${fmt(b.thrown)}。`); else if (a && b.thrown < a.thrown) gains.push(`被甩出去的人：${fmt(a.thrown)} → ${fmt(b.thrown)}。`);
+      /* 進階要求看早上的班表；正在看晚上時要寫明，才不會當成晚上的人數 */
+      const id: When = to > best && to > MORNING ? 'pm' : 'am', day = id === when ? '' : id === 'am' ? '早上' : '晚上', a = old.current[id], b = (id === 'am' ? amV : pmV!).f, gains = a && a.change !== b.change ? [`${day}要換車的人：${fmt(a.change)} → ${fmt(b.change)}。`] : [];
+      if (a && b.thrown > a.thrown) gains.push(`${day}車離開環，被甩出去的人：${fmt(a.thrown)} → ${fmt(b.thrown)}。`); else if (a && b.thrown < a.thrown) gains.push(`${day}被甩出去的人：${fmt(a.thrown)} → ${fmt(b.thrown)}。`);
       const top = Math.max(best, to), opened = top >= ALL && best < ALL ? opens(def.id, course.goals.slice(best, top).reduce((x, g) => x + g.trust, 0), true) : [];
       setWin({ from: best, to: top, extra: fresh, gains, opened }); setBest(top); if (fresh.length) setExtra([...extra, ...fresh]); if (both) setDuo(true);
       setPop(null); play('goal');
@@ -122,10 +123,11 @@ export function RingGame({ onHome, onCity, onSwitch, onRestart }: { onHome: () =
     if (verdict.v.blocked === 'conflict' && !now.stop && !tuned) return { text: `${verdict.v.message}${groups > 1 ? '快車不停三個小站，會追上前面的車。把去和歌山、奈良、空港的車排在一起。' : '有兩班車靠得太近。換一下這幾班的順序。'}`, ...(diagram ? {} : { label: '看哪裡撞線', act: () => setDiagram(true) }) };
     if (verdict.v.blocked === 'stops' && !tuned && !cells.includes('L')) return { text: '有人搭不到車。至少留一格一直繞。' };
     if (verdict.v.blocked) return { text: verdict.v.message };
-    if (when === 'am' && amV!.v.achieved < Math.min(best, MORNING)) return { text: `目標是第${nth(Math.min(best, MORNING - 1) + 1)}級，現在的五格${amV!.v.achieved ? `只做到第${nth(amV!.v.achieved)}級` : '一級都還沒做到'}。${verdict.v.message}` };
+    // 五級都過了就不再催等級：進階要求的排法本來就不到第四級
+    if (when === 'am' && best < ALL && amV!.v.achieved < Math.min(best, MORNING)) return { text: `目標是第${nth(Math.min(best, MORNING - 1) + 1)}級，現在的五格${amV!.v.achieved ? `只做到第${nth(amV!.v.achieved)}級` : '一級都還沒做到'}。${verdict.v.message}` };
     if (when === 'am' && best >= MORNING && best < ALL) return { text: '早上完成了。晚上的人反過來，從環裡回郊外。', label: '看晚上', act: () => turn('pm'), pulse: true };
     if (when === 'pm' && best < ALL && amV && amV.v.achieved < MORNING) return { text: '早上的四級也要同時成立。', label: '看早上', act: () => turn('am') };
-    if (best >= ALL && when === 'am') { const x = level.extras.find((v) => !extra.includes(v.id)); return x ? { text: `${x.who}還有要求：${x.name}。${x.teach}。`, label: '看全部要求', act: () => setPop({ kind: 'goals', rect: document.querySelector('.goals')!.getBoundingClientRect() }) } : duo ? { text: '全部要求都做到了。' } : { text: '最後的挑戰：同一份班表同時做到兩項要求。' }; }
+    if (best >= ALL && when === 'am') { const x = level.extras.find((v) => !extra.includes(v.id)); return x ? { text: `${x.who}還有要求：${x.name}。${x.teach}。`, label: '看全部要求', act: () => setPop({ kind: 'goals', rect: document.querySelector('.goals')!.getBoundingClientRect() }) } : duo ? { text: '全部要求都做到了。' } : { text: `最後的挑戰：同一份班表同時做到兩項要求。${now.stop && amV && amV.f.change < CLOSE ? '只差一點了，換一下快車的順序。' : now.stop ? '再多放一格快車。' : '讓快車每站都停，再多放幾格快車。'}` }; }
     return { text: best >= ALL ? '晚上也做到了。' : `${verdict.v.message}${goal.teach}。` };
   })();
 

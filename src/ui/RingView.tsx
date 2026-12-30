@@ -15,6 +15,7 @@ const SEEK = 5; // 【轉到指定的地方有多快】
 const PAGE = 3; // 【按一次箭頭轉幾站】
 const DROPS = 4, FOLK = 9; // 【同時最多幾處有人下車】【畫幾個人】
 const NEAR = 3; // 【跟車時，挑離開環之前至少還有幾站的車】
+const LOW = 350; // 【畫面高度不到幾像素，支線排密一點】
 const POOL = 90; // 【最多同時畫幾班車】
 
 type Move = { is: 'drift' } | { is: 'rest' } | { is: 'glide'; v: number } | { is: 'seek'; to: number } | { is: 'follow'; id: string };
@@ -24,9 +25,9 @@ const heat = (v: number) => (v > 130 ? 'var(--r3)' : v > 100 ? 'var(--r2)' : 'va
 /** 無盡的環：電腦左右拖，手機上下拖，往哪邊都沒有盡頭 */
 export function RingView({ line, plan, result, look, chase, playing = true, tip, pick, onPick }: { line: Line; plan: Plan; result: Result; /** 跟著這種車裡最快要離開環的那一班；n 每次加一才會再找 */ chase?: { id: string; n: number }; playing?: boolean; /** 跟車時寫的說明 */ tip?: (s: Service) => string; /** 轉到這一站；n 每次加一才會再轉 */ look?: { i: number; n: number }; pick: number | null; onPick: (i: number) => void }) {
   const box = useRef<HTMLDivElement>(null), [size, setSize] = useState({ w: 0, h: 0 }), lap = lapOf(line);
-  const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), arms = vert ? ARMS.tall : ARMS.wide;
+  const vert = size.w > 0 && size.w < NARROW, long = vert ? size.h : size.w, step = stepOf(long, vert, lap), low = !vert && size.h < LOW, arms = vert ? ARMS.tall : low ? ARMS.low : ARMS.wide;
   /** 帶子離左邊（直排）或上面（橫排）多遠 */
-  const base = vert ? 104 : Math.max(76, (size.h - 270) / 2 + 20);
+  const base = vert ? 104 : Math.max(76, (size.h - (low ? 222 : 270)) / 2 + 20);
   const links = useMemo(() => rotate(line, plan, result.trains, line.params!), [line, plan, result]);
   const view = useRef(0), move = useRef<Move>({ is: calm ? 'rest' : 'drift' }), time = useRef(8 * 3600), [follow, setFollow] = useState<string | null>(null), [moved, setMoved] = useState(false);
   const cells = useRef<(SVGGElement | null)[]>([]), pool = useRef<(SVGGElement | null)[]>([]), drops = useRef<{ g: SVGGElement | null; i: number }[]>(Array.from({ length: DROPS }, () => ({ g: null, i: 0 }))), turn = useRef(0), before = useRef(new Map<string, number>()), runs = useRef(playing), arc = useRef<SVGPathElement>(null), dot = useRef<SVGCircleElement>(null);
@@ -84,7 +85,7 @@ export function RingView({ line, plan, result, look, chase, playing = true, tip,
         if (!g) return;
         const s = seen[k];
         if (!s) { if (g.dataset.id) { g.dataset.id = ''; g.style.display = 'none'; } return; }
-        const { x, y, angle } = poseAt(line, s, v, step, vert), X = x + (vert ? base : long / 2), Y = y + (vert ? long / 2 : base), out = X < -30 || X > size.w + 30 || Y < -30 || Y > size.h + 30;
+        const { x, y, angle } = poseAt(line, s, v, step, vert, arms), X = x + (vert ? base : long / 2), Y = y + (vert ? long / 2 : base), out = X < -30 || X > size.w + 30 || Y < -30 || Y > size.h + 30;
         if (g.dataset.id !== s.id) { g.dataset.id = s.id; const sv = plan.services[result.trains[s.k].service]; g.style.color = sv.color; }
         g.style.display = out ? 'none' : ''; g.classList.toggle('on', s.id === on);
         if (!out) g.setAttribute('transform', `${at(X, Y)} rotate(${angle.toFixed(1)})${s.v > lap ? ' scale(.72)' : ''}`);
@@ -96,7 +97,7 @@ export function RingView({ line, plan, result, look, chase, playing = true, tip,
     };
     id = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(id);
-  }, [line, plan, result, links, leave, size, step, long, vert, base, lap]);
+  }, [line, plan, result, links, leave, size, step, long, vert, base, lap, arms]);
 
   // 滾輪要擋住整頁捲動，所以不能用被動的監聽
   useEffect(() => {

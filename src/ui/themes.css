@@ -13,7 +13,7 @@
 .systems{display:flex;flex-direction:column;min-height:100%;background:var(--soft)}.systems .city-top{background:#222}
 /* 收起時只有白底的名稱與路網圖；點開才換上那個系統的顏色 */
 .systems ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));align-items:start;gap:18px;width:100%;max-width:1480px;margin:auto;padding:24px 28px;list-style:none}
-.systems li{background:#fff}
+.systems li{background:#fff;scroll-margin:20px}
 .sys-card{display:block;width:100%;color:var(--ink);text-align:left}
 .systems li :focus-visible{outline-offset:3px}
 .sys-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-height:56px;padding:12px 18px;transition:background .18s,color .18s}.sys-name b{font-size:22px;font-weight:800;line-height:32px}
@@ -68,7 +68,7 @@
 .poster{margin:auto;width:fit-content;max-width:min(1500px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;background:#fff;color:var(--ink)}
 .poster::backdrop{background:#000A}
 .poster header{height:auto;padding:12px 16px;gap:8px}.poster header h2{margin-right:auto;font-size:var(--t-title)}
-.poster>div{overflow:auto;padding:0 16px 16px}.poster img{display:block;max-width:none}.poster>p{padding:0 16px 10px;color:var(--out)}
+.poster>div{overflow:auto;padding:0 16px 16px}.poster img{display:block;max-width:none}.poster img.whole{width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 116px)}.poster>p{padding:0 16px 10px;color:var(--out)}
 @media(max-width:900px){.systems .city-top{padding-left:18px}.systems ul{padding:14px;gap:12px;grid-template-columns:1fr}.systems .net{height:120px;padding:4px 14px 12px}.city-tabs button{padding:0 12px;font-size:15px}.city-tabs small{display:none}}
 /* 縮圖太小，路線標只留圓圈 */
 .systems .net-short{display:none}

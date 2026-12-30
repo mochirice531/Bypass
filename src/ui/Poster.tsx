@@ -26,6 +26,6 @@ export function Poster({ plan, stamp, onClose }: { plan: Plan; /** 解開挑戰�
   return <dialog ref={box} className="poster" aria-label="停車案內圖" onClose={onClose} onKeyDown={(e) => e.stopPropagation()}>
     <header><h2>停車案內圖</h2><button className="txt on" onClick={png}>存成 PNG</button><button className="txt" onClick={() => give(src, `${name}.svg`)}>存成 SVG</button><button className="txt" onClick={() => box.current!.close()}>關閉</button></header>
     {bad && <p role="alert">這個瀏覽器存不了 PNG，請改存 SVG。</p>}
-    <div tabIndex={0} role="group" aria-label="圖片，可以左右捲動"><img src={src} width={w} height={h} alt={`${def.line.name}各車種的停靠站`} /></div>
+    <div tabIndex={0} role="group" aria-label="圖片，可以左右捲動"><img className={def.line.ring && 'whole'} src={src} width={w} height={h} alt={`${def.line.name}各車種的停靠站`} /></div>
   </dialog>;
 }

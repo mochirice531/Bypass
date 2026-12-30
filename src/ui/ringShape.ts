@@ -30,8 +30,10 @@ export const stationAt = (d: number, view: number, step: number, lap: number) =>
 
 /** 支線各站的位置，[沿著環, 離開環]，從分出去的那一站算起。手機的支線往旁邊伸，再順著帶子的方向排 */
 export type Arms = Record<number, Spot>;
-export const ARMS: { wide: Arms; tall: Arms } = {
+export const ARMS: { wide: Arms; low: Arms; tall: Arms } = {
   wide: { 20: [-62, 66], 21: [-62, 100], 22: [-62, 134], 23: [-62, 168], 24: [-62, 202], 25: [-62, 244], 26: [22, 244], 27: [96, 66], 28: [96, 100], 29: [96, 134], 30: [0, 66], 31: [0, 100] },
+  /* 視窗矮的時候：站排密一點，最下面的和歌山才看得到 */
+  low: { 20: [-62, 52], 21: [-62, 80], 22: [-62, 108], 23: [-62, 136], 24: [-62, 164], 25: [-62, 196], 26: [22, 196], 27: [96, 52], 28: [96, 80], 29: [96, 108], 30: [0, 52], 31: [0, 80] },
   tall: { 20: [46, 74], 21: [80, 74], 22: [114, 74], 23: [148, 74], 24: [182, 74], 25: [240, 74], 26: [240, 152], 27: [-46, 74], 28: [-80, 74], 29: [-114, 74], 30: [46, 74], 31: [80, 74] },
 };
 /** 支線接在環上的哪一站（編號小於一圈的站數） */
@@ -69,8 +71,8 @@ export function after(line: Line, r: Pick<Result, 'trains'>, links: Link[], id: 
 }
 
 /** 一班車在畫面上的位置：離中央的 [沿著環, 離開環] 像素，已經算進靠左行駛；angle 是行進方向 */
-export function poseAt(line: Line, s: Pick<Seen, 'v' | 'dir'>, view: number, step: number, vert: boolean) {
-  const lap = lapOf(line), k = Math.ceil(s.v), arms = vert ? ARMS.tall : ARMS.wide, sub = k > lap;
+export function poseAt(line: Line, s: Pick<Seen, 'v' | 'dir'>, view: number, step: number, vert: boolean, arms: Arms = vert ? ARMS.tall : ARMS.wide) {
+  const lap = lapOf(line), k = Math.ceil(s.v), sub = k > lap;
   let along: number, across = 0, turn = s.dir > 0 ? 0 : Math.PI;
   if (!sub) along = offset(s.v, view, step, lap);
   else {
