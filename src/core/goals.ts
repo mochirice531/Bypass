@@ -52,6 +52,19 @@ export function waitOf(line: Line, r: Pick<Result, 'trains'>): number {
 /** 只有以轉乘時間為目標時才算；四捨五入到小數一位，和畫面上相同 */
 const waited = (line: Line, level: Level, r: Result) => (level.goals.some((g) => g.wait) ? Math.round(waitOf(line, r) * 10) / 10 : 0);
 
+/** 一級目標裡的一個條件：要求、現在的值、有沒有達成。數值已和畫面一樣四捨五入 */
+export interface GoalPart { kind: 'joined' | 'peak' | 'far' | 'wait' | 'reserve'; want: number; now: number; ok: boolean }
+/** 把一級目標拆成一個個條件，計分與目標字卡都用這一份。環狀線的目標另外算，見 ringGoals.ts */
+export function partsOf(line: Line, level: Level, r: Result, g: Goal): GoalPart[] {
+  const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, out: GoalPart[] = [];
+  if (g.joined) out.push({ kind: 'joined', want: 1, now: line.parent ? 1 : 0, ok: !!line.parent });
+  out.push({ kind: 'peak', want: g.peak, now: peak, ok: peak <= g.peak });
+  if (g.far) out.push({ kind: 'far', want: g.far, now: far, ok: far <= g.far });
+  if (g.wait) { const wait = waited(line, level, r); out.push({ kind: 'wait', want: g.wait, now: wait, ok: wait <= g.wait }); }
+  if (g.reserve) out.push({ kind: 'reserve', want: g.reserve, now: reserve, ok: reserve >= g.reserve });
+  return out;
+}
+
 /** 目標依序達成；班表不成立時，這一版不算，已達成的紀錄由畫面保留 */
 export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict {
   const no = (blocked: Why, message: string): Verdict => ({ achieved: 0, blocked, message });
@@ -87,12 +100,7 @@ export function judge(line: Line, level: Level, plan: Plan, r: Result): Verdict 
     const f = figuresOf(line, level, r), first = level.goals.findIndex((g) => !goalMet(f, g)), achieved = first < 0 ? level.goals.length : first;
     return { achieved, blocked: null, message: first < 0 ? '全部目標達成。' : ringGap(line, level, plan, r, level.goals[first]) };
   }
-  const peak = Math.round(r.peak?.value ?? 0), far = Math.round(r.farMin * 10) / 10, reserve = level.fleet - r.fleet, wait = waited(line, level, r);
-  let achieved = 0;
-  for (const g of level.goals) {
-    if ((g.joined && !line.parent) || peak > g.peak || (g.far && far > g.far) || (g.wait && wait > g.wait) || (g.reserve && reserve < g.reserve)) break;
-    achieved++;
-  }
+  const reserve = level.fleet - r.fleet, first = level.goals.findIndex((g) => partsOf(line, level, r, g).some((p) => !p.ok)), achieved = first < 0 ? level.goals.length : first;
   const next = level.goals[achieved];
   return { achieved, blocked: null, message: next ? gapText(line, level, plan, r, next) : `全部目標達成，留下 ${reserve} ${unitOf(line)}預備車。還能再省嗎？` };
 }

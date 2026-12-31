@@ -352,9 +352,9 @@ export const LineView = memo(function LineView(props: Props) {
     });
     return { rows: out, H: y + (tree ? bar + 4 : 0) };
   };
-  const cols = ways.length ? Math.max(...ways.map((v) => v.hops)) + 1 : n, zoomable = !vert && system && cols > MANY, bar = showCrowd || zoomable ? 34 : 0, NORMAL = tree ? 32 : PLATFORM.normal, LOW = tree ? 20 : PLATFORM.low;
+  const cols = ways.length ? Math.max(...ways.map((v) => v.hops)) + 1 : n, zoomable = !vert && system && cols > MANY, /** 表格上方那排按鈕的高度，跟著 --b-s 變，螢幕大時比較高 */ btnH = useMemo(() => parseInt(getComputedStyle(document.documentElement).getPropertyValue('--b-s')) || 32, [width, room]), bar = showCrowd || zoomable ? btnH + 2 : 0, NORMAL = tree ? 32 : PLATFORM.normal, LOW = tree ? 20 : PLATFORM.low;
   // 高度不夠時先收緊說明與月台，還有餘裕才整張放大
-  const rest = stack(0, 0).H - (surge || tree ? 0 : 4), tight = !surge && rest + NORMAL * lines.length + bar > room, barH = !tight || tree ? bar : zoomable || (showCrowd && tools.has('dwell')) ? 30 : 6, high = tight || (surge && rest + NORMAL * lines.length + bar > room) ? LOW : NORMAL;
+  const rest = stack(0, 0).H - (surge || tree ? 0 : 4), tight = !surge && rest + NORMAL * lines.length + bar > room, barH = !tight || tree || zoomable || (showCrowd && tools.has('dwell')) ? bar : 6, high = tight || (surge && rest + NORMAL * lines.length + bar > room) ? LOW : NORMAL;
   const most0 = Math.max(0, ...ways.map((v) => LEFT + RIGHT + v.more + least * v.hops)), z = vert ? 1 : Math.max(1, Math.min(ZOOM, Math.floor(Math.min(width / most0, room / (rest + high * lines.length + barH)) * 20) / 20));
   // 縮放只拉開站距，文字與高度不變，畫面才不會跳動
   const fit = vert ? DOWN[mode] : Math.max(least, fitTo(width / z)), most = Math.max(1.5, SPREAD / (fit * z));

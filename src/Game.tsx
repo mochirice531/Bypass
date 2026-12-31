@@ -15,7 +15,7 @@ import { conflictSummary, Diagram, joinsOf } from './ui/Diagram.tsx';
 import { conflictNote } from './core/notes.ts';
 import { overtakeAt, type Overtake } from './core/overtake.ts';
 import { FilmView } from './ui/Film.tsx';
-import { ArrowIcon, Check, Coin, HardIcon, MapIcon, Money, NextIcon, Say, Stars, starText, SystemIcon } from './ui/icons.tsx';
+import { ArrowIcon, Check, Coin, HardIcon, MapIcon, NextIcon, Say, Stars, starText, SystemIcon } from './ui/icons.tsx';
 import { Board, PICT } from './ui/Board.tsx';
 import { Spotlight } from './ui/Spotlight.tsx';
 import { boxOpen } from './ui/box.ts';
@@ -42,6 +42,7 @@ import { play } from './ui/sound.ts';
 import { LineView, type Mode, type Pick, type Strip, midOf } from './ui/LineView.tsx';
 import { hidden, lookTo, NARROW } from './ui/shape.ts';
 import { NetView } from './ui/NetView.tsx';
+import { GoalCard, type GoalTab } from './ui/GoalCard.tsx';
 import { Meets } from './ui/Meets.tsx';
 import { Funds, LongTrains, Signals } from './ui/Hardware.tsx';
 import { PeriodPanel, ServicePanel } from './ui/Services.tsx';
@@ -69,7 +70,7 @@ const THRU_PAST = new WeakMap<Plan, Through | null>();
 const unmarked = (h: Plan[]) => { const own = h.filter((p) => !THRU_PAST.has(p)); return own.length ? own : h.slice(-1); };
 /** 【完成整條線後，隔多久打開停車案內圖】毫秒：先看得到達成的數字 */ const TROPHY = 2200;
 const query = new URLSearchParams(location.search), view = query.get('view'), /** 測試用：工具、額度與跨線橫渡線全部開放 */ FREE = query.get('tools') === 'all';
-type Pop = (Pick | { kind: 'junction' } | { kind: 'clock' } | { kind: 'menu' } | { kind: 'goals' } | { kind: 'guide' } | { kind: 'lines' } | { kind: 'surge'; id: string }) & { rect: DOMRect };
+type Pop = (Pick | { kind: 'junction' } | { kind: 'clock' } | { kind: 'menu' } | { kind: 'goals'; tab?: GoalTab } | { kind: 'guide' } | { kind: 'lines' } | { kind: 'surge'; id: string }) & { rect: DOMRect };
 /** 達成目標時的比較，數字取自達成前後兩版班表 */
 /** 動工前的結果，用來和動工後比較；at 是哪一站、哪一段或全線 */
 interface Built { at: string; from: Result }
@@ -104,7 +105,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   /** 車種的說法：臺北各線共用，其他系統用自己的名稱 */ const term = (t: 'full' | 'short' | 'express') => (sys.id === 'taipei' ? { full: '全程車', short: '區間車', express: '快車' }[t] : def.templates[t].name);
   const name = (i: number) => line.stations[i].name, verdictOf = (id: PeriodId, e: Evaluated | null) => verdictIn(def, id, e), points = (best: number, records: Record<string, Record1>, extra: string[]) => earned(course, best, paid(def, records), extra.length);
   const { fixed } = level, MORNING = level.goals.length, ALL = course.goals.length;
-  /** 坐車時間的目標在頁尾只寫目的地 */ const farName = `到${level.far.label.split('到').at(-1)!.trim()}`;
+  /** 坐車時間的目標在頁尾只寫目的地 */ const farTo = (l: typeof level) => `到${l.far.label.split('到').at(-1)!.trim()}`, farName = farTo(level);
   const unit = unitOf(line), goalName = (k: number) => {
     const g = course.goals[k], old = k && k !== MORNING ? course.goals[k - 1] : undefined, lead = g.wait ? `${g.wait} 分` : `${g.peak}%`, spare = g.reserve ? `・留 ${g.reserve}` : '';
     if (k >= MORNING) return `傍晚 ${lead}${MORNING + 1 === ALL ? spare : ''}`;
@@ -113,7 +114,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     if (g.reserve) return (g.wait ? g.wait < (old?.wait ?? Infinity) : g.peak < (old?.peak ?? Infinity)) ? `${lead}${spare}` : `預備車 ${g.reserve} ${unit}`;
     return g.wait ? `轉乘 ${lead}` : g.far && g.far !== old?.far ? `${g.peak < (old?.peak ?? Infinity) ? `${lead}・` : ''}${farName} ${g.far} 分` : lead;
   };
-  const goalText = (k: number) => { const g = course.goals[k]; return `${g.joined && !course.goals[k - 1]?.joined ? `接上${def.branch}，` : ''}${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${level.far.label} ${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
+  const goalText = (k: number) => { const g = course.goals[k]; return `${g.joined && !course.goals[k - 1]?.joined ? `接上${def.branch}，` : ''}${g.wait ? `轉乘平均等 ${g.wait} 分內` : `${g.peak}% 以下`}${g.far ? `，${(k < MORNING ? level : evening).far.label} ${g.far} 分內` : ''}${g.reserve ? `，留 ${g.reserve} ${unit}預備車` : ''}`; };
   /** 尖峰方向的人在哪一站搭上第 k 個區間 */ const boards = (k: number) => (line.peakDir > 0 ? parentOf(line, k + 1) : k + 1);
   /** 人往哪裡去的說法 */ const toward = (d: Dir) => def.ways[d > 0 ? 0 : 1];
   const [saved] = useState(() => cityNow().lines[def.id]), [session] = useState(() => sessions.get(def.id));
@@ -624,7 +625,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     const rest = level.extras.filter((x) => !extra.includes(x.id));
     const wants = best >= ALL && rest.length ? (() => {
       const x = rest[0], r = am.result, now = x.peak ? `${Math.round(r.peak?.value ?? 0)}%` : `${(x.spot ? r.spotMin?.[x.spot.i] ?? 0 : x.far ? r.farMin : r.localMin).toFixed(1)} 分`;
-      return { text: `早尖峰的${x.who}還有新要求：${x.name}，現在是 ${now}。${stop(x.teach)}`, label: '看全部要求', act: () => setPop({ kind: 'goals', rect: document.querySelector('.goals')!.getBoundingClientRect() }) };
+      return { text: `早尖峰的${x.who}還有新要求：${x.name}，現在是 ${now}。${stop(x.teach)}`, label: '看全部要求', act: () => setPop({ kind: 'goals', tab: 'extra', rect: document.querySelector('.goals')!.getBoundingClientRect() }) };
     })() : null;
     if (wants && editing && !tutorial) return wants; // 正在編排班表時，先說這份班表還差什麼
     const task = best >= ALL || !surged ? events.find((e) => !records[e.id]) : undefined;
@@ -745,7 +746,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
         <dl>
           {def.meets ? <div data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={offGoal ? 'off' : ''}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><GainTag gain={swap3} k="rate" /><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
           {/* 沉浸畫面收起其他數字，沒達標的這一項照樣留著 */}
-          {far && (!still || far.over) && r && !(narrow && !still && (r.conflicts.length > 0 || jammed || (limit && !far.over))) && <div title={level.far.label}><dt>{farName}</dt><dd className={far.over ? 'over' : ''}>{far.v.toFixed(1)}<small> / {far.max} 分</small></dd></div>}
+          {far && (!still || far.over) && r && !(narrow && !still && (r.conflicts.length > 0 || jammed || (limit && !far.over))) && <div title={levelOf(period.id).far.label}><dt>{farTo(levelOf(period.id))}</dt><dd className={far.over ? 'over' : ''}>{far.v.toFixed(1)}<small> / {far.max} 分</small></dd></div>}
           {!still && <>{(!narrow || !(limit || far) || !!r?.conflicts.length) && !(narrow && jammed) && <div className={r?.conflicts.length ? 'alarm' : ''}><dt>撞線</dt><GainTag gain={swap3} k="clash" /><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button> : <>{r ? r.conflicts.length : '—'}<small> 處</small></>}</dd></div>}
           {limit && r && !(narrow && (r.conflicts.length > 0 || far?.over)) && <div title={limit.label}><dt>{num(line.slowOnly!.flat().length)}站平均</dt><dd className={Math.round(r.localMin * 10) / 10 > limit.max ? 'over' : ''}>{r.localMin.toFixed(1)}<small> / {limit.max} 分</small></dd></div>}
           {gate && (!narrow || jammed) && <div title={`一小時通過${gate.name}的班次`}><dt>{gate.name}</dt><dd className={jammed ? 'over' : ''}>{gate.used}<small> / {gate.max} 班</small></dd></div>}
@@ -780,21 +781,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
             ambientItem,
           ] },
         ]} />}
-        {pop.kind === 'goals' && <>
-          <h2>目標 <Info>時間含等車。達成過的目標會保留，之後改班表也不會消失。</Info></h2>
-          {([['早尖峰', level, 0], ['晚尖峰', evening, MORNING]] as const).map(([title, l, from]) => (from === 0 || best >= from) && <div key={title}>
-            <h3>{title}<small>{from ? `早尖峰的${num(MORNING)}級也要成立` : def.aim ?? toward(line.peakDir)}</small></h3>
-            {best >= from + l.goals.length ? <div className="row"><span>{goalText(from + l.goals.length - 1)}</span><b>全部達成</b></div> : l.goals.map((g, i) => <div key={i} className="row"><span>{goalText(from + i)}{from + i === best && <small>{g.teach}</small>}</span>{from + i < best ? <b>達成</b> : fixed ? <b className="mute">還沒</b> : <Money v={g.trust} plus />}</div>)}
-          </div>)}
-          {part && best < ALL && levelOf(period.id).goals.length > 0 && <><hr /><h3>{period.name}現在</h3>{waitNow !== null && <div className="row"><span>轉乘平均等</span><b>{waitNow.toFixed(1)} 分</b></div>}<div className="row"><span>{levelOf(period.id).far.label}</span><b>{part.result.farMin.toFixed(1)} 分</b></div><div className="row"><span>{levelOf(period.id).local.label}（上限 {levelOf(period.id).local.max} 分）</span><b>{part.result.localMin.toFixed(1)} 分</b></div><div className="row"><span>預備車</span><b>{level.fleet - part.result.fleet} {unit}</b></div></>}
-          {best >= ALL && level.extras.length > 0 && <><hr /><h3>進階要求 <Info>早尖峰，順序不限。都要先符合{goalText(MORNING - 1).split('，留')[0]}。</Info></h3>
-            {level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}</small></span>{extra.includes(x.id) ? <b>達成</b> : fixed ? <b className="mute">還沒</b> : <Money v={1} plus />}</div>)}
-            {level.extras.length > 1 && <div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : '紀念章'}</b></div>}</>}
-          <hr />
-          {r && <div className="row"><span>搭乘人次<small>現在這一小時，兩個方向合計</small></span><b>{fmt(r.up.riders + r.down.riders)}</b></div>}
-          {lean !== null && !def.meets && <div className="row"><span>{level.goals[1].peak}% 以下的最少用車</span><b>{lean} {unit}</b></div>}
-          {fewest !== null && !fixed && <div className="row"><span>{num(ALL)}級全達成的最少佔用額度</span><b>{money(fewest)}</b></div>}
-        </>}
+        {pop.kind === 'goals' && <GoalCard key={pop.tab} {...{ def, best, extra, duo, am, pm, amV, pmV, lean, fewest, goalText }} tab={pop.tab} />}
         {pop.kind === 'guide' && <>
           <h2>新手引導</h2>
           <label className="row"><span>自動出現 <Info>用到新東西時，照亮它一次。</Info></span><input type="checkbox" checked={guided} onChange={(e) => setGuided(e.target.checked)} /></label>

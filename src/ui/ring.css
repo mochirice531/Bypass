@@ -69,13 +69,11 @@
 .kinds .opt{display:grid;grid-template-columns:14px 1fr;gap:0 10px;align-items:center;width:100%;margin:0;border-radius:var(--r)}
 .kinds .opt i{width:14px;height:14px;border-radius:50%;background:var(--c)}.kinds .opt small{grid-column:2}
 .kinds .opt[aria-pressed=true]{background:var(--fill)}
-.pop .row>.short5{color:var(--out)}
 .moves{display:flex;gap:8px;margin-top:10px}.moves .txt{flex:1}
 .ringed .sign button:disabled{opacity:.55}
 .ringed .dock{max-height:46%}
 @media(max-width:900px){.cells{grid-template-columns:1fr;padding:6px 12px 8px;gap:4px}.cells ol{gap:4px;margin-top:4px}.cell5{height:62px;padding:8px 4px 2px 5px}.cell5 b{font-size:var(--t-lead)}.cell5 .no{display:none}.cell5 small{font-size:var(--t-note);line-height:1.2}.away{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.away h3{display:none}.away div{grid-template-columns:12px 1fr auto;gap:6px}.away div span{display:none}.cells-top .acts{gap:6px}.won .away{display:none}.going .cells-top>.mute{display:none}.going .panel.system .cells-top>.mute{display:block}.ringed .tall .rtip{max-width:58%;padding:4px 9px;font-size:var(--t-note)}}
 .ringed .linekey{flex-wrap:wrap}.ringed .linekey>span{white-space:nowrap}
-.pop .tick5{justify-content:flex-start;gap:10px}.tick5>b{margin-left:auto}.tick5>i{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--rule)}.tick5>i:has(svg){background:var(--ink);color:#fff;box-shadow:none}
 .ringed .goals small{font-size:var(--t-note);font-weight:400}
 /* 天色和其他路線的「路線」畫面相同 */
 .app.ringed{background:linear-gradient(#DDEDF9,#fff 62%)}.app.ringed[data-period=pm]{background:linear-gradient(#D9D8EC,#FBE9DD 48%,#fff 82%)}

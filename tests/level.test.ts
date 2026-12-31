@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { advise, bestSite } from '../src/core/evaluate.ts';
-import { extrasMet } from '../src/core/goals.ts';
+import { extrasMet, judge, partsOf } from '../src/core/goals.ts';
 import { earned } from '../src/core/trust.ts';
 import type { Plan } from '../src/core/types.ts';
 import { newTools, toolsAt, UNLOCKS } from '../src/core/unlock.ts';
@@ -107,4 +107,18 @@ describe('進階要求與工具', () => {
     expect(newTools({ best: 4, surges: 1 }, { best: 4, surges: 2 }).map((u) => u.tool)).toEqual(['platform']);
     expect(toolsAt(0, true).size).toBe(UNLOCKS.length);
   });
+});
+
+describe('目標字卡逐項列出的條件', () => {
+  it('和計分一致：做到第幾級，前面各級的條件就全部成立，下一級至少有一項不成立', () => {
+    for (const p of [level.start, mix(6, 4, 0), mix(8, 4, 0), mix(8, 4, 2, [16])]) {
+      const { r, v } = at(p, 'am'), all = level.goals.map((g) => partsOf(lineOf('am'), level, r, g).every((x) => x.ok));
+      expect(v.blocked).toBeNull(); expect(all.slice(0, v.achieved).every(Boolean)).toBe(true); expect(all[v.achieved] ?? false).toBe(false);
+    }
+  }, 30000);
+  it('每個條件分開判斷：預備車夠了，坐車太久的那一項照樣不成立', () => {
+    const { r } = at(mix(8, 4, 0), 'am'), g = { peak: 999, far: 1, reserve: 1, trust: 0, teach: '' };
+    expect(partsOf(lineOf('am'), level, r, g).map((x) => [x.kind, x.ok])).toEqual([['peak', true], ['far', false], ['reserve', true]]);
+    expect(judge(lineOf('am'), { ...level, goals: [g] }, mix(8, 4, 0), r)).toMatchObject({ achieved: 0, blocked: null });
+  }, 30000);
 });
