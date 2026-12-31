@@ -42,7 +42,7 @@ export function GoalCard({ def, tab, best, extra, duo, am, pm, amV, pmV, lean, f
       {!past && <p className="mute">{g.teach}</p>}
       <ul className="aims">
         {parts?.map((p) => { const [want, is] = say(p), on = p.ok && !v?.blocked; return <li key={p.kind} className={on ? 'done' : p.ok ? '' : 'unmet'}><Dot on={on} /><span>{want}</span>{is && <em>現在 {is}</em>}</li>; })}
-        {late && amV && <li className={held ? 'done' : 'unmet'}><Dot on={held} /><span>早尖峰的{num(MORNING)}級也要成立</span>{!held && <em>{amV.blocked ? '現在不能開' : `現在到第${num(amV.achieved)}級`}</em>}</li>}
+        {late && amV && <li className={held ? 'done' : 'unmet'}><Dot on={held} /><span>早尖峰的{num(MORNING)}級也要成立</span>{!held && <em>{amV.blocked ? '現在不能開' : amV.achieved ? `現在到第${num(amV.achieved)}級` : '現在還沒達成'}</em>}</li>}
         {!parts && <li><Dot on={false} /><span>正在計算班表</span></li>}
       </ul>
       {!past && now + 1 < goals.length && <><h3>接下來</h3><ul className="aims">{goals.slice(now + 1).map((x, k) => <li key={k}><Dot on={false} /><span>{goalText(from + now + 1 + k)}</span>{prize(x.trust)}</li>)}</ul></>}

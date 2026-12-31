@@ -675,7 +675,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
 
       {!ev && narrow && <div className="layout">{mapButton}</div>}
       <div className="deck">
-      <main ref={main} onScroll={() => { scrolled.current = [main.current!.scrollLeft, main.current!.scrollTop]; if (pop) setPop(null); measure(); }}>
+      <main ref={main} onScroll={() => { scrolled.current = [main.current!.scrollLeft, main.current!.scrollTop]; /* 頁首與頁尾打開的字卡不跟著路線圖走，圖自己捲動時不能關掉 */ if (pop && !['goals', 'menu', 'clock', 'guide', 'lines'].includes(pop.kind)) setPop(null); measure(); }}>
         <div className={`stage ${diagram ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
           {table && ev ? <>
             <LineView {...{ line, theme, dir: ev.base.event.dirs[0], width }} room={tall - below - 40} mode="system" plan={temp ?? usual!} flow={null} showCrowd={false} shown={null} surge={ev.base.event} tools={STOPS} inner strip="crowd" onStrip={noop} onFillDwell={noop} onPick={open} onToggleStop={tapTemp} />

@@ -21,11 +21,12 @@ import { Systems } from './ui/Systems.tsx';
 import { Workshop } from './ui/Workshop.tsx';
 import { owns } from './ui/own.ts';
 import { openAny, Quests, takeTask, type Got } from './ui/Quests.tsx';
-import { lineFor, quest, openTrial } from './ui/tasks.ts';
+import { lineFor, quest, quests, openTrial } from './ui/tasks.ts';
 import { isTaskLink, readLink } from './data/taskFile.ts';
 import './ui/shell.css';
 import './ui/themes.css';
-import { cityNow, defOf, dropLine, enterSystem, keepJoint, systemNow } from './ui/save.ts';
+import { cityNow, defOf, dropLine, enterSystem, keepJoint, systemNow, unlockAll } from './ui/save.ts';
+import { boxNow } from './ui/box.ts';
 import { resettle } from './ui/useJunction.ts';
 
 const RingBox = lazy(() => import('./RingBox.tsx').then((m) => ({ default: m.RingBox })));
@@ -52,6 +53,8 @@ const first = (): Page => {
   return { at: 'line', id, round: 0 };
 };
 
+/** 測試用：先讀好沙盒與題目（之後就不碰瀏覽器的存檔了），並忘掉各路線還沒關的編輯過程 */
+const unlock = () => { boxNow(); quests(); (Object.keys(LINES) as LineId[]).forEach(forget); unlockAll(); };
 /** 環狀線的沙盒是另一個畫面 */
 const SandboxOf = (p: SandboxProps) => (LINES[p.id]?.line.ring ? <Suspense fallback={null}><RingBox {...p} /></Suspense> : <Sandbox {...p} />);
 /** 外層：主選單、選擇路線、正在排的路線。整座城市共用一份進度與一個時鐘 */
@@ -77,7 +80,7 @@ export function App() {
   </LineContext>;
   if (page.at === 'joint') { const e = JOINTS_EVENTS.find((x) => x.id === page.id)!; return <Joined key={e.id} event={e} onLeave={city} />; }
   // 還沒選系統的兩頁不套用任何系統的樣式
-  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onLine={line} onStart={systems} onBox={boxes} onShop={shop} onTasks={tasks} onFile={() => openAny(got)} bad={bad} /> : page.at === 'tasks' || page.at === 'task' ? <Quests onPlay={task} onBox={boxes} onLine={box} onBack={menu} /> : page.at === 'shop' ? <Workshop id={page.id} onEdit={shop} onPlay={box} onBack={menu} onList={() => shop()} /> : page.at === 'boxes' ? <BoxPick onPick={box} onBack={menu} onShop={shop} /> : <Systems onPick={enter} onBack={menu} />}</div>;
+  if (page.at !== 'city') return <div className="shell" style={PLAIN as React.CSSProperties}>{page.at === 'menu' ? <Menu onUnlock={unlock} onLine={line} onStart={systems} onBox={boxes} onShop={shop} onTasks={tasks} onFile={() => openAny(got)} bad={bad} /> : page.at === 'tasks' || page.at === 'task' ? <Quests onPlay={task} onBox={boxes} onLine={box} onBack={menu} /> : page.at === 'shop' ? <Workshop id={page.id} onEdit={shop} onPlay={box} onBack={menu} onList={() => shop()} /> : page.at === 'boxes' ? <BoxPick onPick={box} onBack={menu} onShop={shop} /> : <Systems onPick={enter} onBack={menu} />}</div>;
   const { theme } = systemNow();
   return <div className="shell" data-sign={theme.sign} style={theme.vars as React.CSSProperties}><City onSystems={systems} onLine={line} onJoint={(id) => setPage({ at: 'joint', id })} /></div>;
 }

@@ -22,7 +22,7 @@ import { useLine, useTheme } from './line.ts';
 import { LineView, type Mode, type Pick } from './LineView.tsx';
 import { PlatformView } from './Platform.tsx';
 import { AMBIENT, FOLK, readPref, savePref } from './prefs.ts';
-import { cityNow, download, importSave } from './save.ts';
+import { cityNow, isTrying, download, importSave } from './save.ts';
 import { arrive, crowd, isMuted, play, setMuted } from './sound.ts';
 import type { Day, Evaluated } from './useEvaluation.ts';
 import type { Surge, SurgeActs } from './useSurge.ts';
@@ -48,7 +48,7 @@ export function useRoom(main: RefObject<HTMLElement | null>) {
       const h = (q: string) => document.querySelector<HTMLElement>(q)?.offsetHeight ?? 0;
       setTall(innerHeight - h('header') - h('footer') - h('.day') - 62);
     }, ro = new ResizeObserver(fit);
-    ro.observe(el); addEventListener('resize', fit);
+    fit(); /* 不等觀察器回報，手機才不會先閃過橫排 */ ro.observe(el); addEventListener('resize', fit);
     return () => { ro.disconnect(); removeEventListener('resize', fit); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return { width, tall };
@@ -195,6 +195,6 @@ export function useFolk(): [boolean, BoardItem] {
 }
 /** 匯出與匯入進度。keep：匯出前先存好目前的進度；say：匯入失敗的原因 */
 export const saveItems = ({ keep, say, hide, before, off = false }: { keep: () => void; say: (why: string) => void; hide: () => void; /** 確定要換成檔案裡的進度 */ before: () => void; off?: boolean }): BoardItem[] => [
-  { icon: PICT.save, name: `匯出${SYSTEMS[cityNow().city].short}進度`, en: 'Export', act: () => { keep(); download(cityNow()); hide(); } },
+  { icon: PICT.save, name: `匯出${SYSTEMS[cityNow().city].short}進度`, en: 'Export', /* 暫時解鎖的不是真的進度 */ disabled: isTrying(), act: () => { keep(); download(cityNow()); hide(); } },
   { icon: PICT.open, name: '匯入進度', en: 'Import', disabled: off, act: () => importSave((why) => { say(why); hide(); }, before) },
 ];

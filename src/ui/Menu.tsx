@@ -9,11 +9,11 @@ import { ArrowIcon } from './icons.tsx';
 import { Badge } from './LineList.tsx';
 import { AIRY, readPref, savePref, SKIP } from './prefs.ts';
 import { BOX_AT, boxOpen } from './box.ts';
-import { importSave, lastPlayed, learned, skipped } from './save.ts';
+import { importSave, isTrying, lastPlayed, learned, skipped } from './save.ts';
 import { isMuted, play, setMuted } from './sound.ts';
 
 /** 主選單：不屬於任何鐵路系統。第一次玩先給「新手教學」，完成一件疏運或跳過之後才有「開始遊戲」與「繼續上次」 */
-export function Menu({ onLine, onStart, onBox, onShop, onTasks, onFile, bad }: { onTasks: () => void; /** 打開朋友傳來的題目或路線 */ onFile: () => void; /** 檔案或連結打不開的原因 */ bad: string; onBox: () => void; /** 路線工坊 */ onShop: () => void; /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
+export function Menu({ onUnlock, onLine, onStart, onBox, onShop, onTasks, onFile, bad }: { /** 測試用：暫時解鎖全部進度 */ onUnlock: () => void; onTasks: () => void; /** 打開朋友傳來的題目或路線 */ onFile: () => void; /** 檔案或連結打不開的原因 */ bad: string; onBox: () => void; /** 路線工坊 */ onShop: () => void; /** 選擇鐵路系統 */ onStart: () => void; onLine: (id: LineId) => void }) {
   const last = lastPlayed(), def = last && LINES[last.id]!;
   const [open, setOpen] = useState(false), [quiet, setQuiet] = useState(isMuted()), [airy, setAiry] = useState(() => readPref(AIRY, true)), [note, setNote] = useState(''), [credits, setCredits] = useState(false);
   const first = SYSTEMS[SYSTEM_IDS[0]].first, free = boxOpen(), lesson = learned() ? null : first, begun = lesson && last?.id === lesson ? last : null;
@@ -39,6 +39,7 @@ export function Menu({ onLine, onStart, onBox, onShop, onTasks, onFile, bad }: {
         <button aria-pressed={!quiet} onClick={() => { setMuted(!quiet); setQuiet(!quiet); if (quiet) play('tap'); }}>音效<b>{quiet ? '關' : '開'}</b></button>
         <button aria-pressed={airy} onClick={() => { setAiry(!airy); savePref(AIRY, !airy); }}>沉浸畫面<b>{airy ? '開' : '關'}</b></button>
         <button onClick={() => importSave(setNote)}>匯入進度</button>
+        <button disabled={isTrying()} onClick={() => { onUnlock(); play('goal'); setNote('已解鎖。現在起的改動都不會存檔，重新整理後回到原本的進度。'); }}><span>解鎖全部進度<small>測試用，重新整理後回到原本的存檔</small></span><b>{isTrying() ? '已解鎖' : ''}</b></button>
         {note && <p role="status">{note}</p>}
       </div>}
       <p className="home-foot"><span>開發中的版本，不是任何鐵路公司的官方作品。<b>版本 {version}</b></span>{lesson && <button className="txt quiet" aria-expanded={open} onClick={() => setOpen(!open)}>設定</button>}<button className="txt quiet" onClick={() => setCredits(true)}>聲明與資料來源</button></p>

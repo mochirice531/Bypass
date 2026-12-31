@@ -3,7 +3,7 @@ import { checks, list, object, whole } from '../core/check.ts';
 import { earned, STAR_PAY } from '../core/trust.ts';
 import { JOINTS_EVENTS } from '../data/joint.ts';
 import type { LineDef, LineId } from '../data/line.ts';
-import { joinAt, refit } from '../core/join.ts';
+import { joinAt, joinPlan, refit } from '../core/join.ts';
 import { baseOf, LINES, ORDER } from '../data/lines/index.ts';
 import { SYNCS } from '../data/sync.ts';
 import { systemOf, type SystemId } from '../data/network.ts';
@@ -132,7 +132,7 @@ export function parse(text: string): CitySave | null {
 }
 
 // 無痕視窗或空間不足時不能存，遊戲照常進行。網址帶 fresh 時不讀也不存，供測試使用
-export const saving = typeof location !== 'undefined' && !new URLSearchParams(location.search).has('fresh');
+export let saving = typeof location !== 'undefined' && !new URLSearchParams(location.search).has('fresh');
 /** 沒有城市的進度時，帶入舊版淡水信義線的進度；舊檔不刪除 */
 export function load(box: () => Pick<Storage, 'getItem'>, sys: SystemId = 'taipei'): CitySave {
   try {
@@ -156,6 +156,24 @@ export const saveOf = (id: SystemId) => (id === city.city ? city : read(id));
 export function enterSystem(id: SystemId) {
   if (id !== city.city) { saves[city.city] = city; city = read(id); }
   if (saving) try { localStorage.setItem(LAST, id); } catch { /* 下次從臺北開始 */ }
+}
+/** 測試用：這個系統每條路線的目標與進階要求都達成、工具全開。班表、疏運與城市事件的成績照舊 */
+export function fullOf(s: CitySave): CitySave {
+  return { ...s, lines: Object.fromEntries(ORDER[s.city].filter((id) => LINES[id]).map((id) => {
+    const def = LINES[id]!, p = s.lines[id], extra = def.level.extras.map((x) => x.id);
+    const own: Progress = p ? { ...p, plan: joinPlan(def, p.plan) } : { plan: def.level.start, best: 0, lean: null, fewest: null, extra: [], duo: false, records: {}, temps: {}, told: [], guide: false, all: true };
+    return [id, { ...own, best: def.course.goals.length, extra, duo: extra.length > 1, all: true, ...(def.early && { open: true as const }) }];
+  })) };
+}
+let trying = false;
+/** 正在用全部解鎖的暫時進度 */
+export const isTrying = () => trying;
+/** 測試用：全部解鎖，直到重新整理。從這一刻起什麼都不寫進瀏覽器，原本的存檔不會變。沙盒等其他存檔要先讀好 */
+export function unlockAll() {
+  if (trying) return;
+  saves[city.city] = city;
+  for (const id of SYSTEM_IDS) saves[id] = fullOf(read(id));
+  trying = true; saving = false; city = saves[city.city]!;
 }
 /** 檔案會取代它所屬系統的進度。那個系統已經有進度時先問 */
 export const mayAdopt = (s: CitySave) => !Object.keys(saveOf(s.city).lines).length || confirm(`要用檔案裡的進度取代${SYSTEMS[s.city].name}全部路線的進度嗎？其他系統不變。`);
@@ -236,5 +254,5 @@ export const download = (s: CitySave) => giveJson(JSON.stringify(s), `bypass-${S
 export const importSave = (bad: (why: string) => void, before = () => {}) => askFile(4e6, (text) => {
   const s = text === null ? null : parse(text);
   if (!s) { bad('這個檔案不是這個遊戲的進度，或內容已經損壞。目前的進度沒有改變。'); return; }
-  if (mayAdopt(s)) { before(); adopt(s); location.reload(); }
+  if (mayAdopt(s)) { before(); /* 暫時解鎖時也要真的存進去 */ if (trying) saving = true; adopt(s); location.reload(); }
 });
