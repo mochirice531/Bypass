@@ -34,7 +34,7 @@ import { gateOf } from './core/gate.ts';
 import { Feed, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
 import { Graduate, Pay, SurgeStation, SurgeStatus } from './ui/SurgeStatus.tsx';
 import { Effect, StationInfo } from './ui/Cards.tsx';
-import { ClockPanel, Fall, Popover, useClash, useSwing, type Burst } from './ui/Chrome.tsx';
+import { ClockPanel, Fall, GainTag, Popover, useClash, useGain, useSwing, type Burst } from './ui/Chrome.tsx';
 import { useSurge, type Kept } from './ui/useSurge.ts';
 import { calm, changeFlow, finishRush, hourNow, live, playingNow, restartFlow, setDay, setFilm as setClockFilm, setHour, setPlaying, setWalking, useHour, usePlaying } from './ui/clock.ts';
 import { DayStrip } from './ui/DayStrip.tsx';
@@ -47,7 +47,7 @@ import { Funds, LongTrains, Signals } from './ui/Hardware.tsx';
 import { PeriodPanel, ServicePanel } from './ui/Services.tsx';
 import { keepMates, kindsIn } from './core/mates.ts';
 import { withService } from './core/services.ts';
-import { BUSY, Bound, Clashes, crowdsOf, Details, DiagramButton, HeadTools, Leave, Logo, MODES, noop, paintOf, saveItems, SCENES, spotsOf, SurgeScene, useAmbient, useFolk, useGaze, useKeys, useRoom, useSoundItem, useStation, useTaps, Views, worksOf } from './ui/desk.tsx';
+import { BUSY, Bound, Clashes, crowdsOf, Details, DiagramButton, HeadTools, Leave, Logo, MODES, noop, paintOf, saveItems, SCENES, spotsOf, SurgeScene, UndoButton, useAmbient, useFolk, useGaze, useKeys, useRoom, useSoundItem, useStation, useTaps, Views, worksOf } from './ui/desk.tsx';
 import { useDock } from './ui/Dock.ts';
 import { useFollow } from './ui/useFollow.ts';
 import { useAdvice, useDay, useEvaluation, useReference, useStagger, type Evaluated } from './ui/useEvaluation.ts';
@@ -197,7 +197,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   }, [soon]); // eslint-disable-line react-hooks/exhaustive-deps
   const [net, setNet] = useState(() => readPref(LAYOUT, false));
   const swapLayout = useRef(() => {});
-  swapLayout.current = () => { if (inEvent.current || diagram) return; play('tap'); setPop(null); savePref(LAYOUT, !net); setNet(!net); main.current!.scrollTop = 0; };
+  swapLayout.current = () => { if (inEvent.current) return; if (diagram) { play('tap'); setPop(null); setDiagram(false); if (net) return; } else play('tap'); setPop(null); savePref(LAYOUT, !net); setNet(!net); main.current!.scrollTop = 0; };
   const go = (m: Mode) => { back.current = null; setMode(m); setDiagram(false); setPop(null); };
   /** 疏運進行中鎖定在這條線 */
   const switchTo = (id: LineId) => { if (id !== def.id && !inEvent.current) { setHint(null); onSwitch(id, pop?.kind === 'station' ? name(pop.i) : undefined); } };
@@ -520,6 +520,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const crowdNow = peakOf(r), crowdNext = held ? peakOf(shown?.result) : null;
   const hasExtra = (id: string) => extra.includes(id) && !(wave && win?.extra.includes(id)), duoNow = duo && !(wave && win?.duo);
   const gain = wave && win ? win.pay : 0;
+  /** 改完班表，頁尾寫出換到什麼、花了什麼 */
+  const swap3 = useGain(`${def.id}${hour}${dir}${ev ? 'ev' : ''}`, !r || pending || held || crowdNow === null || !plan.services.length ? null : { ...(!def.meets && { rate: { v: Math.round(crowdNow), unit: '%' } }), clash: { v: r.conflicts.length, unit: ' 處' }, ...(!pools.length && { fleet: { v: r.fleet, unit: ` ${unit}` } }) });
   /** 撞線解開、目標達成時，在原本卡住的地方閃一次光圈 */
   const loose = useClash(`${def.id}${period.id}${ev ? 'ev' : ''}`, ev || !part || pending ? null : [...new Set(part.result.conflicts.map((c) => midOf(line, c.at, c.to)))]), tight0 = useRef<Burst | null>(null);
   useSwing(`${def.id}${period.id}`, ev || !part || pending ? null : part.result.peak?.value ?? null);
@@ -591,7 +593,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       }
       return { text: `${name1}${partV.message}減少一點班次，或把${term('short')}、${term('full')}加減一班，讓時刻錯開。${best ? '已達成的目標不會消失。' : ''}`, ...(tools.has('times') ? { label: '看運行圖', go: true, act: () => setDiagram(true) } : back) };
     }
-    const invite = (task: (typeof events)[number]) => ({ text: task.single ? `緊急事件：${task.name}。這段時間兩個方向可以輪流走同一股軌道。` : task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的 ${Math.max(0, level.fleet - (pm?.result.fleet ?? level.fleet))} ${unit}預備車派得上用場。` : `${task.name}需要疏運，平常省下的 ${level.fleet - am.result.fleet} ${unit}預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true });
+    /** 不寫幾組：每件任務的時段與停靠站不同，算好的數字在任務字卡上 */
+    const invite = (task: (typeof events)[number]) => ({ text: task.single ? `緊急事件：${task.name}。這段時間兩個方向可以輪流走同一股軌道。` : task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的預備車派得上用場。` : `${task.name}需要疏運，平常省下的預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true });
     /** 加了班次反而更擠：兩種車一前一後，人都擠上前面那班 */
     const packedPair = trend.current.worse && plan.services.length > 1 ? '加了班次卻更擠，是兩種車跟得太近，後面那班空著。換一個班距試試。' : '';
     const swap = !tutorial ? '' : best === 4 ? '全程車最佔車。少開一點，改由快車或區間車補上。' : plan.hardware.passing.length && best === 3 ? '也可以把待避線拆掉換站，額度會空出來。' : '';
@@ -646,7 +649,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     : events.map((e) => ({ i: e.place, text: records[e.id] ? `${e.name} ${starText(records[e.id].grade)}` : e.name, icon: e.id, stars: records[e.id]?.grade, onOpen: (el: Element) => open({ kind: 'surge', id: e.id }, el) }));
   const tail = cross && through && <ThruRow {...{ cross, plan }} id={period.id} sel={selected === THRU} onSelect={() => setSelected(THRU)} />;
   /** 手機的頂列放不下，移到畫面右上角 */
-  const narrow = width < 700, mapButton = <button className="ico" aria-pressed={net} aria-label="路網圖" title={net ? '切換成平行路線（M）' : '切換成路網圖（M）'} onClick={() => swapLayout.current()}><MapIcon /></button>;
+  const narrow = width < 700, mapButton = <button className="ico" aria-pressed={net && !diagram} aria-label="路網圖" title={diagram ? '離開運行圖，看路網圖（M）' : net ? '切換成平行路線（M）' : '切換成路網圖（M）'} onClick={() => swapLayout.current()}><MapIcon /></button>;
   return (
     <div className={`app ${still ? 'still' : ''} ${idle && still ? 'idle' : ''}`} data-period={period.id} {...paintOf(def, theme)}>
       <header>
@@ -662,13 +665,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           </button>)}
         </div>}
         <div className="tools">
-          {!ev && !diagram && !narrow && mapButton}
+          {!ev && !narrow && <UndoButton steps={history.length - 1} onUndo={undo} />}
+          {!ev && !narrow && mapButton}
           {tools.has('times') && !ev && <DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); main.current!.scrollTop = 0; }} />}
           <HeadTools {...{ ev, acts, open }} now={pop?.kind} />
         </div>
       </header>
 
-      {!ev && !diagram && narrow && <div className="layout">{mapButton}</div>}
+      {!ev && narrow && <div className="layout">{mapButton}</div>}
       <div className="deck">
       <main ref={main} onScroll={() => { scrolled.current = [main.current!.scrollLeft, main.current!.scrollTop]; if (pop) setPop(null); measure(); }}>
         <div className={`stage ${diagram ? 'top' : ''}`} style={{ '--w': `${width}px` } as React.CSSProperties}>
@@ -685,6 +689,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       </main>
       {/* 班表固定在路線圖下面，各自捲動：改班次時兩邊都看得到 */}
       {docked && <section ref={dock.ref} key={docked} className={`dock ${dock.wide ? 'wide' : ''} ${meeting || docked === 'surge' ? 'tall' : ''}`} onScroll={hidePop}>
+        {!ev && narrow && <div className="step-back"><UndoButton steps={history.length - 1} onUndo={undo} /></div>}
         {ev && !table && <div className="panel">{scene === 'track' && ev.phase === 'run' && <Feed ev={ev} />}<SurgePanel ev={ev} acts={acts} width={width} /></div>}
         {table && ev && <div className="panel">
           <p className="hint">點車站，讓更多車停{places(ev.base.event).sort((x, y) => x - y).map(name).join('、')} <Info>這份班表只用在這次疏運，平常班表不變。起訖站照平常，不能改。{plan.services.some((s) => s.skip.length) && (asIs ? '這份班表讓快車每站都停會撞線，所以照平常的停靠站。' : '疏運時快車預設每站都停，預備車才排得進去。')}</Info></p>
@@ -738,15 +743,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
             : <>{batch[0] > 0 && <span className="done"><i><Check /></i>早尖峰{num(MORNING)}級</span>}{course.goals.map((_, k) => k).slice(...batch).map(chip)}</>}
         </button>}
         <dl>
-          {def.meets ? <div data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={offGoal ? 'off' : ''}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
+          {def.meets ? <div data-hint="rate"><dt>轉乘平均等</dt><dd>{waitNow === null ? '—' : waitNow.toFixed(1)}<small> 分</small></dd></div> : <div data-hint="rate" className={offGoal ? 'off' : ''}><dt title={offGoal ? '目標看的是人多的方向' : undefined}>{offGoal ? '反方向（不計入目標）' : '目前混雜率'}</dt><GainTag gain={swap3} k="rate" /><dd><button aria-pressed={showCrowd} title="顯示或隱藏各區間混雜率" onClick={() => { setShowCrowd(!showCrowd || diagram); setDiagram(false); }}>{crowdNow === null || !plan.services.length ? '—' : crowdNext !== null ? <Fall from={crowdNow} to={crowdNext} /> : `${Math.round(crowdNow)}%`}</button></dd></div>}
           {/* 沉浸畫面收起其他數字，沒達標的這一項照樣留著 */}
           {far && (!still || far.over) && r && !(narrow && !still && (r.conflicts.length > 0 || jammed || (limit && !far.over))) && <div title={level.far.label}><dt>{farName}</dt><dd className={far.over ? 'over' : ''}>{far.v.toFixed(1)}<small> / {far.max} 分</small></dd></div>}
-          {!still && <>{(!narrow || !(limit || far) || !!r?.conflicts.length) && !(narrow && jammed) && <div><dt>撞線</dt><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button> : <>{r ? r.conflicts.length : '—'}<small> 處</small></>}</dd></div>}
+          {!still && <>{(!narrow || !(limit || far) || !!r?.conflicts.length) && !(narrow && jammed) && <div className={r?.conflicts.length ? 'alarm' : ''}><dt>撞線</dt><GainTag gain={swap3} k="clash" /><dd>{tools.has('times') ? <button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button> : <>{r ? r.conflicts.length : '—'}<small> 處</small></>}</dd></div>}
           {limit && r && !(narrow && (r.conflicts.length > 0 || far?.over)) && <div title={limit.label}><dt>{num(line.slowOnly!.flat().length)}站平均</dt><dd className={Math.round(r.localMin * 10) / 10 > limit.max ? 'over' : ''}>{r.localMin.toFixed(1)}<small> / {limit.max} 分</small></dd></div>}
           {gate && (!narrow || jammed) && <div title={`一小時通過${gate.name}的班次`}><dt>{gate.name}</dt><dd className={jammed ? 'over' : ''}>{gate.used}<small> / {gate.max} 班</small></dd></div>}
-          <div><dt>車輛</dt>{pools.length ? <dd>{pools.map((p) => <span key={p.name} className={`pool${p.used > p.all ? ' over' : ''}`}><small>{p.name.replace('車', '')} </small>{p.used}<small>/{p.all}</small></span>)}</dd> : <dd>{r ? r.fleet : '—'}<small> / {level.fleet} {unit}</small></dd>}</div>
+          <div><dt>車輛</dt><GainTag gain={swap3} k="fleet" />{pools.length ? <dd>{pools.map((p) => <span key={p.name} className={`pool${p.used > p.all ? ' over' : ''}`}><small>{p.name.replace('車', '')} </small>{p.used}<small>/{p.all}</small></span>)}</dd> : <dd>{r ? r.fleet : '—'}<small> / {level.fleet} {unit}</small></dd>}</div>
           {tools.has('express') && !fixed && <div data-hint="trust"><dt>{FUND.name}</dt><dd><button title={`額度 ${money(trust - gain)}，已用 ${money(spent)}，可用 ${money(left)}。按一下開啟軌道檢視`} onClick={() => go('hard')}><Coin /><small>已用 </small>{spent}<small> / </small>{trust - gain}<small> {FUND.unit}</small></button></dd></div>}</>}
-          {(!far || (still && !far.over)) && <div className="riders"><dt>搭乘人次</dt><dd>{r ? fmt(r.up.riders + r.down.riders) : '—'}</dd></div>}
         </dl></>}
       </footer>
 
@@ -786,7 +790,8 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
           {best >= ALL && level.extras.length > 0 && <><hr /><h3>進階要求 <Info>早尖峰，順序不限。都要先符合{goalText(MORNING - 1).split('，留')[0]}。</Info></h3>
             {level.extras.map((x) => <div key={x.id} className="row"><span>{x.name}<small>{x.who}：{x.teach}</small></span>{extra.includes(x.id) ? <b>達成</b> : fixed ? <b className="mute">還沒</b> : <Money v={1} plus />}</div>)}
             {level.extras.length > 1 && <div className="row"><span>同一份班表同時做到兩項<small>最後的挑戰</small></span><b>{duo ? '達成' : '紀念章'}</b></div>}</>}
-          {(lean !== null || fewest !== null) && <hr />}
+          <hr />
+          {r && <div className="row"><span>搭乘人次<small>現在這一小時，兩個方向合計</small></span><b>{fmt(r.up.riders + r.down.riders)}</b></div>}
           {lean !== null && !def.meets && <div className="row"><span>{level.goals[1].peak}% 以下的最少用車</span><b>{lean} {unit}</b></div>}
           {fewest !== null && !fixed && <div className="row"><span>{num(ALL)}級全達成的最少佔用額度</span><b>{money(fewest)}</b></div>}
         </>}

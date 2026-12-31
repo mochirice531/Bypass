@@ -61,6 +61,25 @@ export function Fall({ from, to }: { from: number; to: number }) {
   return <>{Math.round(v)}%</>;
 }
 
+/** 頁尾那一格：改完班表後，暫時寫出這個數字差了多少。變好是白底，變差是黑底 */
+export type Gain = { n: number; items: Partial<Record<string, { text: string; good: boolean }>> } | null;
+const GAIN = 4500; // 【得失停留多久】毫秒
+/** 班表算好後和上一份比。id 換了（換時段、換方向、換路線）就重新開始；還在算時 now 是 null。越低越好的數字才能放進來 */
+export function useGain(id: string, now: Record<string, { v: number; unit: string }> | null): Gain {
+  const old = useRef<{ id: string; now: NonNullable<typeof now> } | null>(null), [gain, setGain] = useState<Gain>(null), sum = now && Object.values(now).map((x) => x.v).join();
+  useEffect(() => { old.current = null; setGain(null); }, [id]);
+  useEffect(() => {
+    if (!now) return;
+    const was = old.current; old.current = { id, now };
+    if (was?.id !== id) return;
+    const items = Object.fromEntries(Object.entries(now).flatMap(([k, x]) => { const d = x.v - (was.now[k]?.v ?? x.v); return d ? [[k, { text: `${d > 0 ? '+' : '−'}${Math.abs(d)}${x.unit}`, good: d < 0 }]] : []; }));
+    if (Object.keys(items).length) setGain((g) => ({ n: (g?.n ?? 0) + 1, items }));
+  }, [id, sum]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!gain) return; const t = setTimeout(() => setGain(null), GAIN); return () => clearTimeout(t); }, [gain]);
+  return gain;
+}
+export const GainTag = ({ gain, k }: { gain: Gain; k: string }) => { const x = gain?.items[k]; return x ? <em key={gain!.n} className={`gain ${x.good ? 'good' : ''}`}>{x.text}</em> : null; };
+
 export function Popover({ rect, label, board, onClose, children }: { rect: DOMRect; label: string; board?: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null), [pos, setPos] = useState({ left: -999, top: 0 });
   useLayoutEffect(() => {

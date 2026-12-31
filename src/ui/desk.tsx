@@ -122,6 +122,8 @@ export function Views<T extends string>({ label = '檢視模式', tag, items, no
   return <div className="sign" role="group" aria-label={label}><span className="tag">{tag}</span>
     {items.map(([id, text, en, icon]) => <button key={id} aria-label={text} aria-pressed={now === id} onClick={() => onPick(id)}>{icon}<span>{text}<small>{en}</small></span><ArrowIcon /></button>)}</div>;
 }
+/** 復原上一步。手機的頂列放不下，改放在下方面板裡 */
+export const UndoButton = ({ steps, onUndo }: { /** 還能退幾步 */ steps: number; onUndo: () => void }) => <button className="ico" aria-label="復原上一步" title={steps ? `復原上一步（Ctrl+Z），還能退 ${steps} 步` : '還沒有可以復原的步驟'} disabled={!steps} onClick={onUndo}><i className="undo">{PICT.undo}</i></button>;
 export const DiagramButton = ({ on, onToggle }: { on: boolean; onToggle: () => void }) => <button className="ico wide named" data-hint="diagram" aria-label="運行圖" title="運行圖" aria-pressed={on} onClick={onToggle}><DiagramIcon /><span>運行圖</span></button>;
 export const MenuButton = ({ on, onOpen }: { on: boolean; onOpen: (el: Element) => void }) => <button className="ico" data-pop aria-label="選單" title="選單" aria-expanded={on} onClick={(e) => onOpen(e.currentTarget)}><MenuIcon /></button>;
 /** 時鐘與選單。疏運時不能調時刻 */

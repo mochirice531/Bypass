@@ -49,7 +49,7 @@ import { useDock } from './ui/Dock.ts';
 import { useFollow } from './ui/useFollow.ts';
 import { useAdvice, useDay, useEvaluation, useStagger, type Evaluated } from './ui/useEvaluation.ts';
 import { useSurge, type Kept, type Surge, type SurgeActs } from './ui/useSurge.ts';
-import { Bound, BUSY, Clashes, crowdsOf, Details, DiagramButton, HeadTools, Leave, Logo, MODES, noop, paintOf, SCENES, spotsOf, SurgeScene, useAmbient, useFolk, useGaze, useKeys, useRoom, useSoundItem, useStation, useTaps, Views, worksOf } from './ui/desk.tsx';
+import { Bound, BUSY, Clashes, crowdsOf, Details, DiagramButton, HeadTools, Leave, Logo, MODES, noop, paintOf, SCENES, spotsOf, SurgeScene, UndoButton, useAmbient, useFolk, useGaze, useKeys, useRoom, useSoundItem, useStation, useTaps, Views, worksOf } from './ui/desk.tsx';
 import './ui/box.css';
 
 type Tab = Mode | 'set';
@@ -207,7 +207,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
         {ev ? <Views tag={ev.base.event.name} items={ev.phase === 'plan' ? [] : SCENES} now={look} onPick={(id) => { setLook(id); setPop(null); box.current!.scrollTop = 0; }} />
           : <div className="sign four" role="group" aria-label="檢視模式">{TABS.filter((m) => !t || m.id !== 'set').map((m) => <button key={m.id} aria-label={m.name} aria-pressed={!diagram && tab === m.id} onClick={() => go(m.id)}>{m.icon}<span>{m.name}<small>{m.en}</small></span><ArrowIcon /></button>)}</div>}
         <div className="tools">
-          {!ev && <button className="ico" aria-label="復原上一步" title={`復原上一步，還能退 ${hist[at].length - 1} 步`} disabled={hist[at].length < 2} onClick={undo}><i className="undo">{PICT.undo}</i></button>}
+          {!ev && <UndoButton steps={hist[at].length - 1} onUndo={undo} />}
           {!ev && <DiagramButton on={diagram} onToggle={() => { setDiagram(!diagram); setPop(null); box.current!.scrollTop = 0; }} />}
           <HeadTools {...{ ev, acts, open }} now={pop?.kind} />
         </div>
@@ -252,7 +252,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
               <Diff diff={plan.services.length && !here?.blocked ? compared : null} wait={!plan.services.length ? '有班表才能比' : here?.blocked ? '修好才能比' : pending ? '計算中' : '改班表就會比較'} /></div>
             {pins.filter((p) => p !== pin).map((p) => <div key={p}><dt>{label(p)}</dt><dd><button title="釘選這個數字，每次改班表都比較" aria-label={`${label(p)} ${text(p)}${unitText(p, line)}，按一下釘選`} onClick={() => { play('tap'); setPin(p); }}>{p === 'fleet' && pools.length ? pools.map((x) => <span key={x.name} className={`pool${x.used > x.all ? ' over' : ''}`}><small>{x.name.replace('車', '')} </small>{x.used}<small>/{x.all} </small></span>) : <>{text(p)}<small>{p === 'fleet' ? ` / ${level.fleet} ${unit}` : unitText(p, line)}</small></>}</button></dd></div>)}
             {gate && (width >= 700 || jammed) && <div title={`一小時通過${gate.name}的班次`}><dt>{gate.name}</dt><dd className={jammed ? 'over' : ''}>{gate.used}<small> / {gate.max} 班</small></dd></div>}
-            <div><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button></dd></div>
+            <div className={r?.conflicts.length ? 'alarm' : ''}><dt>撞線</dt><dd><button title="開啟運行圖" onClick={() => setDiagram(true)}>{r ? r.conflicts.length : '—'}<small> 處</small></button></dd></div>
           </dl>}</>}
       </footer>
 

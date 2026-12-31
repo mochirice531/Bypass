@@ -61,7 +61,8 @@ export const branchStarts = (line: Line) => (line.parent ? line.stations.map((_,
 /** 撞線或標籤在兩點中間；兩點分屬主線與支線時，算支線的那個區間 */
 export const midOf = (line: Line, a: number, b: number) => { const hi = Math.max(a, b), lo = Math.min(a, b), k = Math.ceil(hi) - 1; return (line.parent && lo < k ? (parentOf(line, k + 1) === k ? lo : k) + hi : a + b) / 2; };
 
-const LEFT = 40, RIGHT = 74, STEP = [42, 48]; // 【兩站最小距離】電腦、平板
+const RIGHT = 74, STEP = [42, 48]; // 【兩站最小距離】電腦、平板
+const START = 40, TAGS = 80; // 【第一站離左緣】平常、左邊要寫車種名稱時
 const DOWN = { route: 52, system: 50, hard: 54 }; // 【直排時兩站的距離】
 const HEAD = 34; // 【直排時，每條支線前面空多少】
 const ROOM = 34; // 【直排時，跨線橫渡線的車站前面多空多少】
@@ -301,7 +302,7 @@ export const LineView = memo(function LineView(props: Props) {
   const n = line.stations.length, pieces = useMemo(() => piecesOf(line), [line]), tree = pieces.length > 1, bands = bandOrder(plan), /** 顏色並排時，站名旁的色點照同樣的順序 */ dots = routes ? bands : dotOrder(plan, line), BH = vert ? 20 : 17, GAP = 2, RH = route ? 12 : 22;
   const pieceAt = (i: number) => pieces.find((p) => i >= p.a && i <= p.z)!, inPiece = (p: Piece) => Array.from({ length: p.z - p.a + 1 }, (_, k) => p.a + k);
   /** 混雜率與停車秒數直接寫在色帶上：直排，或有支線的運行系統 */
-  const inline = system && (vert || tree);
+  const inline = system && (vert || tree), /** 表格左邊寫車種名稱 */ tagged = system && !vert && !inline && !surge, LEFT = tagged ? TAGS : START;
   // ---- 共用軌道的線：路線檢視畫成並排的顏色 ----
   /** 沒在看的車種 */ const pale = useMemo(() => new Set(focus === null ? [] : plan.services.filter((s) => !onRoute(line, s, focus)).map((s) => s.id)), [plan.services, line, focus]);
   const lit = (end: number) => focus === null || end === focus, /** 這一站在不在看的那條線上 */ later = (i: number) => !!soon && i >= soon.from, seen = (i: number) => !later(i) && (focus === null || above(line, i, focus));
@@ -326,7 +327,7 @@ export const LineView = memo(function LineView(props: Props) {
   };
 
   // ---- 沿著路線的位置 ----
-  const lane = BH + GAP, wide = (p: Piece) => (route ? 12 + 2 * half(p) : hard ? (vert ? 16 : 36) : Math.max(1, through(p).length) * lane), least = inline && line.slowOnly ? 52 : STEP[width < 1000 ? 1 : 0]; // 「快」「慢」和混雜率要並排
+  const lane = BH + GAP, wide = (p: Piece) => (route ? 12 + 2 * half(p) : hard ? (vert ? 16 : 36) : Math.max(1, through(p).length) * lane), least = inline && line.slowOnly ? 52 : STEP[width < 1000 ? 1 : 0] - (tagged ? 1 : 0); // 「快」「慢」和混雜率要並排
  
   const cross = junction && linkInfo(junction), lead = vert ? (route ? sh / 2 + 4 : system ? 10 : 26) : 28;
   const lay = (step: number) => vert ? spread(line, pieces, { start: route ? 58 : 34, step, wide, lead, spare: lead - step, head: HEAD, extra: cross && { i: cross.at, by: ROOM } }) : spread(line, pieces, { start: LEFT, step, wide, lead, spare: 6 });
@@ -705,10 +706,15 @@ export const LineView = memo(function LineView(props: Props) {
   const tables = !inline && !vert && showCrowd ? pieces.map((p) => {
     const r = L[row.get(p.a)!], y = (k: number) => r.top + r.crowdY + k * (RH + 2), left = X(p.a) - (p.fork < 0 ? 0 : step), l = inPiece(p).filter((i) => i > 0);
     return <g key={p.a}>
-      {crowd && (system ? bandOrder(shown!.plan).slice(0, bands.length) : [null]).map((b, k) => <g key={k}>{b && <Dot s={b.s} x={left - 18} y={y(k) + 11} />}{l.map((i) => { const c = b ? (crowd[b.k][i - 1] == null ? null : { v: crowd[b.k][i - 1]!, service: b.k }) : worst![i - 1]; return c && cell(i - 1, c, b ? b.s.name : '最擠車種', { x: SX(i - 1) + 1, y: y(k), w: step - 2, h: RH }); })}</g>)}
-      {seconds && slots(p).map(({ s, k }, j) => <g key={s.id}><Dot s={s} x={X(p.a) - step / 2 - 4} y={y(j) + 11} />{inPiece(p).map((i) => dwellCell(s, k, i, { x: X(i) - step / 2 + 1, y: y(j), w: step - 2, h: RH }))}</g>)}
+      {crowd && (system ? bandOrder(shown!.plan).slice(0, bands.length) : [null]).map((b, k) => <g key={k}>{b && !(tagged && p.fork < 0) && <Dot s={b.s} x={left - 18} y={y(k) + 11} />}{l.map((i) => { const c = b ? (crowd[b.k][i - 1] == null ? null : { v: crowd[b.k][i - 1]!, service: b.k }) : worst![i - 1]; return c && cell(i - 1, c, b ? b.s.name : '最擠車種', { x: SX(i - 1) + 1, y: y(k), w: step - 2, h: RH }); })}</g>)}
+      {seconds && slots(p).map(({ s, k }, j) => <g key={s.id}>{!(tagged && p.fork < 0) && <Dot s={s} x={X(p.a) - step / 2 - 4} y={y(j) + 11} />}{inPiece(p).map((i) => dwellCell(s, k, i, { x: X(i) - step / 2 + 1, y: y(j), w: step - 2, h: RH }))}</g>)}
     </g>;
   }) : null;
+  /** 表格左邊的車種名稱：左右捲動時留在原地 */
+  const tags = tagged && showCrowd && (crowd || seconds) && (() => {
+    const p = pieces.find((v) => v.fork < 0)!, r = L[row.get(p.a)!], list = crowd ? bandOrder(shown!.plan).slice(0, bands.length).map((b) => b.s) : slots(p).map((b) => b.s);
+    return <div className="rowtags" style={{ top: (r.top + r.crowdY) * z, fontSize: 12 * z }}><div style={{ width: (LEFT - (crowd ? 0 : step / 2)) * z }}>{list.map((s) => <span key={s.id} title={s.name} style={{ height: RH * z, marginBottom: 2 * z, opacity: pale.has(s.id) ? PALE.train : undefined }}><svg width={10 * z} height={10 * z} viewBox="-5 -5 10 10" aria-hidden="true"><Dot s={s} x={0} y={0} /></svg><b>{s.name}</b></span>)}</div></div>;
+  })();
   /** 直排：右邊的一欄 */
   const column = vert && cellW > 0 && worst ? line.stations.map((_, i) => i && worst[i - 1] && cell(i - 1, worst[i - 1]!, '最擠車種', route ? { x: W - cellW, y: SX(i - 1) + 1, w: cellW - 2, h: step - 2 } : { x: W - cellW, y: X(i) - step / 2 - 10, w: cellW - 4, h: 20 })) : null;
 
@@ -751,6 +757,7 @@ export const LineView = memo(function LineView(props: Props) {
         return <g className="jam" data-pop aria-label={label} {...activate(onOpen)}><title>{label}</title>{['halo', 'ring'].map((c) => <rect key={c} className={c} x={rx - (vert ? hh : len / 2)} y={ry - (vert ? len / 2 : hh)} width={vert ? hh * 2 : len} height={vert ? len : hh * 2} rx={theme.unnumbered ? hh : theme.stationBox.r + edge} />)}<path d={vert ? `M${bx + w / 2 - 1} ${by - 6}l8 6l-8 6z` : `M${x - 6} ${by - 12}l6 -8l6 8z`} /><rect x={bx - w / 2} y={by - 13} width={w} height={26} rx={5} /><text x={bx} y={by + 5.3} textAnchor="middle">{text}</text></g>;
       })()}
     </svg>
+    {tags}
     {!vert && (zoomable || (showCrowd && (!tight || tools.has('dwell')))) && <div className="stripbar" style={{ top: (tree ? H - barH - 2 : surge ? L[0].plat + high + 22 : L[0].barY) * z }}><div>
       {minis}
       {showCrowd && strip === 'dwell' && <><span className="mute">單位：秒{lacking ? '。黑底是不夠上下車的站' : ''}</span>{!lacking && !inline && <Info>加號表示有列車在此待避，會停更久。</Info>}{refill}</>}

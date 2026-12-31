@@ -44,6 +44,12 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .stripbar{position:absolute;left:0;width:100%;pointer-events:none}
 .stripbar>div{position:sticky;left:16px;width:max-content;max-width:calc(var(--w) - 32px);display:flex;align-items:center;gap:10px;pointer-events:auto;font-size:var(--t-note)}
 .stripbar .txt{font-size:var(--t-note)}
+/* 混雜率表格左邊的車種名稱：蓋在表格上，左右捲動時不動 */
+.rowtags{position:absolute;left:0;width:100%;pointer-events:none}
+.rowtags>div{position:sticky;left:0;padding-left:6px;background:#fff}
+.rowtags span{display:flex;align-items:center;gap:4px;line-height:1.2}.rowtags svg{flex:none}.rowtags b{overflow:hidden;font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+/* 路線圖排得下整張表，班表那一塊才拿剩下的高度 */
+@media(min-width:700px){.deck:has(>.dock:not(.tall,.wide)>.system) main:has(.rowtags){flex:1 0 auto;max-height:calc(100% - 112px)}.deck:has(>.dock:not(.tall,.wide)>.system) main:has(.rowtags) .stage{padding:2px 0 4px}.deck:has(main .rowtags)>.dock:not(.tall,.wide){flex:0 1 auto;min-height:0}}
 /* 直排的路線圖：上緣固定一列按鈕 */
 .viewbar{position:sticky;top:0;left:0;z-index:1;display:flex;align-items:center;gap:8px;width:var(--w);min-height:52px;padding:4px 64px 4px 12px;background:linear-gradient(#fff 80%,#fff0)}
 .viewbar .txt{display:inline-flex;align-items:center;gap:5px}
@@ -159,9 +165,9 @@ summary{display:list-item;width:max-content;max-width:100%;min-height:var(--b-s)
 .status>span>b{margin-right:.5em;font-size:var(--t-lead);color:var(--ink)}
 .status.blocked,.status.fail{color:#FFFC}.status.blocked>span>b,.status.fail>span b{color:#fff}
 .status .txt{flex:none;height:var(--b)}
-.status.win{min-height:80px;gap:28px;color:var(--ink)}
+.status.win{flex-wrap:wrap;justify-content:flex-end;min-height:80px;gap:10px 28px;color:var(--ink)}
 .win strong{font-size:var(--t-num);font-weight:800;line-height:1.2;white-space:nowrap;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
-.win>span+*{margin-left:auto}.win>span{flex:1;display:flex;flex-direction:column;max-width:60em}.win>span b{font-size:var(--t-body);margin:0}
+.win>span+*{margin-left:auto}.win>span{flex:1 1 200px;display:flex;flex-direction:column;max-width:60em}.win>span b{font-size:var(--t-body);margin:0}
 .status .pulse{padding:0 18px;font-weight:700;animation:pulse 1.6s ease-in-out infinite}
 .fresh{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
 .status.blocked .txt:is(.pulse,.fwd,.on){background:#fff;color:var(--ink)}
@@ -331,7 +337,7 @@ dd button::after{content:"";position:absolute;inset:-7px -4px}
 .past{fill:#F9D616;pointer-events:none}
 /* 軌道檢視：點得到的車站 */
 .plate{fill:#F1EEE8;stroke:#B9B2A7;stroke-width:1.5}
-.named{font-size:var(--t-body);font-weight:600}@media(max-width:1180px){.named{padding:0 6px}.named span{display:none}}
+.named{font-size:var(--t-body);font-weight:600}@media(max-width:1279px){.named{padding:0 6px}.named span{display:none}}
 .mark text{font-size:12px;font-weight:700}
 .mark circle{fill:var(--board);transition:r .12s ease-out}
 .event-icon{fill:none;stroke:#111;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.event-icon .solid{fill:#111;stroke:none}
@@ -363,6 +369,11 @@ dd button::after{content:"";position:absolute;inset:-7px -4px}
 .field .limit{fill:none;stroke:#D00028;stroke-width:1.5;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}
 .field i{position:absolute;bottom:0;width:3px;height:13px;margin-left:-1.5px;border-radius:2px 2px 0 0}
 .over{color:var(--out);font-weight:800}
+/* 撞線：白底紅字，換成哪一條線的顏色都看得到 */
+footer .alarm dd{padding:0 6px;border-radius:var(--r);background:#fff;color:#C4001A;font-weight:800}footer .alarm dd button{color:inherit;box-shadow:none}
+/* 改班表的得失：蓋在那一格的名稱上，不推動旁邊的數字 */
+footer dl>div{position:relative}.gain{position:absolute;z-index:1;left:-5px;top:-3px;min-width:calc(100% + 10px);padding:0 6px;border-radius:var(--r);background:#111;color:#fff;font-size:var(--t-body);font-style:normal;font-weight:800;line-height:22px;white-space:nowrap;pointer-events:none;animation:pop .3s cubic-bezier(.2,1.6,.4,1)}.gain.good{background:#fff;color:#111}
+.step-back{float:right;margin:4px 10px 0 8px}.step-back .ico{border:1.5px solid var(--edge);background:#fff}.step-back+.panel.system>.hint{min-height:48px}.ico:disabled{opacity:.35}
 footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 .platform{position:sticky;left:0;width:var(--w)}
 .platform canvas{display:block}
@@ -429,7 +440,7 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 .status.win.fail .pulse{background:#fff;color:var(--ink)}
 .status .txt+.txt{margin-left:-10px}.status.win .txt+.txt{margin-left:-18px}
 @media(hover:hover){.txt:where(:not(:disabled,.on,.fwd,.pulse,.quiet)):hover,.step button:hover:not(:disabled),.mini button:hover:not(:disabled):not([aria-pressed=true]){border-color:var(--ink);background:var(--fill)}summary:hover{background:#DDD8CF}.txt.quiet:hover:not(:disabled),.status:is(.blocked,.fail) .txt:not(.pulse,.fwd,.on):hover{border-color:currentColor;background:color-mix(in srgb,currentColor 14%,transparent)}dd button:hover{box-shadow:inset 0 0 0 1.5px currentColor}.txt:where(.on,.fwd,.pulse):where(:not(:disabled)):hover{background:#3A3A3A}.gear button:hover:not(:disabled):not([aria-pressed=true]){background:var(--fill)}.sign button:hover:not([aria-pressed=true]){background:#fff2}.board section button:hover:not(:disabled){background:#fff6}.bound:hover{opacity:.82}.ico:hover:not([aria-pressed=true]):not([aria-expanded=true]):not(.held),.opt:hover:not(:disabled),.close:hover{background:#EEE}.hit:hover{fill:#0002}.st:hover rect{filter:brightness(.93)}}
-@media(max-width:900px){.yards{gap:6px}.yard{flex:1 1 100%;gap:8px;padding:4px 4px 4px 10px}.yard>span:first-child{flex:1}.send{min-width:148px;min-height:38px}.train{height:26px}.train::before{height:88px}.tune small{display:block;margin-left:0}.surge .legend{display:none}.lane{grid-template-columns:1fr;height:auto;gap:0;padding-top:6px}.lane.axis{height:20px;padding:0}.lane.axis>span{display:none}.edit{padding-left:0}.status{padding-top:8px;padding-bottom:8px}.status.win{flex-wrap:wrap;gap:4px 14px}.win strong{font-size:var(--t-title)}.win>span{flex:1 0 100%;order:-1}.win strong{order:-2}.status.win .txt+.txt{margin-left:0}.replay{flex-wrap:wrap}.win .txt{margin-left:auto}.pay{order:-1}.win strong .stars{display:inline-flex;margin-left:8px}.win strong .stars svg{width:22px;height:22px}.logo{width:36px;height:36px;font-size:20px}h1{white-space:nowrap}.names p:not(.flow){display:none}.names p{white-space:nowrap}.ico{width:42px;height:44px}.ico.wide{padding:0 3px;gap:4px;width:auto}.now{font-size:var(--t-body)}svg.i{width:23px;height:23px}.tools{gap:1px}.panel,.status{padding-left:14px;padding-right:14px}.svc{display:flex;flex-wrap:wrap;gap:6px 12px}.svc>b,.svc>.nm{flex:1 0 60%;width:auto}.nm{height:34px}.grip{width:34px;height:34px}.step button,.txt{min-width:40px}.sign button{height:44px}footer{flex-wrap:wrap;gap:8px 16px;padding:10px 14px}.board section button{min-height:40px}.bound{height:46px;gap:9px}.bound svg{width:28px;height:28px}.bound b{width:28px;height:28px;font-size:15px}footer dl{width:100%;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}dl .big{padding-right:12px}dd{line-height:26px}.goals{margin-left:0;width:100%}.goals>span{flex:1;min-width:0;padding:0 2px;justify-content:center}.win>span+*{margin-left:0}.pay+.txt{margin-left:auto}.pay{margin:0;align-self:auto;padding:6px 12px 6px 8px}.pay .coin{width:30px;height:30px}.pay b{font-size:var(--t-title)}}
+@media(max-width:900px){.yards{gap:6px}.yard{flex:1 1 100%;gap:8px;padding:4px 4px 4px 10px}.yard>span:first-child{flex:1}.send{min-width:148px;min-height:38px}.train{height:26px}.train::before{height:88px}.tune small{display:block;margin-left:0}.surge .legend{display:none}.lane{grid-template-columns:1fr;height:auto;gap:0;padding-top:6px}.lane.axis{height:20px;padding:0}.lane.axis>span{display:none}.edit{padding-left:0}.status{padding-top:8px;padding-bottom:8px}.status.win{justify-content:flex-start;gap:4px 14px}.status.win .txt+.txt.fwd{margin-left:auto}.win strong{font-size:var(--t-title)}.win>span{flex:1 0 100%;order:-1}.win strong{order:-2}.status.win .txt+.txt{margin-left:0}.replay{flex-wrap:wrap}.win .txt{margin-left:auto}.pay{order:-1}.win strong .stars{display:inline-flex;margin-left:8px}.win strong .stars svg{width:22px;height:22px}.logo{width:36px;height:36px;font-size:20px}h1{white-space:nowrap}.names p:not(.flow){display:none}.names p{white-space:nowrap}.ico{width:42px;height:44px}.ico.wide{padding:0 3px;gap:4px;width:auto}.now{font-size:var(--t-body)}svg.i{width:23px;height:23px}.tools{gap:1px}.panel,.status{padding-left:14px;padding-right:14px}.svc{display:flex;flex-wrap:wrap;gap:6px 12px}.svc>b,.svc>.nm{flex:1 0 60%;width:auto}.nm{height:34px}.grip{width:34px;height:34px}.step button,.txt{min-width:40px}.sign button{height:44px}footer{flex-wrap:wrap;gap:8px 16px;padding:10px 14px}.board section button{min-height:40px}.bound{height:46px;gap:9px}.bound svg{width:28px;height:28px}.bound b{width:28px;height:28px;font-size:15px}footer dl{width:100%;justify-content:space-between;gap:4px 10px;flex-wrap:wrap}dl .big{padding-right:12px}dd{line-height:26px}.goals{margin-left:0;width:100%}.goals>span{flex:1;min-width:0;padding:0 2px;justify-content:center}.win>span+*{margin-left:0}.pay+.txt{margin-left:auto}.pay{margin:0;align-self:auto;padding:6px 12px 6px 8px}.pay .coin{width:30px;height:30px}.pay b{font-size:var(--t-title)}}
 @media(max-width:1180px){footer{flex-wrap:wrap}header{height:118px;padding:52px 14px 0;gap:8px;flex-wrap:nowrap;align-items:center}header>.logo,header>.names,header>.tools{transform:translateY(8px)}.sign{top:10px}.sign::before,.sign::after{height:10px}.sign button{height:42px;gap:6px;padding:0 9px 0 8px;font-size:var(--t-body)}.sign small{display:none}.arrow{width:12px;height:19px;margin-left:1px}}
 /* 路線檢視的沉浸畫面：天色隨時段改變；沒有操作時淡出切換列與選單 */
 .app.still{background:linear-gradient(#DDEDF9,#fff 62%)}
@@ -470,7 +481,9 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 /* 大螢幕：文字與路線圖一起放大 */
 @media(min-width:1700px) and (min-height:850px){:root{--t-num:36px;--t-title:23px;--t-lead:18px;--t-body:15.5px;--t-note:14px;--b-s:36px;--b:44px;--b-l:60px}.svc{grid-template-columns:24px 14px minmax(90px,180px) 320px 260px 190px auto;min-height:52px}select{max-width:140px}.pop{width:380px}.goals>span{min-width:94px}.sign button{height:52px}header{height:84px}dd{height:36px;line-height:36px}}
 /* 手機：說明交給聚光提示，頁尾只留要看的數字 */
-@media(max-width:900px){.riders{display:none}.goals .next{font-size:var(--t-lead)}}
+@media(max-width:900px){.goals .next{font-size:var(--t-lead)}}
+/* 矮的平板：頁尾排成一列，高度留給班表 */
+@media(min-width:901px) and (max-width:1180px) and (max-height:800px){footer{flex-wrap:nowrap;gap:12px 16px;padding:8px 16px}.goals>span{min-width:50px;padding:0 4px}.bound small{display:none}}
 /* 手機的目標：第一站靠左緣、最後一站靠右緣，字長也不會跑出畫面 */
 @media(max-width:900px){.goals:not(.free)>span:first-child{justify-items:start;justify-content:start}.goals:not(.free)>span:last-child{justify-items:end;justify-content:end}.goals>span:first-child::after{left:9px}.goals>span:last-child::before{right:9px}.goals.long>span:is(:first-child,:last-child){flex-grow:.5}}
 @media(max-width:900px){.edge .feed{position:static;order:3;flex:1 0 100%;transform:none;white-space:normal}.edge{padding:2px 14px;flex-wrap:wrap}.edge .cap{display:none}.stops{flex-wrap:wrap;gap:4px 12px}.stops button{height:30px}}
@@ -486,10 +499,11 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 /* 手機進行疏運時：派車按鈕固定在下緣，並排兩格，不必捲動就按得到 */
 @media(max-width:900px){.surge.run .yards{position:sticky;bottom:0;z-index:3;margin:0 -14px;padding:6px 14px;background:#fff;box-shadow:0 -1px 0 var(--rule)}.surge:not(.run) .yard:has(.step):has(.send){flex-wrap:wrap}.surge:not(.run) .yard:has(.step):has(.send)>span:first-child{flex:1 0 100%}.surge:not(.run) .yard:has(.step) .send{flex:1}.surge.run .yard{flex:1 1 40%;min-width:0;flex-wrap:wrap;gap:3px 8px;padding:5px}.surge.run .yard>span:first-child small{display:none}.surge.run .yard>output{min-width:0}.surge.run .send{flex:1 0 100%;min-width:0;padding:5px 8px 5px 6px}.surge.run .tune:not(:has(b))>.mute{display:none}.surge.run .busy{display:none}}
 /* 編輯班表時，把高度留給路線圖上的混雜率：全天曲線只剩時段按鈕，手機的頁尾縮成一行 */
-@media(max-height:860px),(max-width:900px){.day.slim{height:28px;padding:0}.day.slim .key,.day.slim svg,.day.slim .at{display:none}.day.slim .plot button{align-items:center}}
+@media(max-height:860px),(max-width:900px){.day.slim{height:32px;padding:0}.day.slim .key,.day.slim svg,.day.slim .at{display:none}.day.slim .plot button{align-items:center;font-size:var(--t-body);font-weight:600;color:var(--ink);cursor:pointer}.day.slim .plot button[aria-pressed=true]{background:var(--board)}}
+@media(max-width:900px){.day.slim{height:44px}}
 @media(max-width:699px){footer.brief{flex-wrap:nowrap;gap:0 12px;padding:6px 12px}.brief .bound{height:36px}.brief .bound span,.brief .bound b,.brief [data-hint=trust],.brief .goals>span:not(.next),.brief dt{display:none}.brief .goals,.brief .goals.long{flex:0 1 auto;width:auto;margin:0}.brief .goals>span{display:flex;align-items:center;min-width:0;padding:0}.brief .goals>span::before,.brief .goals>span::after{display:none}.brief dl{flex:none;flex-wrap:nowrap;align-items:center;width:auto;gap:0 10px;margin-left:auto}.brief [data-hint=rate] dd{font-size:var(--t-title)}}
 /* 手機：目標的字太長時，只寫正在做的這一級，其他留圓點 */
-@media(max-width:699px){.goals.long>span{min-width:48px}.goals.long>span:not(.next){font-size:0}}
+@media(max-width:699px){.goals.free>span{align-content:start;white-space:normal;text-align:center;line-height:1.25}.svc>b{white-space:nowrap}.brief .gain{top:-22px;left:auto;right:0;min-width:0}.problems{padding-right:60px}.goals.long>span{min-width:48px}.goals.long>span:not(.next){font-size:0}}
 /* 按下去立刻有反應：蓋一層字色並下沉，放開才慢慢回來。深色底會變亮、淺色底會變暗。拖曳用的把手另外處理，拖的時候才不會跳 */
 button:active:not(:disabled):where(:not(.cell5,.grip,.track *,.day *)){translate:0 2px;box-shadow:inset 0 0 0 999px color-mix(in srgb,currentColor 20%,transparent);animation:none;transition-duration:0s}
 summary:active{background:#CFC9BE}.cell5:active,g[role=button]:active{filter:brightness(.82)}.day .plot button:active{background:#0002}
