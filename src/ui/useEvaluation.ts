@@ -3,6 +3,7 @@ import type { Advice } from '../core/evaluate.ts';
 import { planAt, slotKey, slotOf, type Slot } from '../core/day.ts';
 import type { Staggered } from '../core/stagger.ts';
 import type { Dispatch, Parking, SurgeBase } from '../core/surge.ts';
+import type { Turns } from '../core/turns.ts';
 import type { Plan, Result, Service } from '../core/types.ts';
 import type { LineDef, LineId } from '../data/line.ts';
 import { HOURS, periodAt, type PeriodId } from '../data/periods.ts';
@@ -164,7 +165,7 @@ export function useStagger(shown: Evaluated | null, period: PeriodId, done: (v: 
   return { busy, start: () => setWanted(src) };
 }
 
-export interface Reference { parking: Parking; xs: Dispatch[] }
+export interface Reference { parking: Parking; xs: Dispatch[]; /** 輪流放行的方式 */ turns?: Turns }
 /** 疏運失敗多次後，在背景找一種可行的派法。null 表示還沒找到 */
 export function useReference(base: SurgeBase | null): Reference | null {
   const [found, setFound] = useState<{ for: SurgeBase; ref: Reference } | null>(null);

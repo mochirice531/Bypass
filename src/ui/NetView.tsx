@@ -177,9 +177,13 @@ export function clampView(v: View, W: number, H: number, sys: SystemId = 'taipei
 
 const activate = (fn: (el: Element) => void) => press(fn, true);
 
+/** 單線的區間裡，從哪裡到哪裡只剩一股 */
+const narrowOf = (q: { a: number; z: number }, c: number): [number, number] => { const w = Math.min(TRACK.pass * c, (q.z - q.a) * 0.4); return [q.a + w, q.z - w]; };
+/** 兩股正線要畫的範圍，扣掉單線的區間 */
+const cutMono = (all: { run: number; a: number; z: number }[], geo: Geo, mono: number[] | undefined, c: number) => !mono ? all : mono.filter((k) => geo.secs[k]).reduce((l, k) => { const q = geo.secs[k], [a, z] = narrowOf(q, c), r = TRACK.spread * c; return l.flatMap((v) => (v.run !== q.run || v.z <= a - r || v.a >= z + r ? [v] : [{ ...v, z: a - r }, { ...v, a: z + r }].filter((x) => x.z > x.a))); }, all);
 /** 軌道檢視：兩股正線與各種設備。形狀與平行路線相同，沿著路線彎曲。c 是軌道圖的 1 px 等於路網圖的幾個單位 */
 const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep }: { /** 靠左行駛是 -1：橫渡線與方向箭頭上下相反 */ keep: 1 | -1; geo: Geo; plan: Plan; color: string; c: number; near: boolean; all: { run: number; a: number; z: number }[]; /** 各支線的終點 */ leaves: number[] }) {
-  const { slowOnly, single } = useLine().line, hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
+  const { slowOnly, single, mono } = useLine().line, hw = plan.hardware, d = TRACK.main * c, loop = TRACK.loop * c, up = TRACK.ramp * c, both = [-1, 1] as const;
   const line = (run: number, points: [number, number][]) => trace(geo.runs[run], points);
   const at = (i: number, o = 0, along = 0) => pointOf(geo.runs[geo.at[i].run], geo.at[i].s + along * c, o * c);
   const ends = [{ i: 0, m: -1 }, ...leaves.map((i) => ({ i, m: 1 }))], /** 相鄰的兩個區間都在同一段路線上，而且都有增建軌道 */ joined = (i: number, j: number) => hw.quad.includes(j) && geo.secs[i]?.run === geo.secs[j]?.run;
@@ -192,7 +196,9 @@ const Rails = memo(function Rails({ geo, plan, color, c, near, all, leaves, keep
   return <>
     {/* 端點站後方的尾軌：掉頭，也停預備車 */}
     {ends.map(({ i, m }) => { const { run, s } = geo.at[i]; return <path key={i} d={line(run, [[s, -d], [s + m * 12 * c, 0], [s + m * 28 * c, 0]]) + line(run, [[s, d], [s + m * 12 * c, 0]])} stroke="#111" strokeWidth={3 * c} />; })}
-    {all.map((r, j) => both.map((m) => <path key={`${j}${m}`} d={line(r.run, [[r.a, m * d], [r.z, m * d]])} stroke={color} strokeWidth={7 * c} />))}
+    {cutMono(all, geo, mono, c).map((r, j) => both.map((m) => <path key={`${j}${m}`} d={line(r.run, [[r.a, m * d], [r.z, m * d]])} stroke={color} strokeWidth={7 * c} />))}
+    {/* 單線的區間：開出車站後匯成一股，進站前再分開 */}
+    {mono?.filter((k) => geo.secs[k]).map((k) => { const q = geo.secs[k], [a, z] = narrowOf(q, c), r = TRACK.spread * c; return <g key={`mono${k}`} stroke={color} strokeWidth={7 * c}><path d={line(q.run, [[a, 0], [z, 0]])} />{both.map((m) => <path key={m} d={line(q.run, [[a - r, m * d], [a, 0]]) + line(q.run, [[z, 0], [z + r, m * d]])} />)}</g>; })}
     {/* 增建的軌道：相鄰兩段都有時，經過車站也不匯回正線 */}
     {hw.quad.filter((i) => geo.secs[i]).map((i) => both.map((m) => {
       const { run, a, z } = geo.secs[i], q = TRACK.quad * c, o = m * (d + loop), from: [number, number][] = joined(i, i - 1) ? [[a, o]] : [[a + q, m * d], [a + q + up, o]], to: [number, number][] = joined(i, i + 1) ? [[z, o]] : [[z - q - up, o], [z - q, m * d]];

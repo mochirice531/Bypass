@@ -27,6 +27,7 @@ export const LINE_INFO: Record<LineId, { code: string; name: string; color: stri
   // 京急的站號不分路線都是淺藍圈，圈的顏色是近似值，為了看得清楚調深一點
   KK: { code: 'KK', name: '京急本線', color: '#1C7FB6', ink: '#FFFFFF', ring: '本線' },
   // 大師線的標誌現實中也是淺藍圈，這個顏色是遊戲用來分辨的
+  KS: { code: 'KK', name: '京急南段', color: '#0E8F8A', ink: '#FFFFFF', ring: '南段' },
   DS: { code: 'KK', name: '京急大師線', color: '#C2185B', ink: '#FFFFFF', ring: '大師' },
   // 現實中四條線各有顏色，這是代表整條幹線的顏色
   ML: { code: 'ML', name: '大都會線', color: '#9B0056', ink: '#FFFFFF', plain: true },

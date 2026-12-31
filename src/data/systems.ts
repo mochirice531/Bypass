@@ -37,7 +37,7 @@ export const SYSTEMS: Record<SystemId, System> = {
   },
   keikyu: {
     id: 'keikyu', name: '京急電鐵', short: '京急', en: 'Keikyu', about: '車可以接長，也能在半路加掛。要多開一班，還是把車接長？',
-    order: ORDER.keikyu, draw: ['DS', 'KK'], first: 'KK', finale: 1,
+    order: ORDER.keikyu, draw: ['KS', 'DS', 'KK'], first: 'KK', finale: 1,
     done: '三條線都排好了。往機場的車接得上，元旦清晨也撐過去了。',
     own: '非京急電鐵官方作品。', theme: keikyu,
   },

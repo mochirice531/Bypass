@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SurgeEvent } from '../data/events.ts';
 import { idle, SKIM } from '../core/brief.ts';
-import { arriveAt, callOf, crowdest, fit, gone, jam, most, nudge, openAt, orderOf, park, reapply, remaining, simulate, soonest, usual, type Dispatch, type Order, type Outcome, type Parking, type SurgeBase } from '../core/surge.ts';
+import { arriveAt, callOf, crowdest, fit, gone, jam, most, nudge, openAt, orderOf, park, reapply, remaining, retake, simulate, soonest, usual, type Dispatch, type Order, type Outcome, type Parking, type SurgeBase } from '../core/surge.ts';
+import { sameTurns, type Turns } from '../core/turns.ts';
 import { SurgeScene } from '../core/scene.ts';
 import type { Mode } from './LineView.tsx';
 import { eventClock, stamp, yardName } from './Surge.tsx';
@@ -24,6 +25,8 @@ export interface Surge {
   warned: boolean; // 這一輪已經因為快要失敗而暫停過
   mode: Mode; playing: boolean; // 進入疏運前的畫面，離開時還原
 }
+/** 還能不能換放行的方式 */
+export const canTurn = (v: Surge, t: number) => !!v.base.event.single && (v.phase === 'plan' || (v.phase === 'run' && t <= v.base.event.block!.from + 1));
 /** 離開後記住的安排，下次進來接著用 */
 export interface Kept { base: SurgeBase; parking: Parking; xs: Dispatch[] }
 export interface SurgeActs {
@@ -36,6 +39,8 @@ export interface SurgeActs {
   aim(arrival: number): void;
   move(k: number, arrival: number): void; step(k: number, by: 1 | -1): void; change(k: number, patch: Partial<Order>): void; cancel(k: number): void;
   select(k: number | null): void;
+  /** 單線雙向：換一種放行的方式。故障發生之後就不能再換 */
+  turn(v: Turns): void;
 }
 /** 【晚多久要說明】點時間軸後，實際到站比點的時刻晚幾秒 */
 const LATE = 120;
@@ -52,16 +57,18 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
   const [ev, setEv] = useState<Surge | null>(null), now = useRef<Surge | null>(null), done = useRef(onClear);
   done.current = onClear;
   const put = useCallback((v: Surge | null) => { now.current = v; setEv(v); }, []);
-  const start = useCallback((base: SurgeBase, mode: Mode, kept?: Kept) => {
+  const start = useCallback((base0: SurgeBase, mode: Mode, kept?: Kept) => {
+    const base = kept?.base.turns ? retake(base0, kept.base.turns) : base0;
     const { parking, xs } = kept ? reapply(base, kept.base, kept.parking, kept.xs) : { parking: park(base), xs: [] }, out = simulate(base, xs);
     put({ base, parking, xs, out, phase: 'plan', round: 0, tries: 0, helped: false, note: null, sel: null, ghost: null, steady: false, warned: false, mode, playing: playingNow() });
     setScene(new SurgeScene(base, out, parking, xs), base.event.hour); setPlaying(false);
   }, [put]);
   const stop = useCallback(() => { const v = now.current; if (!v) return null; crowd(0); setScene(); setPlaying(v.playing && !calm); put(null); return v; }, [put]);
   /** 開始前換了班表：停放位置與排好的車盡量照舊 */
-  const rebase = useCallback((base: SurgeBase) => {
+  const rebase = useCallback((base0: SurgeBase) => {
     const v = now.current;
     if (!v || v.phase !== 'plan') return;
+    const base = v.base.turns ? retake(base0, v.base.turns) : base0;
     const { parking, xs, lost } = reapply(base, v.base, v.parking, v.xs), out = simulate(base, xs);
     put({ ...v, base, parking, xs, out, sel: null, note: lost ? { text: `換了班表，有 ${lost} 組排不進去，已經拿掉。`, t: 0 } : null });
     setScene(new SurgeScene(base, out, parking, xs), base.event.hour);
@@ -114,10 +121,10 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       help(r) {
         const v = now.current;
         if (!v) return;
-        const out = simulate(v.base, r.xs);
-        put({ ...v, ...r, out, phase: 'plan', helped: true, round: v.round + 1, note: { text: '已照建議排好。按「開始」看看，也可以再調整。', t: 0 }, sel: null, warned: false, ghost: v.out });
+        const base = v.base.event.single ? retake(v.base, r.turns ?? null) : v.base, out = simulate(base, r.xs);
+        put({ ...v, base, parking: r.parking, xs: r.xs, out, phase: 'plan', helped: true, round: v.round + 1, note: { text: '已照建議排好。按「開始」看看，也可以再調整。', t: 0 }, sel: null, warned: false, ghost: v.out });
         setPlaying(false);
-        setScene(new SurgeScene(v.base, out, r.parking, r.xs), v.base.event.hour);
+        setScene(new SurgeScene(base, out, r.parking, r.xs), v.base.event.hour);
       },
       clear() { const l = live(); if (l) { const xs = l.v.xs.filter((x) => gone(x, l.t)); play('tap'); set(l.v, { xs, sel: null, note: null }); } },
       store(id, by) {
@@ -172,6 +179,14 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
         play('tap');
         set(l.v, { xs, sel: null, note: null });
       },
+      turn(turns) {
+        const v = now.current, t = current().time;
+        if (!v || !canTurn(v, t) || sameTurns(v.base.turns, turns)) return;
+        play('tap');
+        const base = retake(v.base, turns), { parking, xs, lost } = reapply(base, v.base, v.parking, v.xs), out = simulate(base, xs), text = base.stuck ? '這樣放，晚點的車消化不完。換一種放法。' : lost ? `換了放法，有 ${lost} 組排不進去，已經拿掉。` : '';
+        put({ ...v, base, parking, xs, out, sel: null, note: text ? { text, t } : v.phase === 'run' ? v.note : null });
+        if (v.phase === 'plan') setScene(new SurgeScene(base, out, parking, xs), base.event.hour); else swapScene(new SurgeScene(base, out, parking, xs, t));
+      },
       select(k) { const v = now.current; if (v) put({ ...v, sel: k }); },
     };
   }, [put]);
@@ -195,7 +210,7 @@ export function useSurge(onClear: (e: SurgeEvent, grade: number, used: number) =
       if (hit && playingNow()) {
         setPlaying(false);
         play('alarm');
-        put({ ...v, note: { text: `${b.line.stations[e.block!.i].name}有列車故障，${eventClock(e, e.block!.to)} 才能通車。想好再繼續，最多派 ${most(b)} 組。`, t } });
+        put({ ...v, note: { text: e.single ? `${b.line.stations[e.block!.i].name}的軌道壞了，${eventClock(e, e.block!.to)} 才修好。這是最後一次換放法的機會，想好再繼續。` : `${b.line.stations[e.block!.i].name}有列車故障，${eventClock(e, e.block!.to)} 才能通車。想好再繼續，最多派 ${most(b)} 組。`, t } });
         return;
       }
       // 照目前的安排五分鐘內會失敗時，先停下來讓玩家補救；每一輪只停一次

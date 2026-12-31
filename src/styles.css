@@ -96,7 +96,7 @@ main{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;background:linear
 .pic .car{fill:#fff;stroke-width:1.5}.pic .new{fill:var(--board)}
 .work{display:grid;grid-template-columns:40px 1fr auto;gap:3px 10px;align-items:center;padding:8px 0;max-width:560px}
 .work b{font-size:var(--t-lead)}.work>b{white-space:nowrap}.work em{margin-left:6px;padding:1px 5px;background:var(--board);font-size:var(--t-note);font-style:normal;font-weight:700}
-.work>.pic{grid-row:span 2}.work>div{grid-column:2/-1}.work small{display:block;color:var(--mute);font-size:var(--t-note);line-height:1.4}.pop .work>.txt{padding:0 9px}
+.work>.pic{grid-row:span 2}.work>div{grid-column:2/-1}.work small{display:block;color:var(--mute);font-size:var(--t-note);line-height:1.4}.pop .work>.txt{padding:0 7px;white-space:nowrap}.pop .work{column-gap:6px}.pop .work em{margin-left:4px;padding:1px 3px}
 .pop .work+.work{border-top:1px solid var(--rule)}
 .fee{white-space:nowrap;display:flex;gap:12px;font-size:var(--t-note);color:var(--mute);font-variant-numeric:tabular-nums}
 .fee .up{color:var(--out);font-weight:700}
@@ -494,3 +494,6 @@ footer .over{color:inherit;text-decoration:underline;text-decoration-thickness:2
 button:active:not(:disabled):where(:not(.cell5,.grip,.track *,.day *)){translate:0 2px;box-shadow:inset 0 0 0 999px color-mix(in srgb,currentColor 20%,transparent);animation:none;transition-duration:0s}
 summary:active{background:#CFC9BE}.cell5:active,g[role=button]:active{filter:brightness(.82)}.day .plot button:active{background:#0002}
 @media(prefers-reduced-motion:reduce){button{transition:none}button:active:not(:disabled){translate:none}.ico.pulse{animation:none}}
+/* 單線雙向：一次放幾班 */
+.turns{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:0 0 8px}.turns>span{display:grid;line-height:1.35}.turns b{font-size:var(--t-lead)}.turns>span small{color:var(--mute);font-size:var(--t-note)}.turns .mini{flex-wrap:wrap}.turns .mini button{height:auto;min-height:var(--b);padding:4px 12px}
+@media(max-width:900px){.turns .mini{display:grid;grid-template-columns:1fr 1fr;width:100%}}

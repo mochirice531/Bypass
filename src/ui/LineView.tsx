@@ -13,6 +13,8 @@ import { CANVAS_FONT } from './text.ts';
 import { Beside } from './Beside.tsx';
 import type { LineId } from '../data/line.ts';
 import { EXTRA_COLOR, places } from '../core/surge.ts';
+import { sectionOf } from '../core/turns.ts';
+import type { SurgeScene } from '../core/scene.ts';
 import { linePoses, TRACK, trackPoses, type Pose, halfOf } from '../core/pose.ts';
 import type { Tool } from '../core/unlock.ts';
 import { shortDwells } from '../core/goals.ts';
@@ -21,6 +23,7 @@ import { above, hops, isEnd, isLeaf, linked, onRoute, parentOf, stopsAt, within 
 import { drawn, lengthOf, NARROW, piecesOf, rowsOf, smooth, spread, walk, type Piece, type Spot } from './shape.ts';
 import type { Theme } from '../theme.ts';
 import { LINE_INFO } from './NetMap.tsx';
+import { thinOf } from '../core/mono.ts';
 import { LINES } from '../data/lines/index.ts';
 import { THRU } from '../core/through.ts';
 import type { JunctionProp } from './junctionProp.ts';
@@ -260,6 +263,12 @@ function LiveLayer({ geo }: { geo: Geo }) {
       }
       // 故障的地方：打叉的那一股不能通行
       const cut = surge?.block;
+      // 輪流走的區段：剩下的那一股畫成斜線
+      const base = 'base' in live ? (live as SurgeScene).base : null, sect = base?.turns && cut ? sectionOf(base.line, base.plan, cut.i) : null, turning = sect && [sect.a!, sect.z!];
+      if (cut && turning && track && live.time >= cut.from && live.time < cut.to) for (let i = turning[0]; i < turning[1]; i++) for (let n = 0; n < 6; n++) {
+        const lane = -keep * cut.dir * TRACK.main, [ax, ay] = spot(i, ((n + 0.25) / 6) * step, lane - 5), [bx, by] = spot(i, ((n + 0.75) / 6) * step, lane + 5);
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineWidth = 3; g.strokeStyle = '#F9D616'; g.stroke();
+      }
       if (cut && track && live.time >= cut.from && live.time < cut.to) {
         const [cx, cy] = spot(cut.i, cut.dir * step * 0.5, keep * cut.dir * TRACK.main);
         g.beginPath(); g.arc(cx, cy, 10, 0, 7); g.fillStyle = '#111'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
@@ -600,7 +609,7 @@ export const LineView = memo(function LineView(props: Props) {
         }))}
       </>;
     }
-    const d = TRACK.main, hwr = plan.hardware, q4 = hwr.quad;
+    const d = TRACK.main, hwr = plan.hardware, q4 = hwr.quad, thin = thinOf(line, hwr.passing), slim = (i: number) => thin.includes(i);
     // 單線：兩站之間一股，有兩股的站分成上下兩股
     if (line.single) return <>
       {l.map((i) => { const two = line.single![i] > 1, h = Math.min(TRACK.pass, step * 0.4), a = X(i), up = i ? X(i - 1) + (line.single![i - 1] > 1 ? h : 0) : 0; return <g key={i}>
@@ -618,7 +627,9 @@ export const LineView = memo(function LineView(props: Props) {
     return <>
       {/* 點得到的車站墊一塊底，看得出是按鈕 */}
       {!surge && !fixed && l.map((i) => <rect key={`plate${i}`} className="plate" x={X(i) - 14} y={mid - d - 12} width={28} height={2 * d + 24} rx={7} />)}
-      {rail(a0, mid - d, z0, mid - d, rails, 7)}{rail(a0, mid + d, z0, mid + d, rails, 7)}
+      {(line.mono ?? []).filter((k) => k + 1 > p.a && k + 1 <= p.z).reduce<[number, number][]>((v, k) => { const h = Math.min(TRACK.pass, step * 0.4) - TRACK.spread; return v.flatMap(([a, z]): [number, number][] => (SX(k) >= a && X(k + 1) <= z ? [[a, SX(k) + h], [X(k + 1) - h, z]] : [[a, z]])); }, [[a0, z0]]).filter(([a, z]) => !thin.some((i) => X(i) > a && X(i) < z)).map(([a, z]) => <g key={a}>{rail(a, mid - d, z, mid - d, rails, 7)}{rail(a, mid + d, z, mid + d, rails, 7)}</g>)}
+      {/* 單線的區間：開出車站後匯成一股，進站前再分開 */}
+      {(line.mono ?? []).filter((k) => k + 1 > p.a && k + 1 <= p.z).map((k) => { const h = Math.min(TRACK.pass, step * 0.4), r = TRACK.spread, a = SX(k) + h, z = X(k + 1) - h, up = parentOf(line, k + 1); return <path key={`mono${k}`} d={[-1, 1].map((m) => `${slim(up) ? `M${SX(k)} ${mid}` : `M${a - r} ${mid + m * d}L${a} ${mid}`}${slim(k + 1) ? `H${X(k + 1)}` : `H${z}L${z + r} ${mid + m * d}`}`).join('')} fill="none" stroke={rails} strokeWidth={7} strokeLinejoin="round" />; })}
       {/* 端點站後方的尾軌：掉頭，也停預備車 */}
       {[...(p.fork < 0 ? [[a0, -1]] : []), ...(isLeaf(line, p.z) ? [[z0, 1]] : [])].map(([a, m]) => <path key={a} d={`M${a} ${mid - d}L${a + m * 12} ${mid}H${a + m * (vert ? 30 : 37)}M${a} ${mid + d}L${a + m * 12} ${mid}`} fill="none" stroke="#000" strokeWidth={3} />)}
       {/* 增建的軌道：相鄰兩段都有時，經過車站也不匯回正線 */}
@@ -629,19 +640,19 @@ export const LineView = memo(function LineView(props: Props) {
       {/* 跨線橫渡線：上下兩股都接得到，上方那一股要穿過下方正線 */}
       {cross && crossP === p && welds([drop(X(cross.at) - 2, mid + d * toward), `M${X(cross.at) - (hwr.long ? 12 : 7)} ${mid - d * toward}L${linkX} ${mid + (d + 6) * toward}V${linkC - 12 * toward}`], 4)}
       {/* 正線的固定行駛方向 */}
-      <path d={l.map((i) => `M${X(i) + 2} ${mid - keep * d - 2.5}l-3 2.5l3 2.5M${X(i) - 2} ${mid + keep * d - 2.5}l3 2.5l-3 2.5`).join('')} fill="none" stroke="#fff" strokeWidth={1.6} />
+      <path d={l.filter((i) => !slim(i)).map((i) => `M${X(i) + 2} ${mid - keep * d - 2.5}l-3 2.5l3 2.5M${X(i) - 2} ${mid + keep * d - 2.5}l3 2.5l-3 2.5`).join('')} fill="none" stroke="#fff" strokeWidth={1.6} />
       {l.map((i) => {
         const s = line.stations[i], k = i - 1, g = i ? hwr.points[k] : undefined, c = i ? SX(k) + step / 2 : 0, a = i ? SX(k) + TRACK.siding : 0, z = i ? X(i) - TRACK.siding : 0, up = i ? line.stations[parentOf(line, i)] : s;
         return (
           <g key={i}>
-            {hwr.passing.includes(i) && [-1, 1].map((m) => <path key={m} d={`M${X(i) - TRACK.loopHalf} ${mid + m * d}l${TRACK.ramp} ${m * TRACK.loop}h${2 * (TRACK.loopHalf - TRACK.ramp)}l${TRACK.ramp} ${-m * TRACK.loop}`} fill="none" stroke="#000" strokeWidth={3.5} />)}
+            {hwr.passing.includes(i) && !line.bare?.includes(i) && [-1, 1].map((m) => <path key={m} d={`M${X(i) - TRACK.loopHalf} ${mid + m * d}l${TRACK.ramp} ${m * TRACK.loop}h${2 * (TRACK.loopHalf - TRACK.ramp)}l${TRACK.ramp} ${-m * TRACK.loop}`} fill="none" stroke="#000" strokeWidth={3.5} />)}
             {hwr.depot.includes(i) && <g fill="none" stroke="#000" strokeWidth={2.5}>
               {/* 出入線同時接上下兩條正線，兩個方向的車都能進出 */}
               <path d={`M${X(i) + TRACK.depot.x} ${mid - d}V${mid + TRACK.depot.y}H${X(i) + 11}`} />
               <path d={`M${X(i) - 12} ${mid + 46}V${mid + 32}L${X(i)} ${mid + 26}L${X(i) + 12} ${mid + 32}V${mid + 46}Z`} fill="#000" />
               <path d={`M${X(i) - 7} ${mid + 37}h14M${X(i) - 7} ${mid + 42}h14`} stroke="#fff" strokeWidth={1.8} />
             </g>}
-            <rect x={X(i) - (hwr.long ? 16 : 11)} y={mid - 5} width={hwr.long ? 32 : 22} height={10} rx={2} fill="#222" />
+            <rect x={X(i) - (hwr.long ? 16 : 11)} y={slim(i) ? mid + 8 : mid - 5} width={hwr.long ? 32 : 22} height={10} rx={2} fill="#222" />
             {(hwr.platform.includes(i) || (i > p.a && q4.includes(i - 1) && q4.includes(after(i - 1)) && !line.slowOnly?.some((l) => l.includes(i)))) && [-1, 1].map((m) => <rect key={m} x={X(i) - 13} y={mid + m * (d + TRACK.loop + 6) - 3} width={26} height={6} rx={2} fill="#222" />)}
             {(g === '/' || g === 'x') && rail(c - 8, mid + keep * d, c + 8, mid - keep * d)}
             {(g === '\\' || g === 'x') && rail(c - 8, mid - keep * d, c + 8, mid + keep * d)}

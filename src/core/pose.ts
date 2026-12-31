@@ -39,6 +39,8 @@ const ramp = (v: number) => { const x = Math.min(1, Math.max(0, v)); return x * 
 const inSiding = (d: number, step: number) => ramp((step / 2 - TRACK.siding - Math.abs(d)) / TRACK.ramp);
 /** 單線：只有在有兩股軌道的站，兩個方向才分開走。0 是一股，1 是分開 */
 const apart = (single: number[], x: number, step: number) => { const i = Math.round(x), half = Math.min(TRACK.pass, step * 0.4); return single[i] > 1 ? ramp((half - Math.abs(x - i) * step) / TRACK.spread) : 0; };
+/** 只有這幾個區間是單線：開出車站後匯成一股，進站前再分開 */
+const narrow = (mono: number[], x: number, step: number, thin: number[] = []) => { const k = Math.floor(x), d = (x - k) * step, half = Math.min(TRACK.pass, step * 0.4), end = (i: number, v: number) => (thin.includes(i) ? 0 : ramp((half - v) / TRACK.spread)); return Number.isInteger(x) ? (thin.includes(x) ? 0 : 1) : !mono.includes(k) ? 1 : Math.max(end(k, d), end(k + 1, step - d)); };
 const inLoop = (d: number) => ramp((TRACK.loopHalf - Math.abs(d)) / TRACK.ramp);
 
 /** 在增建軌道上的程度；相鄰兩段都增建時，經過車站也不匯回正線。next 是 i 站之後的區間，prev 是區間 k 之前的區間 */
@@ -58,13 +60,14 @@ export function carPose(c: Car, time: number, step: number, keep: Dir = 1): Pose
   let own = 1, out = 0, mid = 0;
   if (from.wrong) own *= 2 * past(first + dir / 2) - 1;
   if (cross) own *= 1 - 2 * past(last - dir / 2);
+  if (ride.wrong) { const [a, z] = ride.wrong, by = (c: number, d: number) => ramp(((x - c) * d * step + TRACK.cross + 2) / (2 * TRACK.cross + 4)); own *= 1 - 2 * by(a + 0.5, 1) * by(z - 0.5, -1); }
   if (from.loop) out = inLoop((x - first) * step);
   if (ride.turn?.kind === 'loop') out = Math.max(out, inLoop((x - last) * step));
   for (const i of ride.aside) out = Math.max(out, inLoop((x - at(i)) * step));
   if (ride.fast) out = Math.max(out, outer(ride.outer ?? c.flow.quad, x, step, (i) => { const r = run.find((v) => Number.isInteger(v.i) && v.i > i && parentOf(tree, v.i) === i); return r ? r.i - 1 : i; }, (k) => parentOf(tree, k + 1) - 1));
   for (const r of run) if (!Number.isInteger(r.i) && (r.dep > r.arr || r === run[0] || r === run.at(-1))) mid = Math.max(mid, inSiding((x - r.i) * step, step));
   return {
-    id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid) * (ride.single ? apart(ride.single, x, step) : 1), spin: 0,
+    id: ride.service.id, color: ride.service.color, dir, x, dx: 0, lane: keep * dir * own * (1 + out * LOOP) * (1 - mid) * (ride.single ? apart(ride.single, x, step) : ride.mono ? narrow(ride.mono, x, step, ride.thin) : 1), spin: 0,
     alpha: !from.fresh ? 1 : ramp((time - run[0].dep - c.offset + (from.early ?? 0)) / TURN.fade), full: fullness(c), tag: ride.tag, ...(ride.cars && { cars: ride.cars[run[Math.max(0, c.next - 1)].i] }),
   };
 }

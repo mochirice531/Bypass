@@ -58,7 +58,7 @@ export function tuned(def: LineDef, t: Tune): LineDef {
   const levels = { am: free(def.level), noon: free(def.levelOf('noon')), pm: free(def.pm), night: free(def.levelOf('night')) };
   return {
     ...def, box: t, get line() { return change(def.line); }, lineAt: (h) => change(def.lineAt(h)), lineOf: (id) => change(def.lineOf(id)),
-    level: levels.am, pm: levels.pm, levelOf: (id) => levels[id], course: levels.am, surges: [], emergency: undefined, events: [], tutorial: undefined,
+    level: levels.am, pm: levels.pm, levelOf: (id) => levels[id], course: levels.am, surges: [], emergency: undefined, outage: undefined, events: [], tutorial: undefined,
   };
 }
 
@@ -76,9 +76,9 @@ export const firstEvent = (def: LineDef): BoxEvent => { const { busy } = def.lin
 
 /** 可以釘選的數字，都是越小越好 */
 /** 後三個只有環狀線才有：要換車的人、被甩出去的人、快車跳過的小站要幾分 */
-export type Pin = 'crowd' | 'far' | 'wait' | 'fleet' | 'fund' | 'change' | 'thrown' | 'small';
-const DIGITS: Record<Pin, number> = { crowd: 0, far: 1, wait: 1, fleet: 0, fund: 0, change: 0, thrown: 0, small: 1 };
-export const unitText = (pin: Pin, line: Line) => ({ crowd: '%', far: ' 分', wait: ' 分', fleet: ` ${unitName(line)}`, fund: ' 億', change: ' 人', thrown: ' 人', small: ' 分' })[pin];
+export type Pin = 'crowd' | 'far' | 'wait' | 'fleet' | 'fund' | 'change' | 'thrown' | 'small' | /** 單線上的小站也只有一股軌道的路線才有：等對向車 */ 'cross';
+const DIGITS: Record<Pin, number> = { crowd: 0, far: 1, wait: 1, fleet: 0, fund: 0, change: 0, thrown: 0, small: 1, cross: 1 };
+export const unitText = (pin: Pin, line: Line) => ({ crowd: '%', far: ' 分', wait: ' 分', fleet: ` ${unitName(line)}`, fund: ' 億', change: ' 人', thrown: ' 人', small: ' 分', cross: ' 分' })[pin];
 export const show = (pin: Pin, v: number) => v.toFixed(DIGITS[pin]);
 /** 給人看的寫法：人數寫千分位 */
 export const said = (pin: Pin, v: number) => (pin === 'change' || pin === 'thrown' ? Math.round(v).toLocaleString('en-US') : show(pin, v));

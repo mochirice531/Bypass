@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import type { LineId } from './data/line.ts';
 import { LINES } from './data/lines/index.ts';
+import { TRIAL, TRIAL_TASK } from './data/lines/trial.ts';
 import { STAR_PAY } from './core/trust.ts';
 import { JOINTS_EVENTS } from './data/joint.ts';
 import { forget, Game } from './Game.tsx';
@@ -20,7 +21,7 @@ import { Systems } from './ui/Systems.tsx';
 import { Workshop } from './ui/Workshop.tsx';
 import { owns } from './ui/own.ts';
 import { openAny, Quests, takeTask, type Got } from './ui/Quests.tsx';
-import { lineFor, quest } from './ui/tasks.ts';
+import { lineFor, quest, openTrial } from './ui/tasks.ts';
 import { isTaskLink, readLink } from './data/taskFile.ts';
 import './ui/shell.css';
 import './ui/themes.css';
@@ -36,6 +37,7 @@ const first = (): Page => {
   owns();
   if (query.get('page') === 'tasks') return { at: 'tasks' };
   if (query.get('page') === 'shop') return { at: 'shop' };
+  if (query.get('trial') === 'cross') { openLine(TRIAL.line.stations.length); return { at: 'task', id: openTrial(TRIAL, TRIAL_TASK) }; }
   const own = query.get('box') as LineId | null;
   if (own && LINES[own]) { openLine(LINES[own].line.stations.length); return { at: 'box', id: own }; }
   const joint = JOINTS_EVENTS.find((e) => e.id === query.get('joint'));

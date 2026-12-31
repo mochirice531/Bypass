@@ -133,17 +133,17 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
   }, [...ready, verdicts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- 釘選一個數字，每次改班表和上一版比 ----
-  const seen = shown ?? part, r = seen?.result, valueOf = (p: Pin, e: Evaluated | null) => (p === 'fund' ? spent : !e ? null : p === 'crowd' ? crowdOf(e.result) : p === 'far' ? e.result.farMin || null : p === 'wait' ? waitOf(lineOf(period.id), e.result) : e.result.fleet);
+  const seen = shown ?? part, r = seen?.result, valueOf = (p: Pin, e: Evaluated | null) => (p === 'fund' ? spent : !e ? null : p === 'crowd' ? crowdOf(e.result) : p === 'far' ? e.result.farMin || null : p === 'wait' ? waitOf(lineOf(period.id), e.result) : p === 'cross' ? e.result.cross ?? 0 : e.result.fleet);
   const label = (p: Pin) => (p === 'fund' ? FUND.name : needName(def, period.id, p));
   const score = here && !here.blocked ? valueOf(pin, day.fresh(period.id)) : null, compared = useDiff(pin, `${pin}|${period.id}|${tuneKey(def.box)}`, plan, at, score, unitText(pin, line));
   /** 環狀線沒有人從頭坐到尾，不列這一項 */
-  const noFar = !!r && plan.services.length > 0 && !r.farMin, pins: Pin[] = [def.meets ? 'wait' : 'crowd', ...(noFar ? [] : ['far' as const]), 'fleet', ...(fixed ? [] : ['fund' as const])], pools = seen ? poolUse(lineOf(period.id), seen.plan, seen.result) : [];
+  const noFar = !!r && plan.services.length > 0 && !r.farMin, pins: Pin[] = [def.meets ? 'wait' : 'crowd', ...(line.bare ? ['cross' as const] : []), ...(noFar ? [] : ['far' as const]), 'fleet', ...(fixed ? [] : ['fund' as const])], pools = seen ? poolUse(lineOf(period.id), seen.plan, seen.result) : [];
   const text = (p: Pin) => { const v = plan.services.length ? valueOf(p, seen) : p === 'fund' ? spent : null; return v === null ? '—' : show(p, v); };
 
   // ---- 撞線時的幫忙，和主線相同 ----
   const clash = here?.blocked === 'conflict', advice = useAdvice(part, period.id, clash && !fixed, left), sites = !pending && clash && advice ? advice.sites : [], canStagger = clash && period.id === 'am' && !def.meets && !pending;
   const [failed, setFailed] = useState<Plan | null>(null), spread = useStagger(canStagger ? part : null, 'am', (v) => {
-    if (!v) { setFailed(plan); setNote(`錯不開，出發時刻怎麼調都還會撞線。換一個班距${fixed ? '' : '，或蓋待避線讓慢車先讓開'}。`); return; }
+    if (!v) { setFailed(plan); setNote(`錯不開，出發時刻怎麼調都還會撞線。換一個班距${fixed ? '' : line.bare ? '，或蓋交會側線' : '，或蓋待避線讓慢車先讓開'}。`); return; }
     play('goal'); edit((p) => (p === plan ? { ...plan, services: v.services } : p));
     setNote(v.left ? `自動錯開了幾班車，還剩 ${v.left} 處撞線。` : '自動錯開了幾班車，沒有撞線了。');
   });
@@ -235,7 +235,7 @@ function Desk({ saved, tune, setTune, bring, onHome, onLines, onShop, quest: fro
           {def.longer && <LongTrains plan={plan} left={left} onToggle={works.long} />}
           {def.signal && <Signals plan={plan} left={left} onToggle={works.signal} />}
           {built?.at === 'line' && <Effect from={built.from} to={pending ? null : part?.result ?? null} period={period.id} />}
-          <p className="hint">點車站或兩站之間，蓋設施 <Info label="蓋設施的規則"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置待避線，點兩站之間設置增建軌道、橫渡線與袋狀軌。</Info></p></>}
+          <p className="hint">點車站或兩站之間，蓋設施 <Info label="蓋設施的規則"><b>正線方向固定，不能在正線上掉頭。</b>點車站設置{line.bare ? '交會側線' : '待避線'}，點兩站之間設置增建軌道、橫渡線與袋狀軌。</Info></p></>}
         </div>}
         {!ev && !diagram && tab === 'set' && <Conditions {...{ tune, tweak, setStation, event, setEvent, changed }} onReset={() => setTune(plainTune(main))} onMake={() => setSheet('make')} onStart={enter} state={!event ? null : check?.blocked && asIs ? `${periodOf(jobAt).name}的班表還不能開。${check.message}` : !ready1 ? '正在計算班表。' : { reserve: ready1.reserve }} limit={job?.limit ?? 0} />}
       </section>}

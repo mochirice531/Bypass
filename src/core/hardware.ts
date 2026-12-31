@@ -36,7 +36,7 @@ export function turnAt(line: Line, hw: Hardware, station: number, side: 'from' |
 /** near 是進站前的區間 */
 function turnFrom(line: Line, hw: Hardware, station: number, side: 'from' | 'to', near: number): Turn | null {
   const approach = hw.points[near], crossover = approach === '/' || approach === '\\' || approach === 'x';
-  if (side === 'to' ? isLeaf(line, station) : station === 0) return crossover ? { kind: 'free' } : null;
+  if (side === 'to' ? isLeaf(line, station) : station === 0) return crossover || /* 單線開進來，兩股月台都到得了 */ line.mono?.includes(near) ? { kind: 'free' } : null;
   // 分岔站過站後的袋狀軌，在任何一條支線上都行
   const beyondAt = side === 'from' ? station - 1 : isFork(line, station) ? (kidsOf(line, station).find((i) => hw.points[i - 1] === 'siding') ?? 0) - 1 : station;
   // 兩種都有時用多月台：掉頭較快，袋狀軌也空出來停車

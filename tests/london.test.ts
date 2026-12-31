@@ -75,7 +75,7 @@ describe('照真實軌道圖的道岔', () => {
     const old = { ...D.level.start, hardware: { ...hw, points: { ...hw.points, 5: 'siding' as const }, passing: [4], platform: [15] } }, p = refit(D, old);
     expect(p.hardware).toEqual(hw); expect(p.services).toBe(old.services); expect(refit(D, p)).toBe(p);
     expect(earned(D.course, D.course.goals.length, [3], 2)).toBe(0); expect(mostTrust(D.course, 1)).toBe(0);
-    for (const d of Object.values(LINES)) if (d.id !== 'ML' && d.id !== 'KY') { // 甲陽線是單線，旁邊沒有地方加蓋，也不能改建
+    for (const d of Object.values(LINES)) if (d.id !== 'ML' && d.id !== 'KY' && d.id !== 'KS') { // 甲陽線與京急南段有單線，也不能改建
       expect(d.level.fixed, d.id).toBeUndefined(); const q = { ...d.level.start, hardware: { ...d.level.start.hardware, passing: [1] } }; expect(refit(d, q)).toBe(q); }
   });
   it('讀舊進度：星星與目標保留，說明一次軌道換過；原本的「Pinner 26 分」不再列出', () => {

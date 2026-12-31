@@ -36,14 +36,17 @@ function read(text: string | null): Quest[] {
   return [...own, ...TASKS.map((t) => { const v = l.find((o) => o.id === t.id); return v ? progress(t, v) : begin(t); })];
 }
 export function quests(): Quest[] { if (!list) { let t: string | null = null; try { if (saving) t = localStorage.getItem(KEY); } catch { /* 讀不到就從頭開始 */ } list = read(t); } return list; }
-export const quest = (id: string) => quests().find((q) => q.task.id === id);
+/** 小實驗：不在清單裡，也不存進度。只能用網址打開 */
+let trial: Quest | null = null;
+export function openTrial(def: LineDef, task: Task): string { register(def.id as `u-${string}`, def); trial = begin(task); return task.id; }
+export const quest = (id: string) => (trial?.task.id === id ? trial : quests().find((q) => q.task.id === id));
 export const official = (id: string) => TASKS.some((t) => t.id === id);
 function save(l: Quest[]): boolean {
   list = l; if (!saving) return true;
   const tasks = l.flatMap(({ task, ...q }): object[] => (official(task.id) ? (q.tries || q.won || q.slots.some((p, k) => p && (k || p !== task.start)) ? [{ id: task.id, ...q }] : []) : [{ task, ...q }]));
   try { localStorage.setItem(KEY, JSON.stringify({ kind: KEY, v: 1, tasks })); return true; } catch { return false; }
 }
-export const keepQuest = (id: string, patch: Partial<Quest>) => save(quests().map((q) => (q.task.id === id ? { ...q, ...patch } : q)));
+export const keepQuest = (id: string, patch: Partial<Quest>) => trial?.task.id === id ? !!(trial = { ...trial, ...patch }) : save(quests().map((q) => (q.task.id === id ? { ...q, ...patch } : q)));
 /** 收到的題目：已經有同一題就沿用進度 */
 export function addTask(task: Task, mine: boolean): boolean { lineFor(task); return quest(task.id) ? true : save([begin(task, mine), ...quests()]); }
 export const dropTask = (id: string) => save(quests().filter((q) => q.task.id !== id));

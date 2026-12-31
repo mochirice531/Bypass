@@ -7,6 +7,7 @@ import { circles, loops } from './ring.ts';
 import { FLIP, joinUp, SLACK, thru } from './mates.ts';
 import { carsOf, joinedOf } from './cars.ts';
 import { buildSingle, checkSingle } from './single.ts';
+import { blocksOf, checkMono, railsOf, railWait, type Rail } from './mono.ts';
 import { hops, isFork, kidsOf, kmAt, meetOf, parentOf, pathOf, sectionOf, sidesOf, stopsAt, within, type Tree } from './route.ts';
 
 export { stopsAt };
@@ -140,7 +141,7 @@ const wayOf = (line: Line, s: Service, dir: Dir, tracks: Tracks, sidings: Set<nu
   return { n: line.stations.length, first, last, path, halts, fast: outer ? outer.length > 0 : isFast(line, s, sidings), outer, lanes: outer && lanesOf(path, outer, tracks), stays: path.map((i, r) => (r && halts[r] ? dwellAt(s, i, p) : 0)), times: path.map((i, r) => (r + 1 < path.length ? runTime(line, s, i, path[r + 1], p) : 0)), quad: path.map((i, r) => r + 1 < path.length && tracks.quad(i, path[r + 1])) };
 };
 
-function place(s: Service, { n, first, last, path, halts, fast, outer, lanes, stays, times, quad }: ReturnType<typeof wayOf>, idx: number, dir: Dir, start: number, others: Kept[], tracks: Tracks, sidings: Set<number>, p: Params, fixed = false, empty = false) {
+function place(s: Service, { n, first, last, path, halts, fast, outer, lanes, stays, times, quad }: ReturnType<typeof wayOf>, idx: number, dir: Dir, start: number, others: Kept[], tracks: Tracks, sidings: Set<number>, p: Params, fixed = false, empty = false, /** 對向的車佔用單線的時間 */ rails: Rail[] = [], /** 各區間屬於哪一段單線 */ blocks: number[] = []) {
   /** 可以停下來等的地方；回送中的預備車能在任何車站等前車，但不佔用袋狀軌 */
   const canWait = (i: number, stops: boolean) => (empty ? !sidings.has(i) : stops || (sidings.has(i) && tracks.has(i)));
   const hold = new Array<number>(n).fill(0), near = p.headway;
@@ -196,6 +197,21 @@ function place(s: Service, { n, first, last, path, halts, fast, outer, lanes, st
           given.add(key);
         }
         bad++;
+      }
+      if (rails.length) {
+        // 單線：開到這一段的盡頭才知道佔用多久。對向的車還沒離開，就退到這一段外面、最近一個有停的站等
+        const k0 = blocks[tracks.sec(i, j)], ends = k0 >= 0 && (j === last || blocks[tracks.sec(j, path[r + 2])] !== k0);
+        let e = r;
+        while (ends && e && blocks[tracks.sec(path[e - 1], path[e])] === k0) e--;
+        const need = ends ? railWait(rails, k0, run[e].dep, next, p) : 0;
+        if (need && guard < 80 && !given.has(-1 - i)) {
+          let w = e;
+          while (w && !canWait(path[w], halts[w])) w--;
+          const k = path[w];
+          if (canWait(k, halts[w]) && !(fixed && k === first) && hold[k] + need <= p.maxHold) { hold[k] += need; back = w; continue simulate; }
+          given.add(-1 - i);
+        }
+        if (need) bad++;
       }
       t = next;
       was[r + 1] = { t, bad };
@@ -257,7 +273,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
   // 尖峰方向先排，回程再配合到站時刻
   const lead = fixed.length ? -fixed[0].dir : line.first ?? line.peakDir, second = (dir: Dir) => dir !== lead || fixed.length > 0;
   for (const dir of [lead, -lead] as Dir[]) {
-    const placed: Kept[] = [];
+    const placed: Kept[] = [], mono = line.mono && blocksOf(line, plan.hardware.passing), rails = mono ? all.flatMap((t, k) => (t.dir === dir ? [] : railsOf(line, t, k, p, mono))) : [];
     const order = plan.services.map((s, k) => ({ s, k }))
       .sort((a, b) => (pin?.first ? Number(!!b.s.link) - Number(!!a.s.link) : second(dir) ? Number(!!b.s.mate) - Number(!!a.s.mate) : 0) || b.s.skip.length - a.s.skip.length || hops(line, b.s.from, b.s.to) - hops(line, a.s.from, a.s.to) || (a.s.id < b.s.id ? -1 : 1));
     for (const { s, k } of order) {
@@ -290,7 +306,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
       interface Tried { r: ReturnType<typeof place>; t: Train; u: Use[]; bad: number; next: Map<number, Tried> }
       const root = new Map<number, Tried>(), way = wayOf(x.line, x.services[k], dir, x.tracks(dir), x.sidings, p);
       const tryAt = (start: number, group: Kept[], real: Train[], mine: Use[]): Tried => {
-        const r = place(x.services[k], way, k, dir, start, [...placed, ...group], x.tracks(dir), x.sidings, p, !s.auto || (!!pinned && dir > 0));
+        const r = place(x.services[k], way, k, dir, start, [...placed, ...group], x.tracks(dir), x.sidings, p, !s.auto || (!!pinned && dir > 0), false, rails, mono);
         let t = back(r.train), u: Use[] = [], more = Infinity;
         for (const w of ways(line, plan.hardware, t)) {
           const v = usesOf(line, plan, w, 0, p);
@@ -349,7 +365,7 @@ function build(line: Line, plan: Plan, p: Params, lean: number, fixed: Train[], 
           for (const v of [...moves, ...exact].sort((a, b) => Math.abs(a) - Math.abs(b))) {
             const a = slotA(want + v);
             if (come.length && (a < 0 || used.has(a))) continue;
-            const g = place(x.services[k], way, k, dir, want + v, [...placed, ...group], x.tracks(dir), x.sidings, p), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
+            const g = place(x.services[k], way, k, dir, want + v, [...placed, ...group], x.tracks(dir), x.sidings, p, false, false, rails, mono), t = back(g.train), b = slotB(t.run.at(-1)!.arr);
             const u = usesOf(line, plan, t, 0, p), fail = g.bad + (leave.length && (b < 0 || taken.has(b)) ? 1 : 0) + [...uses, ...mine].filter((c) => u.some((q) => overlap(q, c)) || blocks(c, t, p)).length + [...all, ...real].filter((c) => u.some((q) => blocks(q, c, p))).length;
             const cost = fail * 100000 + g.hold + Math.abs(v);
             if (!pick || cost < pick.cost) pick = { r: g.train, t, u, cost, a, b };
@@ -447,6 +463,7 @@ export function checkTrains(line: Line, plan: Plan, trains: Train[], p: Params, 
     }
   }
   if (focus !== undefined) return out;
+  if (line.mono) out.push(...checkMono(line, trains, p, blocksOf(line, plan.hardware.passing)));
   // 折返與袋狀軌
   const links = rotate(line, plan, trains, p), uses = trains.flatMap((t, k) => usesOf(line, plan, t, k, p, links[k].next === null ? undefined : links[k].wait));
   const add = (u: Use, b: number, kind: 'turn' | 'siding' | 'loop', short: number) => out.push({

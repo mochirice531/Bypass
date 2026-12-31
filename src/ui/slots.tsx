@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { BOX, gap, said, unitText, type Pin } from '../core/box.ts';
-import { mark, met, needName, TASK, valueOf, type Marked, type Task } from '../core/task.ts';
+import { ABOUT, mark, met, needName, TASK, valueOf, type Marked, type Task } from '../core/task.ts';
 import { keepMates } from '../core/mates.ts';
 import type { Plan } from '../core/types.ts';
 import type { LineDef } from '../data/line.ts';
@@ -8,6 +8,7 @@ import { periodOf } from '../data/periods.ts';
 import { boxNow, SLOTS, type BoxLine } from './box.ts';
 import { play } from './sound.ts';
 import { keepQuest, type Quest } from './tasks.ts';
+import { Info } from './Info.tsx';
 import type { Evaluated } from './useEvaluation.ts';
 
 // 沙盒與挑戰共用：三格班表、釘選數字的比較、交卷。一般路線與大阪環狀線的畫面都用這一份
@@ -65,6 +66,6 @@ export function useQuest(from: Quest | undefined, def: LineDef, plan: Plan, done
   return { t, q, keepQ, sheet, setSheet, marked, hand, clue: !!q && !q.mine && !!t?.answer && q.tries >= TASK.clue, line: !t || !q ? '' : marked?.passed ? '要求都做到了。按「交卷」。' : q.cold ? `${t.text}遊戲更新過，這一題可能解不開。` : q.mine && !t.answer ? '從開局排到符合要求，再按「交卷」。自己過關後才能匯出。' : t.text };
 }
 /** 頁尾：這一題的要求做到沒有。seen 沒有班表時是 null */
-export const Needs = ({ def, t, seen, blocked }: { def: LineDef; t: Task; seen: Evaluated | null; blocked: boolean }) => <dl className="goals">{t.needs.map((n) => { const v = seen && valueOf(def, t.period, n.kind, seen.result); return <div key={n.kind} className={v !== null && met(n, v) && !blocked ? 'ok' : ''}><dt>{needName(def, t.period, n.kind)}{t.period !== 'am' && `（${periodOf(t.period).name}）`}</dt><dd>{v === null ? '—' : said(n.kind, v)}{v !== null && unitText(n.kind, def.line)}<small>要 {said(n.kind, n.max)}{unitText(n.kind, def.line)}以下</small></dd></div>; })}</dl>;
+export const Needs = ({ def, t, seen, blocked }: { def: LineDef; t: Task; seen: Evaluated | null; blocked: boolean }) => <dl className="goals">{t.needs.map((n) => { const v = seen && valueOf(def, t.period, n.kind, seen.result); return <div key={n.kind} className={v !== null && met(n, v) && !blocked ? 'ok' : ''}><dt>{needName(def, t.period, n.kind)}{t.period !== 'am' && `（${periodOf(t.period).name}）`}{ABOUT[n.kind] && <> <Info label={`${needName(def, t.period, n.kind)}的說明`}>{ABOUT[n.kind]}</Info></>}</dt><dd>{v === null ? '—' : said(n.kind, v)}{v !== null && unitText(n.kind, def.line)}<small>要 {said(n.kind, n.max)}{unitText(n.kind, def.line)}以下</small></dd></div>; })}</dl>;
 /** 狀態列右邊：看提示與交卷 */
 export const HandIn = ({ quest: { clue, marked, hand, setSheet } }: { quest: ReturnType<typeof useQuest> }) => <>{clue && <button className="txt" onClick={() => setSheet('help')}>看提示</button>}<button className={`txt ${marked?.passed ? 'pulse' : 'on'}`} onClick={hand}>交卷</button></>;

@@ -48,8 +48,8 @@ export function Graduate({ grade, name, onStay, onHome }: { grade: number; name:
 }
 
 /** halt：臨時班表不能成立的原因；busy：正在計算 */
-export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless, halt, busy, onBegin, onTable, onLeave, onHelp }: { ev: Surge; acts: SurgeActs; grade: number; /** 這件的最佳成績 */ got: number; /** 目前的額度總額 */ total: number; /** 開放全部工具時不計額度 */ free: boolean; fresh: { tools: typeof UNLOCKS; points: number; alarm: boolean; opened: string[] } | null; hopeless: boolean; halt: string | null; busy: boolean; onBegin: () => void; onTable: () => void; onLeave: () => void; onHelp: (() => void) | null }) {
-  const { base: b, xs, out: o, phase } = ev, e = b.event, { emergency, surges, level: { fixed } } = useLine(), name = (i: number) => b.line.stations[i].name;
+export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless, halt, busy, onBegin, onTable, onLeave, onHelp }: { ev: Surge; acts: SurgeActs; grade: number; /** 這件的最佳成績 */ got: number; /** 目前的額度總額 */ total: number; /** 開放全部工具時不計額度 */ free: boolean; fresh: { tools: typeof UNLOCKS; points: number; alarm: string | null; opened: string[] } | null; hopeless: boolean; halt: string | null; busy: boolean; onBegin: () => void; onTable: () => void; onLeave: () => void; onHelp: (() => void) | null }) {
+  const { base: b, xs, out: o, phase } = ev, e = b.event, { surges, level: { fixed } } = useLine(), name = (i: number) => b.line.stations[i].name;
   const far = useMemo(() => phase === 'plan' && tooFar(b, ev.parking, xs), [phase, b, ev.parking, xs]);
   useSpace(phase, () => { if (!halt && !busy) onBegin(); });
   if (phase !== 'done') return <div className={`status ${phase === 'plan' && halt ? 'blocked' : ''}`} role="status">{phase === 'plan' && halt ? <span>臨時班表還不能開：{halt}</span> : <RunText ev={ev} far={far} />}
@@ -59,12 +59,12 @@ export function SurgeStatus({ ev, acts, grade, got, total, free, fresh, hopeless
     <div className={`status win ${o.fail ? 'fail' : ''}`} role="status">
       <strong>{o.fail ? '沒能載完' : <>{e.block ? '撐過去了' : '疏運完成'}<Stars n={grade} /></>}</strong>
       <span>
-        {o.fail ? <span>{failText(e, o.fail, name)}{hopeless ? (e.block ? `試算後，照目前的設備很難撐過。${name(e.place)}到${name(e.block.i)}之間要有能停預備車的袋狀軌。` : e.cut ? '試算後，照現在的預備車很難載完。回平常班表，把傍晚的班次少開一點，多留預備車。' : '試算後，照這份班表很難載完。改一下臨時班表，讓最擠的車站多一點車，或多留預備車。') : tip}</span>
+        {o.fail ? <span>{failText(e, o.fail, name)}{hopeless ? (e.single ? '試算後，照目前的設備很難撐過。把能換軌的設備蓋近一點，輪一次就快一點。' : e.block ? `試算後，照目前的設備很難撐過。${name(e.place)}到${name(e.block.i)}之間要有能停預備車的袋狀軌。` : e.cut ? '試算後，照現在的預備車很難載完。回平常班表，把傍晚的班次少開一點，多留預備車。' : '試算後，照這份班表很難載完。改一下臨時班表，讓最擠的車站多一點車，或多留預備車。') : tip}</span>
           : <><span>{eventClock(e, o.clear!)} 載完 {fmt(people(e))} 人，用了 {o.used} 組{b.added > 0 && `（其中 ${b.added} 組是臨時班表多開的）`}。最擠時{name(o.worst.i)}月台有 {near(o.worst.people)} 人。</span>{ev.helped ? <span>看過建議的這一輪，最多 1 顆星。離開後重新開始就能再挑戰。</span> : tip && <span>{tip}</span>}</>}
-        {fresh && !o.fail && !free && !fixed && !fresh.points && <span>這次額度沒有增加，同樣的成績只算一次。{STAR_PAY[got] < STAR_PAY[3] && `拿到 3 顆星額度再加 ${money(STAR_PAY[3] - STAR_PAY[got])}。`}</span>}
+        {fresh && !o.fail && !free && !fixed && !e.single && !fresh.points && <span>這次額度沒有增加，同樣的成績只算一次。{STAR_PAY[got] < STAR_PAY[3] && `拿到 3 顆星額度再加 ${money(STAR_PAY[3] - STAR_PAY[got])}。`}</span>}
         {fresh && !o.fail && fresh.points > 0 && got < 3 && <span>拿到 3 顆星額度再加 {money(STAR_PAY[3] - STAR_PAY[got])}。</span>}
         {!o.fail && fresh?.opened.map((x) => <span key={x}><b>{x}</b>回平常班表後，點左上角的路線牌就能換過去。</span>)}
-        {fresh?.alarm && !o.fail && <span><b>緊急事件出現了：{emergency!.name}。</b></span>}
+        {fresh?.alarm && !o.fail && <span><b>緊急事件出現了：{fresh.alarm}。</b></span>}
         {fresh && !o.fail && fresh.tools.map((u) => <span key={u.tool}><b>{u.surges === 1 && `另外${num(surges.length - 1)}件疏運出現了。`}新工具：{u.name}。</b>{u.use}</span>)}
       </span>
       {fresh && !o.fail && fresh.points > 0 && <Pay v={fresh.points} total={total} />}

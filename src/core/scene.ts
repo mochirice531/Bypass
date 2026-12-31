@@ -3,6 +3,7 @@ import { backOf, CROWD, EMPTY, rollOut, spotOf, TURN, type Flow } from './live.t
 import type { Dir, Service, Train } from './types.ts';
 import { dwellAt, insertTrain } from './schedule.ts';
 import { above, isEnd, linked } from './route.ts';
+import { sectionOf } from './turns.ts';
 import { HOUR, paramsOf, seats } from './params.ts';
 import { carsAt, ratioAt } from './cars.ts';
 import { BOARD, EXTRA_COLOR, fullOf, tight, type Dispatch, type Outcome, type Parking, type SurgeBase, type Trip, type Yard } from './surge.ts';
@@ -42,14 +43,17 @@ export class SurgeScene implements Scene {
       if (links[k].next === null) return false;
       if (spots[k]?.kind !== 'end') return true;
       const at = t.run.at(-1)!;
-      return !trains.some((o, j) => j !== k && o.dir === t.dir && o.run.at(-1)!.i === at.i && (((o.run.at(-1)!.arr - at.arr) % HOUR) + HOUR) % HOUR < links[k].wait);
+      return !trains.some((o, j) => j !== k && o.dir === t.dir && o.run.at(-1)!.i === at.i && (base.spread ? o.run.at(-1)!.arr >= at.arr && o.run.at(-1)!.arr - at.arr < links[k].wait : (((o.run.at(-1)!.arr - at.arr) % HOUR) + HOUR) % HOUR < links[k].wait));
     });
     const flow = { full: line.cars ? CROWD.limit * seats(plan.hardware, paramsOf(line)) : fullOf(base), quad: plan.hardware.quad, ...(line.parent && { parent: line.parent }) } as Flow;
+    /** 輪流放行時，不通那個方向的車要借對向的正線 */
+    const block = base.event.block, sect = block && base.turns ? sectionOf(line, plan, block.i) : null;
+    const wrong = (t: Train): { wrong?: [number, number] } => { const c = sect && t.dir === block!.dir ? t.run.find((x, j) => x.i === (t.dir > 0 ? sect.a : sect.z) && j < t.run.length - 1) : undefined; return c && c.dep >= block!.from && c.dep < block!.to ? { wrong: [sect!.a!, sect!.z!] } : {}; };
     const source = new Map(links.map((l, k) => [l.next, k]));
     this.all = out.trips.map((trip) => {
       const { run } = trip.train, end = run.length - 1, k = trip.of ? -1 : trains.indexOf(trip.train), from = source.get(k), kind = from === undefined ? undefined : spots[from]?.kind, fed = !trip.of && from !== undefined && stays[from];
       const aside = run.filter((x, j) => j > 0 && j < end && x.stops && passing.includes(x.i) && x.dep - x.arr > (trip.extra ? base.event.dwell : dwellAt(trip.service, x.i, paramsOf(base.line)))).map((x) => x.i);
-      const x = trip.of?.x, tag = x && xs.indexOf(x) + 1, ride = { service: trip.service, dir: trip.dir, run, fast: trip.train.fast, ...(trip.train.outer && { outer: trip.train.outer }), on: [], keep: [], turn: trip.of ? spotOf(line, plan, run[end].i, trip.dir, trip.train.alt, run[0].i) : spots[k], aside, tag, into: x && trip.of!.leg < x.legs.length - 1 ? x.legs[1].service : undefined, ...(line.cars && { seat: line.stations.map((_, i) => ratioAt(line, trip.service, i, trip.dir)), cars: line.stations.map((_, i) => carsAt(line, trip.service, i, trip.dir)) }) };
+      const x = trip.of?.x, tag = x && xs.indexOf(x) + 1, ride = { service: trip.service, dir: trip.dir, run, fast: trip.train.fast, ...(trip.train.outer && { outer: trip.train.outer }), on: [], keep: [], turn: trip.of ? spotOf(line, plan, run[end].i, trip.dir, trip.train.alt, run[0].i) : spots[k], aside, tag, ...wrong(trip.train), into: x && trip.of!.leg < x.legs.length - 1 ? x.legs[1].service : undefined, ...(line.cars && { seat: line.stations.map((_, i) => ratioAt(line, trip.service, i, trip.dir)), cars: line.stations.map((_, i) => carsAt(line, trip.service, i, trip.dir)) }) };
       // 去掉頭的空車在機廠或袋狀軌轉向，同一組車再開出來載客
       const inYard = !!x?.legs[1] && !isEnd(line, x.legs[1].train.run[0].i), turned = inYard && trip.of!.leg === 1, out = !turned && !fed && plan.hardware.depot.includes(run[0].i) ? spotOf(line, plan, run[0].i, -trip.dir as Dir, false, run[end].i) : null, at0 = turned ? spotOf(line, plan, run[0].i, -trip.dir as Dir, x!.legs[0].train.alt, x!.legs[0].train.run[0].i) : null, fast = at0?.kind === 'loop' ? at0 : null, fresh = Number.isInteger(run[0].i); // 從袋狀軌開出的車本來就看得到
       return { trip, then: k >= 0 && stays[k] ? { leave: run[end].arr + links[k].wait, into: base.services[trains[links[k].next!].service] } : undefined, next: inYard && trip.of!.leg === 0 ? x!.turn?.end ?? x!.legs[1].train.run[0].dep : null, out, car: { flow, ride, offset: trip.offset, next: 0, load: 0, from: fast ? { wrong: !fast.cross, loop: true, fresh: false, early: 0 } : { wrong: fed && (kind === 'end' || (kind === 'loop' && !spots[from!]!.cross)), loop: fed && kind === 'loop', fresh: fresh && !fed && !turned && !out, early: fed || turned || out ? 0 : BOARD }, cross: !!ride.turn?.cross } };

@@ -4,13 +4,14 @@ import { memo } from 'react';
 import type { Dir, Line, Plan, Result, Service, Train } from '../core/types.ts';
 import { HOUR, paramsOf } from '../core/params.ts';
 import { branchStarts, midOf, PALE, trainPos } from './LineView.tsx';
-import { onRoute, parentOf } from '../core/route.ts';
+import { onRoute, parentOf, sectionOf } from '../core/route.ts';
 import { LINE_INFO } from './NetMap.tsx';
 import type { JunctionProp } from './junctionProp.ts';
 import { useTime } from './clock.ts';
 import { meetings } from '../core/schedule.ts';
 import { rotate } from '../core/rotation.ts';
 import { passes } from '../core/single.ts';
+import { crossings } from '../core/mono.ts';
 import { circles } from '../core/ring.ts';
 
 interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; shown: { plan: Plan; result: Result }; dir: Dir; width: number; /** 共用軌道的線，正在看開往哪一站的那一條 */ focus?: number | null }
@@ -18,7 +19,7 @@ interface Props { /** 跨線橫渡線 */ junction?: JunctionProp; line: Line; sh
 /** 把同一段、同一組車種的撞線合併，並給出修法 */
 export function conflictSummary(line: Line, plan: Plan, result: Result, dir: Dir) {
   const groups = new Map<string, { text: string; count: number }>();
-  for (const c of result.conflicts.filter((x) => line.single || x.dir === dir)) {
+  for (const c of result.conflicts.filter((x) => line.single || x.kind === 'single' || x.dir === dir)) {
     const sv = (k: number): Service => plan.services[result.trains[k].service];
     const [a, b] = [sv(c.a), sv(c.b)], [fast, slow] = a.skip.length >= b.skip.length ? [a, b] : [b, a];
     const name = (i: number) => line.stations[i].name, where = `${name(c.at)}到${name(c.to)}`;
@@ -74,8 +75,10 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
   // 站名靠得太近時各讓一半，至少隔【12】像素
   const nudge = (i: number) => { const y = Y(kmAt(i)); return st.reduce((s, _, j) => { const d = y - Y(kmAt(j)); return j === i || Math.abs(d) >= 12 ? s : s + ((12 - Math.abs(d)) / 2) * (Math.sign(d) || Math.sign(i - j)); }, 0); };
   // 單線：兩個方向輪流用同一股，要畫在同一張圖上才看得出在哪裡交會
-  const both = !!line.single, trains = result.trains.filter((t) => both || t.dir === dir), meets = both ? passes(line, result.trains) : [];
-  const clashes = clusters(result.conflicts.filter((c) => both || c.dir === dir).map((c) => ({ x: X(c.time), y: Y(line.parent ? kmAt(midOf(line, c.at, c.to)) : c.km), note: conflictNote(line, plan, result, c).text })));
+  const both = !!line.single, trains = result.trains.filter((t) => both || t.dir === dir), meets = both ? passes(line, result.trains) : crossings(line, result.trains, plan.hardware.passing);
+  /** 一部分單線：對向的車只畫單線那幾段，看得出在哪裡交會 */
+  const against = !line.mono ? [] : result.trains.filter((t) => t.dir !== dir).flatMap((t) => { const out: { s: Service; run: Train['run'] }[] = []; let on = false; t.run.slice(1).forEach((r, n) => { const a = t.run[n]; if (!line.mono!.includes(sectionOf(a.i, r.i))) { on = false; return; } if (on) out.at(-1)!.run.push(r); else out.push({ s: plan.services[t.service], run: [a, r] }); on = true; }); return out; });
+  const clashes = clusters(result.conflicts.filter((c) => both || c.kind === 'single' || c.dir === dir).map((c) => ({ x: X(c.time), y: Y(line.parent ? kmAt(midOf(line, c.at, c.to)) : c.km), note: conflictNote(line, plan, result, c).text })));
   const joins = joinsOf(line, plan, trains);
   // 環狀線：剪開的那一站上下各一條。車從一條離開，從另一條接著開，兩邊寫同一個號碼
   const next = line.ring ? rotate(line, plan, result.trains, paramsOf(line)) : [], at = (t: number) => X(((t % HOUR) + HOUR) % HOUR);
@@ -99,6 +102,8 @@ export const Diagram = memo(function Diagram({ line, shown, dir, width, junction
       <text x={x0 - 24} y={12} textAnchor="end" fontSize={12} fontWeight={700}>每小時重複</text>
       <clipPath id="plot"><rect x={x0} y={y0 - 3} width={x1 - x0} height={h + 6} /></clipPath>
       <g clipPath="url(#plot)" fill="none" strokeLinejoin="round">
+        {line.mono?.map((k) => { const a = Y(kmAt(parentOf(line, k + 1))), b = Y(kmAt(k + 1)); return <rect key={`mono${k}`} x={x0} width={x1 - x0} y={Math.min(a, b)} height={Math.abs(b - a)} fill="#F2EFE8" />; })}
+        {against.map(({ s, run }, k) => { const h = Math.floor(run[0].dep / HOUR); return [h, h + 1].map((n) => <path key={`o${k}-${n}`} stroke={s.color} strokeWidth={1.4} strokeDasharray="4 3" d={run.map((r, q) => `${q ? 'L' : 'M'}${X((q ? r.arr : r.dep) - n * HOUR).toFixed(1)} ${Y(kmAt(r.i)).toFixed(1)}${q && q < run.length - 1 ? `H${X(r.dep - n * HOUR).toFixed(1)}` : ''}`).join('')} />); })}
         {trains.map((t, k) => {
           const s = plan.services[t.service], shift = Math.floor(t.run[0].dep / HOUR), last = Math.floor(t.run.at(-1)!.arr / HOUR);
           return Array.from({ length: last - shift + 1 }, (_, c) => {

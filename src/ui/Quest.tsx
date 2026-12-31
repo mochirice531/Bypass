@@ -27,7 +27,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 const WORK = { passing: '待避線', platform: '多月台', quad: '增建軌道', long: '加長月台', signal: '更新號誌', crossover: '橫渡線', siding: '袋狀軌' };
 /** 一份班表的摘要：車種、班次與停幾站 */
 const Lines = ({ def, plan, period }: { def: LineDef; plan: Plan; period: PeriodId }) => <ul className="sum">{runsAt(plan, period).services.map((s) => <li key={s.id}><i style={{ background: s.color }} /><b>{s.name}</b>每小時 {s.departs[0].length} 班，{def.line.stations[s.from].name}到{def.line.stations[s.to].name}，停 {stopsOf(s, def.line).length} 站{s.cars ? `，${s.cars} 節` : ''}</li>)}</ul>;
-const Works = ({ def, start, plan }: { def: LineDef; start: Plan; plan: Plan }) => { const l = works(def.line, start.hardware, plan.hardware), n = new Map<string, number>(); for (const w of l) n.set(WORK[w.work], (n.get(WORK[w.work]) ?? 0) + 1); return <>{l.length ? [...n].map(([k, v]) => `${k} ${v} 處`).join('、') : '沒有'}</>; };
+const Works = ({ def, start, plan }: { def: LineDef; start: Plan; plan: Plan }) => { const l = works(def.line, start.hardware, plan.hardware), n = new Map<string, number>(); for (const w of l) { const k = w.work === 'passing' && def.line.bare?.includes(w.at) ? '交會側線' : WORK[w.work]; n.set(k, (n.get(k) ?? 0) + 1); } return <>{l.length ? [...n].map(([k, v]) => `${k} ${v} 處`).join('、') : '沒有'}</>; };
 /** 出題者的解法，在背景重算一次 */
 function useAnswer(def: LineDef, t: Task, wanted: boolean) {
   const [r, setR] = useState<Result | null>(null); useEffect(() => (wanted && t.answer ? tryLine(def, t.answer, 20000, (e) => setR(e?.result ?? null), t.period) : undefined), [wanted, t]); // eslint-disable-line react-hooks/exhaustive-deps

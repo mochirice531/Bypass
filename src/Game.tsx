@@ -2,7 +2,7 @@ import { Info } from './ui/Info.tsx';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Dir, Hardware, Line, Plan, Result, Service } from './core/types.ts';
 import { crowdOf, differs, eventLine, eventPeriod, eventPlan, planAt, slotOf } from './core/day.ts';
-import { unitOf } from './core/cars.ts';
+import { longest, unitOf } from './core/cars.ts';
 import { MAX_SERVICES, toggleStop } from './core/edit.ts';
 import { poolUse } from './core/pools.ts';
 import { extrasMet, gapText, judge, judgeDay, meetWaits, packed, waitOf, type DayVerdict, type MeetWait, type Verdict } from './core/goals.ts';
@@ -24,11 +24,11 @@ import { bestSite, getOD } from './core/evaluate.ts';
 import { busiest } from './core/demand.ts';
 import { paramsOf } from './core/params.ts';
 import { fillHint, lessonStep, HINTS, replayable, TOUR, type Hint, type Now } from './data/hints.ts';
-import { cityNow, jointTrust, keepLine, keepSum, learned, linkTrust, systemNow, type Progress } from './ui/save.ts';
+import { cityNow, jointTrust, keepLine, keepSum, learned, linkTrust, paid, systemNow, type Progress } from './ui/save.ts';
 import { prepareCut } from './core/cut.ts';
 import { sudden } from './data/events.ts';
 import { Poster } from './ui/Poster.tsx';
-import { most, places, prepare, simulate, timed } from './core/surge.ts';
+import { most, places, prepare, retake, simulate, timed } from './core/surge.ts';
 import { forksOf, parentOf } from './core/route.ts';
 import { gateOf } from './core/gate.ts';
 import { Feed, SurgeCard, SurgePanel, SurgeStats, type Record1 } from './ui/Surge.tsx';
@@ -99,10 +99,10 @@ interface Props {
 }
 
 export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Props) {
-  const def = useLine(), { line, lineAt, lineOf, level, pm: evening, levelOf, course, events: ALL_EVENTS, surges: EVENTS, emergency, tutorial } = def;
+  const def = useLine(), { line, lineAt, lineOf, level, pm: evening, levelOf, course, events: ALL_EVENTS, surges: EVENTS, emergency, outage, tutorial } = def, /** 這條線全部的事件，連不增加額度的也算 */ JOBS = outage ? [...ALL_EVENTS, outage] : ALL_EVENTS;
   const theme = useTheme(), sys = systemNow(), [poster, setPoster] = useState(query.has('poster'));
   /** 車種的說法：臺北各線共用，其他系統用自己的名稱 */ const term = (t: 'full' | 'short' | 'express') => (sys.id === 'taipei' ? { full: '全程車', short: '區間車', express: '快車' }[t] : def.templates[t].name);
-  const name = (i: number) => line.stations[i].name, verdictOf = (id: PeriodId, e: Evaluated | null) => verdictIn(def, id, e), points = (best: number, records: Record<string, Record1>, extra: string[]) => earned(course, best, Object.values(records).map((r) => r.grade), extra.length);
+  const name = (i: number) => line.stations[i].name, verdictOf = (id: PeriodId, e: Evaluated | null) => verdictIn(def, id, e), points = (best: number, records: Record<string, Record1>, extra: string[]) => earned(course, best, paid(def, records), extra.length);
   const { fixed } = level, MORNING = level.goals.length, ALL = course.goals.length;
   /** 坐車時間的目標在頁尾只寫目的地 */ const farName = `到${level.far.label.split('到').at(-1)!.trim()}`;
   const unit = unitOf(line), goalName = (k: number) => {
@@ -144,14 +144,14 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   const base = useRef<Shot | null>(null), [held, setHeld] = useState<Evaluated | null>(null), running = useRef(false), /** 慶祝多久（毫秒） */ show = useRef(3900), good = useRef(new Map<number, Good>()), wish = useRef<PeriodId | null>(null);
   /** 沉浸畫面與站內音效：只是畫面偏好 */
   const [airy, setAiry] = useState(() => readPref(AIRY, true)), [ambient, ambientItem] = useAmbient(), [idle, setIdle] = useState(false), /** 慶祝時切到路線檢視，結束後回到原本的畫面 */ back = useRef<{ mode: Mode; diagram: boolean } | null>(null);
-  const [records, setRecords] = useState<Record<string, Record1>>(saved?.records ?? {}), [fresh, setFresh] = useState<{ tools: typeof UNLOCKS; points: number; /** 緊急事件剛出現 */ alarm: boolean; opened: string[] } | null>(null);
+  const [records, setRecords] = useState<Record<string, Record1>>(saved?.records ?? {}), [fresh, setFresh] = useState<{ tools: typeof UNLOCKS; points: number; /** 緊急事件剛出現 */ alarm: string | null; opened: string[] } | null>(null);
   /** 每件疏運各自的臨時班表與派車安排，離開後仍記得。平常班表不受影響 */
   const [temps, setTemps] = useState<Record<string, Service[]>>(saved?.temps ?? {}), kept = useRef<Record<string, Kept>>(session?.kept ?? {}), [desk, setDesk] = useState<'track' | 'table'>('track'), /** 進行中看月台還是軌道 */ [look, setLook] = useState<'platform' | 'track'>('platform');
   const { ev, start: enterSurge, stop: leaveSurge, rebase, acts } = useSurge((e, grade, used) => {
     const old = records[e.id], next = !old || grade > old.grade || (grade === old.grade && used < old.used) ? { ...records, [e.id]: { grade, used } } : records, count = (l: typeof records) => Object.keys(l).length;
     const pay = all ? 0 : points(best, next, extra) - points(best, records, extra);
     setRecords(next);
-    setFresh({ tools: all || !tutorial ? [] : newTools({ best, surges: surges }, { best, surges: count(next) }), points: pay, opened: opens(def.id, pay, false), alarm: !!emergency && surges < emergency.after && count(next) >= emergency.after });
+    setFresh({ tools: all || !tutorial ? [] : newTools({ best, surges: surges }, { best, surges: count(next) }), points: pay, opened: opens(def.id, pay, false), alarm: [emergency, outage].find((x) => x && surges < x.after && count(next) >= x.after)?.name ?? null });
   });
   /** 進來時還沒結束新手教學 */ const [novice] = useState(() => tutorial && !learned());
   const surges = Object.keys(records).length, surged = surges > 0, /** 慶祝之前先不透露新工具 */ known = wave && win ? win.from : best, /** 新手教學：快車開得成就接疏運，不必先做完前四級 */ ripe = !!novice && !surged && known >= 1 && plan.services.some((s) => s.id.startsWith('express')) && !!am && !verdictOf('am', am)?.blocked,
@@ -159,7 +159,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   /** 建設額度：全部開放時給滿 */
   const trust = all ? mostTrust(course, ALL_EVENTS.length) : points(best, records, extra) + jointTrust(def.id) + linkTrust(def.id), spent = spentOn(line, level.start.hardware, plan.hardware) + dues, left = trust - spent;
   /** 第一件完成後，開放其他形狀的疏運 */
-  const events = useMemo(() => (tools.has('surge') && (tutorial || all || known >= SURGE_AT) ? [...EVENTS.filter((_, k) => k === 0 || surged || all), ...(emergency && (surges >= emergency.after || all) ? [emergency] : [])] : []), [tools, tutorial, known >= SURGE_AT, surged, surges, all]); // eslint-disable-line react-hooks/exhaustive-deps
+  const events = useMemo(() => (tools.has('surge') && (tutorial || all || known >= SURGE_AT) ? [...EVENTS.filter((_, k) => k === 0 || surged || all), ...[emergency, outage].flatMap((x) => (x && (surges >= x.after || all) ? [x] : []))] : []), [tools, tutorial, known >= SURGE_AT, surged, surges, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** replace：併入上一步，拖動排序時只留一筆復原紀錄 */
   const edit = useCallback((fn: (p: Plan) => Plan, replace = false) => { setWin(null); setHistory((h) => { const next = keepMates(def.line, h.at(-1)!, fn(h.at(-1)!)); return next === h.at(-1) ? h : [...(replace && h.length > 1 ? h.slice(0, -1) : h.slice(-60)), next]; }); }, [def.line]);
@@ -366,9 +366,9 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
   useStation(!ev && !!shown, ambient && mode === 'route' && !diagram && !ev, dir, ear);
 
   // ---- 疏運 ----
-  const target = pop?.kind === 'surge' ? ALL_EVENTS.find((e) => e.id === pop.id)! : null;
+  const target = pop?.kind === 'surge' ? JOBS.find((e) => e.id === pop.id)! : null;
   // 散場時刻會依平常班表微調，所以重算時要從原本的事件開始
-  const job = (ev ? ALL_EVENTS.find((e) => e.id === ev.base.event.id)! : target), own = job && !sudden(job) ? temps[job.id] : undefined, jobAt: PeriodId = job ? eventPeriod(job) : 'am';
+  const job = (ev ? JOBS.find((e) => e.id === ev.base.event.id)! : target), own = job && !sudden(job) ? temps[job.id] : undefined, jobAt: PeriodId = job ? eventPeriod(job) : 'am';
   /** 快車每站都停會撞線的那份平常班表：疏運時就照平常的停靠站，平常開得了的班表一定進得了疏運 */
   const [strict, setStrict] = useState<Plan | null>(null), asIs = strict === plan;
   /** 這件疏運當時的班表；快車預設每站都停，預備車才排得進去 */
@@ -412,7 +412,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
     setFresh(null); setPop(null);
   };
   const advised = useReference(ev && ev.tries >= 2 ? ev.base : null), base1 = ev?.base;
-  const hopeless = useMemo(() => !!advised && !!base1 && !!simulate(base1, advised.xs).fail, [advised, base1]);
+  const hopeless = useMemo(() => !!advised && !!base1 && !!simulate(base1.event.single ? retake(base1, advised.turns ?? null) : base1, advised.xs).fail, [advised, base1]);
   const grade = ev?.phase === 'done' ? (ev.helped ? Math.min(1, ev.out.grade) : ev.out.grade) : 0;
 
   /** 新手教學的終點：完成第一件疏運，恭喜之後回主選單 */
@@ -565,6 +565,11 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       if (through) return { text: `${name1}${partV.message}直通車也佔班次：少開幾班自己的車，或讓直通車少開。`, label: '看直通車', act: openCross };
       if (own) return { text: `${name1}${partV.message}這個時段的班距換一個試試，或改回沿用早尖峰。`, ...tune };
       if (line.single) { const c = part.result.conflicts[0]; return { text: `${name1}${c.kind === 'full' ? `${name(c.at)}${line.single[c.at] > 1 ? '的兩股軌道都停滿了' : '只有一股軌道，前一班還沒開走，下一班進不來'}。少開一班，或把其中一個方向整批移 1 分。` : `${name(c.at)}到${name(c.to)}只有一股軌道，兩班車同時開進去了。把其中一個方向整批移 1 分，或換一個班距。`}`, ...(diagram ? tune : { label: '看運行圖', go: true, act: () => setDiagram(true) }) }; }
+      const lone = line.mono && part.result.conflicts.find((c) => c.kind === 'single');
+      if (lone) {
+        const long = [lone.a, lone.b].map((k) => part.plan.services[part.result.trains[k].service]).find((s) => s.skip.some((i) => (i === lone.at || i === lone.to) && line.cars && longest(line, s) > line.cars.platforms[i])), stop1 = long && [lone.at, lone.to].find((i) => long.skip.includes(i))!;
+        return { text: `${name1}${name(lone.at)}到${name(lone.to)}只有一股軌道，對向的車同時開進去了。${long ? `${long.name}有 ${longest(line, long)} 節，停不進${name(stop1!)}，不能在那裡等。少開一班，或改短。` : '少開一班，或讓幾班車提早折返。'}`, ...(tools.has('times') && !diagram ? { label: '看運行圖', go: true, act: () => setDiagram(true) } : tune) };
+      }
       if (jammed) return { text: `${name1}${gate!.name}一小時最多過 ${gate!.max} 班，現在排了 ${gate!.used} 班，車排不開。少開 ${gate!.used - gate!.max} 班${def.signal && !plan.hardware.signal && COST.signal <= left ? '，或在軌道檢視更新號誌' : ''}。`, ...tune };
       if (tools.has('times') && lates.length === part.result.conflicts.length) return { text: `${name1}前車太晚進${name(lates[0].to)}，最多差 ${Math.max(...lates.map((c) => c.short))} 秒。${fixed ? '' : '不必加待避線，'}${canStagger && !knock ? '按「自動錯開」，或按「時刻」自己調。' : '按「時刻」把前車提早，或把後車延後。'}`, ...(canStagger && !knock ? untie : diagram ? see : { label: '看運行圖', go: true, act: () => setDiagram(true) }) };
       /** 有通過站的那種車；沒有的話，撞線只是班次太密，蓋待避線沒有用 */
@@ -586,7 +591,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       }
       return { text: `${name1}${partV.message}減少一點班次，或把${term('short')}、${term('full')}加減一班，讓時刻錯開。${best ? '已達成的目標不會消失。' : ''}`, ...(tools.has('times') ? { label: '看運行圖', go: true, act: () => setDiagram(true) } : back) };
     }
-    const invite = (task: (typeof events)[number]) => ({ text: task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的 ${Math.max(0, level.fleet - (pm?.result.fleet ?? level.fleet))} ${unit}預備車派得上用場。` : `${task.name}需要疏運，平常省下的 ${level.fleet - am.result.fleet} ${unit}預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true });
+    const invite = (task: (typeof events)[number]) => ({ text: task.single ? `緊急事件：${task.name}。這段時間兩個方向可以輪流走同一股軌道。` : task.block ? `緊急事件：${task.name}。蓋在對的地方的袋狀軌，這時能救人。` : task.cut ? `緊急事件：${task.name}。${task.cut.why}，平常省下的 ${Math.max(0, level.fleet - (pm?.result.fleet ?? level.fleet))} ${unit}預備車派得上用場。` : `${task.name}需要疏運，平常省下的 ${level.fleet - am.result.fleet} ${unit}預備車派得上用場。`, label: sudden(task) ? '看緊急事件' : '看疏運任務', go: true, act: () => setPop({ kind: 'surge', id: task.id, rect: document.querySelector('.status .txt')!.getBoundingClientRect() }), pulse: true });
     /** 加了班次反而更擠：兩種車一前一後，人都擠上前面那班 */
     const packedPair = trend.current.worse && plan.services.length > 1 ? '加了班次卻更擠，是兩種車跟得太近，後面那班空著。換一個班距試試。' : '';
     const swap = !tutorial ? '' : best === 4 ? '全程車最佔車。少開一點，改由快車或區間車補上。' : plan.hardware.passing.length && best === 3 ? '也可以把待避線拆掉換站，額度會空出來。' : '';
@@ -725,7 +730,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
       <footer className={`${pending ? 'pending' : ''} ${mode === 'system' && !diagram && !ev ? 'brief' : ''}`}>
         {ev ? <Leave to="平常班表" onLeave={leave} /> : <Bound dir={dir} onFlip={flip} />}
         {ev ? <><div className="goals tier">{[
-          [ev.base.event.block ? '撐過' : '載完', grade >= 1, false], [`${ev.base.event.good} 組內`, grade >= 2, sent > ev.base.event.good], [`${ev.base.event.best} 組內`, grade >= 3, sent > ev.base.event.best],
+          [ev.base.event.block ? '撐過' : '載完', grade >= 1, false], [`${ev.base.event.good} 組內`, grade >= 2, sent > ev.base.event.good], [ev.base.event.best ? `${ev.base.event.best} 組內` : '不派車', grade >= 3, sent > ev.base.event.best],
         ].map(([t, ok, lost], k) => <span key={k} title={lost ? `已經用了 ${sent} 組` : undefined} className={ev.phase === 'done' && ok ? 'got fresh' : lost ? 'lost' : ''}><Stars n={k + 1} />{t}</span>)}</div>
           <SurgeStats base={ev.base} out={ev.out} xs={ev.xs} /></> : <>
         {(!still || best < ALL) && <button className={`goals ${upTo >= ALL ? 'free' : course.goals.some((_, k) => goalName(k).includes(farName)) ? 'long' : ''}`} data-pop data-hint="goals" aria-label="目標" onClick={(e) => open({ kind: 'goals' }, e.currentTarget)}>
@@ -795,7 +800,7 @@ export function Game({ focus, onHome, onCity, onSwitch, onRestart, onBox }: Prop
         {pop.kind === 'surge' && <SurgeCard wide={tools.has('platform')} base={base0} record={records[pop.id]} blocked={!amNew || busy ? '正在計算班表。' : (through ? !job?.cut && clash && asIs : blocked.am || blocked[jobAt]) ? '目前的平常班表還不能開，先把它修好。' : halt ? (job?.cut ? halt : temp ? `上次的臨時班表現在不能開：${halt}` : '正在計算班表。') : null} onStart={enter} onReset={temp ? resetTemp : null} />}
         {pop.kind === 'surge' && through && <p className="mute">疏運時直通車停開，照{line.name}自己的班表。</p>}
         {pop.kind === 'junction' && cross && states && <JunctionPanel {...{ cross, plan, before, states }} pending={pending || !pmNew} stat={am?.stat ?? null} room={inOrder(cross.side, left, roomOf(farDef!.id, FREE))} need={need} onFix={fixCross} />}
-        {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={ALL_EVENTS.filter((e) => e.place === pop.i && records[e.id]).map((e) => `${e.name} ${starText(records[e.id].grade)}`)} {...{ tools, left }} shown={part} far={levelOf(period.id).far.label} site={still ? undefined : sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => works.passing(pop.i)} onPlatform={() => works.platform(pop.i)} />)}
+        {pop.kind === 'station' && (ev ? <SurgeStation i={pop.i} ev={ev} /> : <StationInfo i={pop.i} plan={plan} counts={counts} transfer={cur.stations[pop.i].transfer} medals={JOBS.filter((e) => e.place === pop.i && records[e.id]).map((e) => `${e.name} ${starText(records[e.id].grade)}`)} {...{ tools, left }} shown={part} far={levelOf(period.id).far.label} site={still ? undefined : sites.find((s) => s.i === pop.i)} hard={mode === 'hard'} dir={dir} onToggle={() => works.passing(pop.i)} onPlatform={() => works.platform(pop.i)} />)}
         {pop.kind === 'station' && junction && pop.i === junction.j.at[junction.side] && <button className="txt cross-open" onClick={() => setPop({ kind: 'junction', rect: pop.rect })}>跨線橫渡線</button>}
         {'car' in pop || 'i' in pop ? <Details {...{ pop, plan, partPlan, part, shown, dir, tools, left, works, built }} now={cur} busy={pending} period={period.id} fixed={THRU} /> : null}
       </Popover>}

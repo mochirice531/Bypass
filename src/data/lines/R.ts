@@ -91,12 +91,23 @@ const emergency: SurgeEvent & { after: number } = {
   end: 60 * M, limit: 4500, grace: 120, dwell: 45, background: 1, perDot: 60, best: 1, good: 2,
 };
 
+/** 單線雙向（M24）：不通 40 分鐘，兩個方向輪流走剩下的一股。人數、門檻與放行間隔都是推估，見 tests/turns.test.ts */
+const outage: SurgeEvent & { after: number } = {
+  id: 'one-track', name: '圓山到劍潭單側不通', place: 14, hour: 18, after: 4,
+  story: '傍晚，圓山往劍潭的軌道壞了，要修 40 分鐘。平常不能逆向行駛，這段時間由行控中心特別允許：兩個方向輪流走剩下的一股。',
+  tip: '一次放越多班，載得越多，但是對面的人等越久。',
+  waves: [{ i: 14, people: 5000, from: 4 * M, peak: 14 * M, to: 46 * M }, { i: 15, people: 3000, from: 4 * M, peak: 14 * M, to: 46 * M }, { i: 12, people: 5000, from: 4 * M, peak: 36 * M, to: 46 * M }],
+  block: { i: 13, dir: 1, from: 8 * M, to: 48 * M }, single: true, orders: 3,
+  dirs: [1, -1], park: {},
+  end: 80 * M, limit: 4000, grace: 180, dwell: 45, background: 1, perDot: 60, best: 0, good: 1,
+};
+
 export const R = defineLine({
   id: 'R', base: { id: 'trtc-r', code: 'R', name: '淡水信義線', name2: 'Tamsui-Xinyi Line', peakDir: -1, under: R_UNDER, stations: R_STATIONS },
   color: '#E3002C', ink: '#fff', flows: FLOWS,
   dirs: { am: -1, noon: 1, pm: 1, night: 1 }, scale: { pm: 1.05 },
   question: '早上往市區的車擠不上去。', opening: 248, ways: ['往淡水', '往市區'],
   level, evening, templates, extraColors: ['#F39800', '#0070BD', '#8A5FA8'],
-  surges, emergency, tutorial: true, links: R_LINKS, facts: R_FACTS,
+  surges, emergency, outage, tutorial: true, links: R_LINKS, facts: R_FACTS,
   longer: '全線月台與車輛由 6 節加長為 8 節，每班多載三分之一',
 });

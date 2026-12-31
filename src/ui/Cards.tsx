@@ -54,7 +54,7 @@ export function DwellInfo({ i, service: s, shown, fixed, onSet, onAuto }: { /** 
 export function Effect({ from, to, period }: { from: Result; to: Result | null; period: PeriodId }) {
   const level = useLine().levelOf(period);
   if (!to || to === from) return <div className="effect mute" role="status">{to ? '這項不影響班表。' : '正在計算效果。'}</div>;
-  const rows = ([['撞線', from.conflicts.length, to.conflicts.length, ' 處', 0], ['最擠', from.peak?.value ?? 0, to.peak?.value ?? 0, '%', 0], [level.far.label, from.farMin, to.farMin, ' 分', 1], [level.local.label, from.localMin, to.localMin, ' 分', 1]] as const)
+  const rows = ([['撞線', from.conflicts.length, to.conflicts.length, ' 處', 0], ['最擠', from.peak?.value ?? 0, to.peak?.value ?? 0, '%', 0], ['等對向車', from.cross ?? 0, to.cross ?? 0, ' 分', 1], [level.far.label, from.farMin, to.farMin, ' 分', 1], [level.local.label, from.localMin, to.localMin, ' 分', 1]] as const)
     .map(([name, a, b, unit, d]) => ({ name, unit, a: a.toFixed(d), b: b.toFixed(d), better: b < a })).filter((x) => x.a !== x.b && (!to.conflicts.length || x.name === '撞線')); // 還有撞線時，其他數字沒有意義
   return <div className="effect" role="status"><h3>動工後</h3>{rows.length ? rows.map((x) => <div key={x.name}><span>{x.name}</span><span>{x.a} → <b className={x.better ? '' : 'warn'}>{x.b}{x.unit}</b></span></div>) : <span className="mute">混雜率與時間都沒變，現在的班表用不到它。</span>}</div>;
 }

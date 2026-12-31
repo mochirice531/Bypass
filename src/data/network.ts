@@ -4,7 +4,7 @@ export type SystemId = 'taipei' | 'hankyu' | 'taoyuan' | 'keikyu' | 'bart' | 'lo
  * 站序與客流資料相同。支線接在主線後面，第一站用 parent 指回分岔的那一站。 */
 /** 玩家在路線工坊做的路線：只給沙盒與題目用，沒有主線的進度與路網圖，不屬於任何系統 */
 export type OwnId = `u-${string}`;
-export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'KY' | 'A' | 'KK' | 'DS' | 'TB' | 'ML' | 'JO';
+export type LineId = OwnId | 'R' | 'BL' | 'G' | 'O' | 'BR' | 'Y' | 'LG' | 'KB' | 'TZ' | 'KT' | 'KY' | 'A' | 'KK' | 'DS' | 'KS' | 'TB' | 'ML' | 'JO';
 type Side = 'n' | 's' | 'e' | 'w' | 'ne' | 'se' | 'nw' | 'sw';
 export interface NetStation { x: number; y: number; /** 站名放在哪一側 */ side: Side }
 export interface NetLine {
@@ -18,9 +18,9 @@ export interface NetLine {
   /** 不放路線標的端點：車開進別條線，不是這條線真正的終點 */
   bare?: number[];
 }
-export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1070 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 }, osaka: { w: 1270, h: 1070 } };
+export const SIZE: Record<SystemId, { w: number; h: number }> = { taipei: { w: 1270, h: 1070 }, hankyu: { w: 1270, h: 1070 }, taoyuan: { w: 1270, h: 1070 }, keikyu: { w: 1270, h: 1090 }, bart: { w: 1270, h: 1070 }, london: { w: 1270, h: 1070 }, osaka: { w: 1270, h: 1070 } };
 /** 還沒做好的路線也列出來，路網圖上畫成很淡的顏色 */
-const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', KY: 'hankyu', A: 'taoyuan', KK: 'keikyu', DS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
+const OTHERS: Partial<Record<LineId, SystemId>> = { KB: 'hankyu', TZ: 'hankyu', KT: 'hankyu', KY: 'hankyu', A: 'taoyuan', KK: 'keikyu', DS: 'keikyu', KS: 'keikyu', TB: 'bart', ML: 'london', JO: 'osaka' };
 export const systemOf = (id: LineId): SystemId => OTHERS[id] ?? 'taipei';
 export const isOwn = (id: string): id is OwnId => id.startsWith('u-');
 
@@ -71,6 +71,9 @@ export const NETWORK: Record<LineId, NetLine> = {
   // 大師線：從京急川崎往右下
   DS: net('DS', '京急川崎 港町 鈴木町 川崎大師 東門前 大師橋 小島新田',
     '808,548,s 850,590,ne 882,622,ne 914,654,ne 946,686,ne 978,718,ne 1010,750,ne', [0]),
+  // 京急南段：從金沢文庫往右，堀ノ内往右上是浦賀
+  KS: net('KS', '金沢文庫 金沢八景 追浜 京急田浦 安針塚 逸見 汐入 横須賀中央 県立大学 堀ノ内 新大津 北久里浜 京急久里浜 YRP野比 京急長沢 津久井浜 三浦海岸 三崎口 京急大津 馬堀海岸 浦賀',
+    '140,1020,e @140,1030 @150,1040 200,1040,s 256,1040,s 312,1040,s 368,1040,s 424,1040,s 480,1040,s 540,1040,s 604,1040,s 664,1040,s 720,1040,s 776,1040,s 836,1040,s 896,1040,s 952,1040,s 1008,1040,s 1064,1040,s 1124,1040,s >9 @684,1020 @684,980 684,960,e 684,920,e 684,880,e', [0]),
   // 舊金山灣區捷運：舊金山在左下，過了海灣往右上、右下分開
   // 倫敦大都會線：市區在右下，往左上出城，往 Uxbridge 的支線往下
   ML: net('ML', "Aldgate Liverpool_Street Moorgate Barbican Farringdon King's_Cross Euston_Square Great_Portland_St Baker_Street Finchley_Road Wembley_Park Preston_Road Northwick_Park Harrow-on-the-Hill North_Harrow Pinner Northwood_Hills Northwood Moor_Park Rickmansworth Chorleywood Chalfont_&_Latimer Amersham Chesham Croxley Watford West_Harrow Rayners_Lane Eastcote Ruislip_Manor Ruislip Ickenham Hillingdon Uxbridge",

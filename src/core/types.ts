@@ -57,6 +57,10 @@ export interface Line {
   against?: number[];
   /** 單線：各站有幾股軌道，兩站之間都只有一股。規則見 single.ts */
   single?: number[];
+  /** 只有這幾個區間是單線，其他都有兩股軌道。規則見 mono.ts */
+  mono?: number[];
+  /** 單線上只有一股軌道的站：蓋了交會側線（hardware.passing）才有兩股，兩個方向的車才能在那裡交會 */
+  bare?: number[];
   /** 時刻由系統決定的時段：單線自動對準轉乘。只在計算時加上 */
   fit?: true;
   /** 在地下的車站，施工較貴 */
@@ -187,6 +191,8 @@ export interface Result {
   /** [車種][站]，上下車所需秒數；通過站與起訖站為 null */
   need: (number | null)[][];
   farMin: number;
+  /** 有 line.bare 的路線才有：開進單線的車，平均每班在車站多停幾分，等對向的車離開 */
+  cross?: number;
   /** 只有環狀線才有：要換車的人、被甩出去的人 */
   ring?: RingResult;
   localMin: number;

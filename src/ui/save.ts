@@ -198,7 +198,9 @@ export const learned = () => learnedOf(saveOf) || skipped();
 export const saw = (id: string) => { if (!city.seen.includes(id)) keep({ seen: [...city.seen, id] }); };
 
 /** 這條路線自己的目標與任務拿到的額度 */
-export const trustOf = (def: LineDef, p: Pick<Progress, 'best' | 'records' | 'extra'> | undefined) => (p ? earned(def.course, p.best, Object.values(p.records).map((r) => r.grade), p.extra.length) : 0);
+/** 能換額度的疏運成績；單線雙向的緊急事件不增加額度 */
+export const paid = (def: LineDef, records: Progress['records']) => Object.entries(records).filter(([id]) => id !== def.outage?.id).map(([, r]) => r.grade);
+export const trustOf = (def: LineDef, p: Pick<Progress, 'best' | 'records' | 'extra'> | undefined) => (p ? earned(def.course, p.best, paid(def, p.records), p.extra.length) : 0);
 /** 城市事件給這條路線的額度：和路線事件一樣看幾顆星，兩條線各得一份 */
 export const jointTrust = (id: LineId, save = city) => JOINTS_EVENTS.reduce((a, e) => a + (e.lines.includes(id) ? STAR_PAY[save.joint[e.id]?.grade ?? 0] : 0), 0);
 /** 完成聯合要求給這條路線的額度，兩條線各得一份。拆掉也不收回 */

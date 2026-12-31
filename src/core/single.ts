@@ -14,7 +14,7 @@ import { waitOf } from './goals.ts';
  */
 const mod = (t: number) => ((t % HOUR) + HOUR) % HOUR;
 /** 兩段時間每小時重複，重疊幾秒 */
-const lap = (a: number, b: number, c: number, d: number) => { const x = mod(c - a), y = mod(a - c); return Math.max(0, Math.min(b - a - x, d - c), Math.min(d - c - y, b - a)); };
+export const lap = (a: number, b: number, c: number, d: number) => { const x = mod(c - a), y = mod(a - c); return Math.max(0, Math.min(b - a - x, d - c), Math.min(d - c - y, b - a)); };
 
 interface Hold { k: number; from: number; to: number; train: number }
 /** 每一班佔用各區間的時間；到站後過【p.platformClear】秒才算空出來 */

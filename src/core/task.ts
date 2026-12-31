@@ -38,16 +38,18 @@ export function breaks(def: LineDef, t: Pick<Task, 'start' | 'limits'>, p: Plan)
   if (limits.fund !== null && spent > limits.fund) return limits.fund ? `這一題最多用 ${limits.fund} 億，這樣要 ${spent} 億。` : '這一題不能蓋任何設施。';
   return null;
 }
-export const NEEDS: Record<NeedKind, string> = { crowd: '最擠', far: '遠程旅客', wait: '轉乘平均等', fleet: '車輛', change: '要換車', thrown: '被甩出去', small: '三個小站' };
+export const NEEDS: Record<NeedKind, string> = { crowd: '最擠', far: '遠程旅客', wait: '轉乘平均等', fleet: '車輛', change: '要換車', thrown: '被甩出去', small: '三個小站', cross: '等對向車' };
+/** 名稱看不出意思的數字，再寫一句說明 */
+export const ABOUT: Partial<Record<NeedKind, string>> = { cross: '開進單線的車，平均每班在車站多停幾分，等對向的車離開。0 分是都不必等' };
 /** 環狀線與其他路線各看哪些數字 */
-export const kindsOf = (def: LineDef): NeedKind[] => (def.line.ring ? ['change', 'crowd', 'thrown', 'small', 'far', 'fleet'] : [def.meets ? 'wait' : 'crowd', 'far', 'fleet']);
+export const kindsOf = (def: LineDef): NeedKind[] => (def.line.ring ? ['change', 'crowd', 'thrown', 'small', 'far', 'fleet'] : [def.meets ? 'wait' : 'crowd', ...(def.line.bare ? ['cross' as const] : []), 'far', 'fleet']);
 export const needName = (def: LineDef, period: PeriodId, kind: NeedKind) => (kind === 'far' ? def.levelOf(period).far.label : NEEDS[kind]);
 /** 環狀線的班表，早上與晚上才分得出來 */
 export const RING_PERIODS: PeriodId[] = ['am', 'pm'];
 /** def 是套用條件後的路線 */
 export function valueOf(def: LineDef, period: PeriodId, kind: NeedKind, r: Result): number {
-  if (def.line.ring) { const f = figuresOf(def.lineOf(period), def.levelOf(period), r); return kind === 'fleet' ? r.fleet : kind === 'crowd' ? f.peak : kind === 'wait' ? 0 : f[kind]; }
-  return kind === 'crowd' ? crowdOf(r) : kind === 'far' ? r.farMin : kind === 'wait' ? waitOf(def.lineOf(period), r) : r.fleet;
+  if (def.line.ring) { const f = figuresOf(def.lineOf(period), def.levelOf(period), r); return kind === 'fleet' ? r.fleet : kind === 'crowd' ? f.peak : kind === 'wait' || kind === 'cross' ? 0 : f[kind]; }
+  return kind === 'crowd' ? crowdOf(r) : kind === 'far' ? r.farMin : kind === 'wait' ? waitOf(def.lineOf(period), r) : kind === 'cross' ? r.cross ?? 0 : r.fleet;
 }
 /** 和畫面上看到的數字比，不看四捨五入前的小數 */
 export const met = (n: Need, v: number) => +show(n.kind, v) <= n.max;

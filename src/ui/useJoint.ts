@@ -143,6 +143,7 @@ export function useJoint(e: JointEvent, onDone: (grade: number, used: number) =>
       setScene(sceneOf(parts[next.at], t), e.hour);
     };
     return {
+      turn() { /* 城市事件沒有單線雙向 */ },
       look(to) { const v = now.current; if (!v) return; if (to === 'desk') { if (v.phase === 'plan') set(v, { desk: true }); } else set(v, { at: to, desk: false }); },
       split(by) {
         const v = now.current;

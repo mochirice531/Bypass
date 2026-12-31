@@ -2,7 +2,7 @@ import type { Plan, Result } from './types.ts';
 import { advise, evaluate } from './evaluate.ts';
 import { evaluateHour, evaluatePeriod, slotKey, type Slot } from './day.ts';
 import { evaluateLinked, linkedKey, type Linked, type LinkJob } from './through.ts';
-import { suggest, type SurgeBase } from './surge.ts';
+import { suggestTurns, type SurgeBase } from './surge.ts';
 import { stagger } from './stagger.ts';
 import { paramsOf } from './params.ts';
 import { periodAt, type PeriodId } from '../data/periods.ts';
@@ -53,7 +53,7 @@ function linked(line: LineId, plan: Plan, slot: Slot, job: LinkJob): Linked {
 
 self.onmessage = (e: MessageEvent<Job>) => {
   const m = e.data;
-  if ('surge' in m) { self.postMessage({ id: m.id, found: suggest(m.surge) }); return; }
+  if ('surge' in m) { self.postMessage({ id: m.id, found: suggestTurns(m.surge) }); return; }
   if (m.own && LINES[m.line]?.own?.rev !== m.own.rev) LINES[m.line] = { ...defineLine(m.own.spec), own: m.own };
   const def = m.box ? boxed(m.line, m.box, m.part) : baseOf(m.line, !m.part);
   if ('slot' in m) {

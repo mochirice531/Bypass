@@ -31,6 +31,8 @@ export interface SurgeEvent {
   to?: 'home' | 'work' | number;
   /** 緊急事件：往 dir 的車在這段時間不能從 i 站開出。發生後才能派車，最多派 orders 組 */
   block?: { i: number; dir: Dir; from: number; to: number };
+  /** 不通很久的緊急事件：兩端有能換軌的設備時，可以讓兩個方向輪流走剩下的一股（core/turns.ts）。不輪流時最多 1 顆星 */
+  single?: true;
   orders?: number; // 【指令次數】
   /** 緊急事件：編號小於 i 的車站整晚沒有車，改開這份固定的班表。預備車仍是玩家平常省下的組數 */
   cut?: { i: number; services: Service[]; /** 為什麼不能通車，寫在注意事項 */ why: string };

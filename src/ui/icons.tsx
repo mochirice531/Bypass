@@ -37,6 +37,7 @@ const EVENT: Record<string, ReactNode> = {
   opening: <><path d="M-6 10V-9.500" /><path className="solid" d="M-6 -9.500H8L4.500 -5L8 -.5H-6z" /></>,
   xmas: <><path className="solid" d="M0 -10.500L5 -4H2.800L7 2H3.800L8.500 7.500H-8.500L-3.800 2H-7L-2.800 -4H-5z" /><path d="M0 7.500V10.500" /></>,
   sync: <><circle r="8.5" /><path d="M0 -5V0L3.5 3" /></>,
+  'one-track': <><path d="M-10 -3H-5L-1 2H10M-10 7H10" /><path d="M3 -9L9 -3M9 -9L3 -3" /></>,
   breakdown: <><path d="M0 -9L10 8H-10z" /><path d="M0 -3V2.500M0 5.300V5.400" /></>,
 };
 export const EventIcon = ({ id }: { id: string }) => <g className="event-icon">{EVENT[id] ?? EVENT.fireworks}</g>;

@@ -9,6 +9,7 @@ import { ratioAt } from './cars.ts';
 import { missingTurns } from './hardware.ts';
 import { ringResult } from './ring.ts';
 import { loose } from './mates.ts';
+import { crossWait } from './mono.ts';
 import { price } from './trust.ts';
 import type { Level } from '../data/line.ts';
 
@@ -150,7 +151,7 @@ function run(line: Line, level: Level, plan: Plan, p: Params): Result {
   return { ...inspect(line, plan, trains, p), ...serve(line, level, plan, trains, p) };
 }
 /** 只看列車：撞線、掉頭、車輛數 */
-export const inspect = (line: Line, plan: Plan, trains: Train[], p: Params) => ({ trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(line, plan, trains, p), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity });
+export const inspect = (line: Line, plan: Plan, trains: Train[], p: Params) => ({ trains, conflicts: checkTrains(line, plan, trains, p), noTurn: missingTurns(line, plan), fleet: fleetSize(line, plan, trains, p), ...(line.bare && { cross: crossWait(line, trains, plan.services.map((s) => s.dwell ?? {}), p, plan.hardware.passing) }), dwell: plan.services.map((s) => ({ ...s.dwell })), capacity: p.capacity });
 
 /** 同一批列車換成另一小時的旅客：時刻與撞線不變，只重算人數。用來畫一整天的擁擠曲線 */
 export function reload(line: Line, level: Level, plan: Plan, r: Result, q: Params): Result {

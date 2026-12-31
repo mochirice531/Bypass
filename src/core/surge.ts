@@ -11,6 +11,7 @@ import { poolUse } from './pools.ts';
 import { ratioAt } from './cars.ts';
 import { rotate, type Link } from './rotation.ts';
 import { norm } from './timetable.ts';
+import { sectionOf, takeTurns, WAYS, type Turns } from './turns.ts';
 
 /**
  * 疏運：散場人潮依時刻湧入，逐班計算誰上得了車。
@@ -62,6 +63,9 @@ export interface SurgeBase {
   links: Link[]; // 每班車到終點後接哪一班
   yards: Yard[];
   uses: Use[]; // 平常的列車使用側線的時段，每小時重複
+  /** 逐班展開的班表（event.single）：trains 是好幾個小時的每一班，不再每小時重複 */ spread?: true;
+  /** 單線雙向一次放幾班；null 是不輪流。算不出來時 stuck 是 true，照不輪流處理 */ turns?: Turns; stuck?: true;
+  /** 換放法時重算用的平常結果 */ from?: { r: Result; fleet: number };
 }
 export const places = (e: SurgeEvent) => [...new Set(e.waves.map((w) => w.i))];
 export const people = (e: SurgeEvent, i?: number) => e.waves.reduce((a, w) => a + (i === undefined || w.i === i ? w.people : 0), 0);
@@ -80,7 +84,7 @@ export function addedBy(line: Line, plan: Plan, r: Result, daily: { plan: Plan }
 /** 車分成幾批時，只有最後一批（普通車）能當預備車 */
 const spareOf = (line: Line, plan: Plan, r: Result) => { const p = poolUse(line, plan, r).at(-1)!; return p.all - p.used; };
 /** 班表原封不動；散場的方向在散場站停久一點，由系統重新錯開。plan 是臨時班表時，daily 是平常班表 */
-export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fleet: number, daily?: { plan: Plan }): SurgeBase {
+export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fleet: number, daily?: { plan: Plan }, turns: Turns = null): SurgeBase {
   const p = paramsOf(line), dirs = event.dirs;
   const at = (k: number, d: Dir) => (dirs.includes(d) ? r.trains.filter((t) => t.service === k && t.dir === d).map((t) => norm(t.run[0].dep)).sort((a, b) => a - b) : []);
   const same = r.trains.filter((t) => !dirs.includes(t.dir));
@@ -89,8 +93,13 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
     return { services, trains: [...buildTrains(line, { ...plan, services }, p, same), ...same] };
   };
   // 停太久會讓後面的車排不開，就少停幾秒；怎麼縮短都不行時，照平常的班表行駛
-  let made = make(event.dwell), pace = p;
-  if (event.block) {
+  let made = make(event.dwell), pace = p, wide: ReturnType<typeof takeTurns> = null, stuck = false;
+  if (event.block && event.single) {
+    const services = plan.services.map((s, k): Service => ({ ...s, dwell: { ...r.dwell[k] } })), own = { ...plan, services }, links = rotate(line, own, r.trains, p);
+    made = { services, trains: r.trains };
+    for (const way of turns ? [turns, null] : [null]) { for (const q of HURRY) { wide = takeTurns(line, own, r.trains, links, event.block, way, { ...p, ...q }); if (wide) { pace = { ...p, ...q }; break; } } if (wide) break; stuck = !!way; }
+    if (wide) made.trains = wide.trains;
+  } else if (event.block) {
     // 緊急事件：平常的班表照開，只是被擋住的車依序晚點
     const services = plan.services.map((s, k): Service => ({ ...s, dwell: { ...r.dwell[k] } }));
     made = { services, trains: r.trains };
@@ -100,7 +109,7 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
     if (sec <= p.dwell) { made = { services: plan.services.map((s, k) => ({ ...s, departs: [at(k, 1), at(k, -1)], auto: true, dwell: { ...r.dwell[k] } })), trains: r.trains }; break; }
     made = make(sec);
   }
-  const { services, trains } = made, links = rotate(line, { ...plan, services }, trains, pace);
+  const { services, trains } = made, links = wide?.links ?? rotate(line, { ...plan, services }, trains, pace);
   const uses = trains.flatMap((t, k) => usesOf(line, { ...plan, services }, t, k, p, links[k].next === null ? undefined : links[k].wait));
   const yards = ([
     { id: 't0', kind: 'tail', at: 0, cap: TAIL, busy: false },
@@ -108,8 +117,11 @@ export function prepare(line: Line, event: SurgeEvent, plan: Plan, r: Result, fl
     ...leavesOf(line).map((i): Yard => ({ id: `t${i}`, kind: 'tail', at: i, cap: TAIL, busy: false })),
     ...Object.entries(plan.hardware.points).filter(([, v]) => v === 'siding').map(([k]): Yard => ({ id: `s${k}`, kind: 'siding', at: Number(k) + 0.5, cap: 1, busy: uses.some((u) => u.at === Number(k) + 0.5) })),
   ] as Yard[]).filter((y) => y.at >= (event.cut?.i ?? 0));
-  return { event, line, plan, reserve: Math.max(0, line.pools ? spareOf(line, plan, r) : line.cars ? Math.floor((fleet - r.fleet) / line.cars.spare) : fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses };
+  return { event, line, plan, reserve: Math.max(0, line.pools ? spareOf(line, plan, r) : line.cars ? Math.floor((fleet - r.fleet) / line.cars.spare) : fleet - r.fleet), added: daily ? addedBy(line, plan, r, daily) : 0, services, trains, links, yards, uses, ...(wide && { spread: true as const, turns: stuck ? null : turns, from: { r, fleet }, ...(stuck && { stuck: true as const }) }) };
 }
+
+/** 換一種放行的方式。故障前的時刻都一樣，所以故障發生的那一刻還能換 */
+export const retake = (b: SurgeBase, turns: Turns): SurgeBase => (b.from ? prepare(b.line, b.event, b.plan, b.from.r, b.from.fleet, undefined, turns) : b);
 
 /** 整場人潮提早或延後幾秒 */
 const later = (e: SurgeEvent, by: number): SurgeEvent => ({ ...e, shift: undefined, end: e.end + by, waves: e.waves.map((w) => ({ ...w, from: w.from + by, peak: w.peak + by, to: w.to + by })) });
@@ -169,10 +181,15 @@ export function route(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t:
   const x = path(b, p, others, o, t), k = b.event.block;
   // 不能在搶修時穿過故障的地方
   if (x && k && x.legs.some(({ train }) => train.dir === k.dir && train.run.some((c, r) => c.i === k.i && r < train.run.length - 1 && c.dep >= k.from && c.dep < k.to))) return null;
+  // 輪流放行的區段不讓預備車插進去，兩個方向都一樣
+  if (x && k && b.turns) { const { a, z } = sectionOf(b.line, b.plan, k.i); if (x.legs.some(({ train }) => train.run.some((c, r) => { const n = train.run[r + 1]; return n && Math.min(c.i, n.i) >= a! && Math.max(c.i, n.i) <= z! && c.dep < k.to && n.arr > k.from; }))) return null; }
   return x && callOf(b, x).arr < b.event.end ? x : null;
 }
 function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number): Dispatch | null {
-  const { line, plan } = b, own = paramsOf(line), close = tight(line), y = b.yards.find((v) => v.id === o.yard)!, all = [...b.trains, ...others.flatMap((x) => x.legs.map((l) => l.train))];
+  /** 展開的班表只看前後一小時內的車；間隔的計算以一小時為一輪，更遠的車會被誤認成在旁邊 */
+  const reach = (from: number, to: number) => !b.spread || (to > t - 300 && from < t + 3000);
+  const uses = b.uses.filter((u) => reach(u.start, u.end)), regular = b.trains.filter((v) => reach(v.run[0].dep, v.run.at(-1)!.arr));
+  const { line, plan } = b, own = paramsOf(line), close = tight(line), y = b.yards.find((v) => v.id === o.yard)!, all = [...regular, ...others.flatMap((x) => x.legs.map((l) => l.train))];
   // 自己還停在袋狀軌裡時，別的車不能先進去掉頭
   if (y.kind === 'siding' && others.some((x) => turnsOf(x).some((u) => u.at === y.at && u.start < t))) return null;
   const every = line.stations.map((_, i) => i), dwell = Object.fromEntries(places(b.event).map((i) => [i, b.event.dwell])), id = b.services.length;
@@ -193,11 +210,11 @@ function path(b: SurgeBase, p: Parking, others: Dispatch[], o: Order, t: number)
   const vacant = (u: { at: number; start: number; end: number }) => {
     const v = b.yards.find((z) => z.kind === 'siding' && z.at === u.at), own = v && (v.id === o.yard ? { t } : others.find((x) => x.yard === v.id));
     if (v && p[v.id] && (!own || own.t > u.start)) return false;
-    return !b.uses.some((z) => z.at === u.at && meets(u, z, true)) && !others.some((x) => turnsOf(x).some((z) => z.at === u.at && meets(u, z)));
+    return !uses.some((z) => z.at === u.at && meets(u, z, !b.spread)) && !others.some((x) => turnsOf(x).some((z) => z.at === u.at && meets(u, z)));
   };
   /** 到終點後的掉頭不能擋到別的車；擋到時回傳 null */
   const finish = (s: Service, train: Train, wait?: number): Use[] | null => {
-    const bad = (u: Use) => (u.kind === 'siding' ? !vacant(u) : [...b.uses, ...others.flatMap((x) => x.rest)].some((v) => overlap(u, v)) || all.some((v) => blocks(u, v, own)));
+    const bad = (u: Use) => (u.kind === 'siding' ? !vacant(u) : [...uses, ...others.flatMap((x) => x.rest)].some((v) => overlap(u, v)) || all.some((v) => blocks(u, v, own)));
     for (const w of ways(line, plan.hardware, train)) {
       const use = usesOf(line, { ...plan, services: [s] }, { ...w, service: 0 }, id, own, wait).filter((u) => u.turn);
       if (!use.some(bad)) { train.alt = w.alt; return use; }
@@ -363,7 +380,7 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
     onboard.push(new Float64Array(n * n));
     train.run.forEach((c, r) => { if (Number.isInteger(c.i)) events.push({ t: c.dep + offset, k, r }); });
   };
-  for (const train of b.trains) for (let h = -3; h <= 2; h++) { const at = train.run[0].dep + h * HOUR; if (at >= START && at <= stop) put(b.services[train.service], train, h * HOUR); }
+  for (const train of b.trains) for (let h = b.spread ? 0 : -3; h <= (b.spread ? 0 : 2); h++) { const at = train.run[0].dep + h * HOUR; if (at >= START && at <= stop) put(b.services[train.service], train, h * HOUR); }
   for (const x of xs) x.legs.forEach((l, leg) => put(l.service, l.train, 0, { x, leg }));
   events.sort((p, q) => p.t - q.t);
   // 沒有直達車的起訖，在共同停靠站換車
@@ -453,9 +470,19 @@ export function simulate(b: SurgeBase, xs: Dispatch[]): Outcome {
   const used = b.added + xs.filter((x) => gone(x, Number.isFinite(done.t) ? done.t : e.end)).length;
   return {
     used, fail, worst, excess, clear: Number.isFinite(done.t) ? done.t : null, clears, trips, waiting, platform, split,
-    grade: fail ? 0 : used <= e.best ? 3 : used <= e.good ? 2 : 1,
+    grade: fail ? 0 : e.single && !b.turns ? 1 : used <= e.best ? 3 : used <= e.good ? 2 : 1,
     moved: trips.filter((t) => t.extra).reduce((a, t) => a + t.carried, 0),
   };
+}
+
+/** 輪流放行的事件：先看哪種放法用的預備車最少，都一樣時選月台最不擠的 */
+export function suggestTurns(b: SurgeBase): { parking: Parking; xs: Dispatch[]; turns?: Turns } {
+  if (!b.event.single) return suggest(b);
+  const all = (sectionOf(b.line, b.plan, b.event.block!.i).ok ? [...WAYS, null] : [null]).map((turns) => { const base = retake(b, turns), s = simulate(base, []); return { turns, base, s }; }).filter((x) => x.turns === null || !x.base.stuck);
+  const free = all.filter((x) => !x.s.fail).sort((p, q) => q.s.grade - p.s.grade || p.s.worst.people - q.s.worst.people)[0];
+  if (free) return { parking: park(b), xs: [], turns: free.turns };
+  const l = all.map((x) => { const v = suggest(x.base), s = simulate(x.base, v.xs); return { ...v, turns: x.turns, s }; });
+  return l.sort((p, q) => Number(!!p.s.fail) - Number(!!q.s.fail) || q.s.grade - p.s.grade || p.s.excess - q.s.excess).map(({ parking, xs, turns }) => ({ parking, xs, turns }))[0];
 }
 
 /** 參考解：逐班找最好的停放處、載客站與時刻，用最少的車載完。停放位置不受玩家目前的安排限制 */

@@ -76,6 +76,20 @@ export const WAYS: Partial<Record<LineId, Way[][]>> = {
       [fast(...change)({ 'express-k': 6, full: 6, 'express-s': 5 }), hook(...change)({ 'express-k': 6, 'express-s': 5 }), two(...change)({ express: 4, 'express-s': 5 }), hook(...half)({ 'express-k': 6, full: 6 })],
     ];
   })(),
+  KS: (() => {
+    const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm });
+    /** 加掛 4 節的地方：到堀ノ内，或到京急久里浜（中間兩站的月台不夠長，要通過） */
+    const join: Partial<Service> = { couple: { at: 9, cars: 4, side: 'from' } }, half: Partial<Service> = { ...join, to: 12 };
+    const ltd = of(['express', 10], ['full', 6]), fast = of(['express-k', 8, join], ['full', 6]), ten = of(['express-k', 10], ['full', 6]), long = of(['express-l', 3], ['express', 6], ['full', 8]), part = of(['express-k', 8, half], ['express', 4], ['full', 6]), local = of(['express', 8], ['short', 4], ['full', 6]);
+    const nine = of(['express-k', 9, join], ['full', 6]), most = of(['express-k', 10, join], ['full', 6]), mixed = of(['express-k', 8, join], ['short', 4], ['full', 6]);
+    return [
+      [of(['express', 8], ['full', 6])(), of(['express-l', 4], ['express-k', 4, join], ['full', 6])(), fast()],
+      [ltd(), fast(), long(), part(), local()],
+      [fast(), ten(), nine(), local()],
+      [nine(), most(), mixed(), of(['express-k', 10], ['short', 4], ['full', 6])()],
+      [nine({ 'express-k': 6 }), most({ 'express-k': 6 }), mixed({ 'express-k': 5, full: 4 })],
+    ];
+  })(),
   DS: (() => {
     const of = (...run: Run[]) => (pm?: Record<string, number>): Way => ({ run, pm, ...(run.some(([t]) => t === 'short') && { hw: { points: { 4: 'siding' } } }) });
     const a = of(['full', 6], ['express', 5]), b = of(['full', 8], ['express', 3]), c = of(['full', 4], ['short', 3], ['express', 5]), d = of(['full', 6], ['express', 6]);

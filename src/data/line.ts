@@ -51,6 +51,7 @@ export interface LineSpec {
   /** 車種多過樣板時，依序使用的顏色 */ extraColors: string[];
   /** 疏運，依出現順序 */ surges: SurgeEvent[];
   /** 緊急事件；完成 after 件疏運後出現 */ emergency?: SurgeEvent & { after: number };
+  /** 單線雙向的緊急事件；完成 after 件之後出現。不增加建設額度 */ outage?: SurgeEvent & { after: number };
   /** 環狀線的疏運；一般路線的寫在 surges */ closing?: RingEvent;
   /** 新手教學：工具逐步開放，搭配聚光提示。其他路線一開始就有全部工具 */ tutorial?: boolean;
   /** 各站可以轉乘的路線：站名 → 路線 */ links: Record<string, Link[]>;
